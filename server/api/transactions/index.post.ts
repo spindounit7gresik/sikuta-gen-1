@@ -1,9 +1,9 @@
 import { getNeonClient } from '~/server/utils/db'
 import { computeNewSlocServer } from '~/server/utils/sikutaSync'
+import { forwardToAppsScript } from '~/server/utils/gsheetWebhook'
 
 export default defineEventHandler(async (event) => {
   const sql = getNeonClient(event)
-  const config = useRuntimeConfig(event)
   const body = await readBody(event)
   const id = body.id || `${new Date().toISOString().replace(/\D/g, '').slice(0, 14)}-${Math.random().toString(16).slice(2, 10)}`
 
@@ -18,13 +18,10 @@ export default defineEventHandler(async (event) => {
   const sku = tokens[tokens.length - 1] || rawKode
   const nowStr = new Date().toLocaleString('id-ID')
 
-  // Forward transaction to legacy Google Sheets via Apps Script Web App (dual-write)
+  // Forward transaction to Google Sheets & Kartu Stok via Apps Script Web App (dual-write)
   const forwardToGoogleSheets = () => {
-    const webhookUrl = (config.gsheetWebhookUrl || process.env.GSHEET_WEBHOOK_URL || '').trim()
-    if (!webhookUrl) return
-
-    const payload = {
-      key: (config.backupApiKey || process.env.BACKUP_API_KEY || '').trim(),
+    forwardToAppsScript(event, {
+      action: 'TRANSACTION',
       id,
       transaction_number: body.transaction_number,
       transaction_type: body.transaction_type,
@@ -32,23 +29,15 @@ export default defineEventHandler(async (event) => {
       gudang,
       blok,
       sloc,
+      gudang_asal: body.gudang_asal || '',
+      blok_asal: body.blok_asal || '',
       quantity: qty,
       reference_number: body.reference_number || '',
-      transaction_date: body.transaction_date || new Date().toISOString().slice(0, 10),
+      transaction_date: body.transaction_date || nowStr,
       notes: body.notes || '',
-      created_by: body.created_by || ''
-    }
-
-    const reqPromise = $fetch(webhookUrl, {
-      method: 'POST',
-      body: payload
-    }).catch((err) => {
-      console.warn('Google Sheets dual-write notice:', err?.message || err)
+      created_by: body.created_by || '',
+      gambar: body.gambar || ''
     })
-
-    if (typeof (event as any).waitUntil === 'function') {
-      (event as any).waitUntil(reqPromise)
-    }
   }
 
   if (!sql) {

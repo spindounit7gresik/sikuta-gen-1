@@ -1,6 +1,7 @@
 import { getRouterParam, readBody } from 'h3'
 import { getNeonClient } from '~/server/utils/db'
 import { computeNewSlocServer } from '~/server/utils/sikutaSync'
+import { forwardToAppsScript } from '~/server/utils/gsheetWebhook'
 
 export default defineEventHandler(async (event) => {
   const sql = getNeonClient(event)
@@ -58,6 +59,15 @@ export default defineEventHandler(async (event) => {
         WHERE computed_key = ${computedKey}
       `
 
+      forwardToAppsScript(event, {
+        action: 'EDIT_TRANSACTION',
+        mode: 'KASIE',
+        id,
+        verifikasi_kasie: verifikasi,
+        komentar_kasie: komentar,
+        tanggal_verifikasi_kasie: nowFormatted
+      })
+
       return {
         ok: true,
         id,
@@ -93,6 +103,15 @@ export default defineEventHandler(async (event) => {
           updated_at = NOW()
         WHERE computed_key = ${computedKey}
       `
+
+      forwardToAppsScript(event, {
+        action: 'EDIT_TRANSACTION',
+        mode: 'KADEP',
+        id,
+        verifikasi_kadep: verifikasi,
+        komentar_kadep: komentar,
+        tanggal_verifikasi_kadep: nowFormatted
+      })
 
       return {
         ok: true,
@@ -175,6 +194,23 @@ export default defineEventHandler(async (event) => {
         `
       }
     }
+
+    forwardToAppsScript(event, {
+      action: 'EDIT_TRANSACTION',
+      mode: 'FULL',
+      id,
+      tanggal,
+      keterangan,
+      masuk,
+      keluar,
+      nomor_dokumen,
+      petugas,
+      gambar: gambar || '',
+      kode_material,
+      gudang,
+      blok,
+      sloc
+    })
 
     return {
       ok: true,
