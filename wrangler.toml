@@ -1,8 +1,4 @@
 name = "sikuta-gen-1"
-main = ".output/server/index.mjs"
 compatibility_date = "2025-07-15"
 compatibility_flags = ["nodejs_compat"]
-
-[assets]
-directory = ".output/public"
-binding = "ASSETS"
+pages_build_output_dir = "dist"
