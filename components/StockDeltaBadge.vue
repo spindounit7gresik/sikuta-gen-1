@@ -1,11 +1,13 @@
 <template>
   <span
-    class="inline-flex items-center gap-1.5 rounded-full border font-mono font-semibold tabular-nums leading-none tracking-tight select-none transition-colors"
-    :class="[sizeClass, toneClass]"
+    class="inline-flex items-center gap-1.5 rounded-full border font-mono font-bold tabular-nums leading-none tracking-tight select-none transition-colors"
+    :class="sizeClass"
+    :style="badgeStyle"
   >
     <span
       class="inline-flex items-center justify-center rounded-full flex-shrink-0"
-      :class="[iconWrapClass, iconBgClass]"
+      :class="iconWrapClass"
+      :style="iconWrapStyle"
     >
       <!-- IN / Positive -->
       <svg
@@ -13,7 +15,7 @@
         :class="svgClass"
         fill="none"
         stroke="currentColor"
-        stroke-width="2.6"
+        stroke-width="2.8"
         viewBox="0 0 24 24"
       >
         <path stroke-linecap="round" stroke-linejoin="round" d="M7 17L17 7M17 7H8M17 7v9" />
@@ -25,7 +27,7 @@
         :class="svgClass"
         fill="none"
         stroke="currentColor"
-        stroke-width="2.6"
+        stroke-width="2.8"
         viewBox="0 0 24 24"
       >
         <path stroke-linecap="round" stroke-linejoin="round" d="M7 7l10 10M17 17H8M17 17V8" />
@@ -37,7 +39,7 @@
         :class="svgClass"
         fill="none"
         stroke="currentColor"
-        stroke-width="2.4"
+        stroke-width="2.6"
         viewBox="0 0 24 24"
       >
         <path stroke-linecap="round" stroke-linejoin="round" d="M7 16V4m0 0L3 8m4-4l4 4m6 0v12m0 0l4-4m-4 4l-4-4" />
@@ -49,7 +51,7 @@
         :class="svgClass"
         fill="none"
         stroke="currentColor"
-        stroke-width="2.6"
+        stroke-width="2.8"
         viewBox="0 0 24 24"
       >
         <path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14" />
@@ -57,7 +59,7 @@
     </span>
 
     <span>{{ displayValue }}</span>
-    <span v-if="unit" class="font-sans font-medium opacity-75 text-[10px]">{{ unit }}</span>
+    <span v-if="unit" class="font-sans font-semibold opacity-85 text-[10px]">{{ unit }}</span>
   </span>
 </template>
 
@@ -109,29 +111,45 @@ const svgClass = computed(() =>
   props.size === 'md' ? 'w-2.5 h-2.5' : 'w-2.5 h-2.5'
 )
 
-const toneClass = computed(() => {
+const badgeStyle = computed(() => {
   switch (resolvedTone.value) {
     case 'in':
-      return 'bg-emerald-500/12 border-emerald-500/30 text-emerald-700 dark:text-emerald-300'
+      return {
+        backgroundColor: 'var(--color-success-bg)',
+        borderColor: 'var(--color-success-border)',
+        color: 'var(--color-success-text)'
+      }
     case 'out':
-      return 'bg-rose-500/12 border-rose-500/30 text-rose-700 dark:text-rose-300'
+      return {
+        backgroundColor: 'var(--color-danger-bg)',
+        borderColor: 'var(--color-danger-border)',
+        color: 'var(--color-danger-text)'
+      }
     case 'transfer':
-      return 'bg-sky-500/12 border-sky-500/30 text-sky-700 dark:text-sky-300'
+      return {
+        backgroundColor: 'var(--color-info-bg)',
+        borderColor: 'var(--color-info-border)',
+        color: 'var(--color-info-text)'
+      }
     default:
-      return 'bg-slate-500/10 border-slate-500/25 text-slate-600 dark:text-slate-300'
+      return {
+        backgroundColor: 'var(--color-badge-bg)',
+        borderColor: 'var(--color-border-primary)',
+        color: 'var(--color-text-secondary)'
+      }
   }
 })
 
-const iconBgClass = computed(() => {
+const iconWrapStyle = computed(() => {
   switch (resolvedTone.value) {
     case 'in':
-      return 'bg-emerald-500/20 text-emerald-600 dark:text-emerald-300'
+      return { backgroundColor: '#16a34a', color: '#ffffff' }
     case 'out':
-      return 'bg-rose-500/20 text-rose-600 dark:text-rose-300'
+      return { backgroundColor: '#dc2626', color: '#ffffff' }
     case 'transfer':
-      return 'bg-sky-500/20 text-sky-600 dark:text-sky-300'
+      return { backgroundColor: '#2563eb', color: '#ffffff' }
     default:
-      return 'bg-slate-500/15 text-slate-500 dark:text-slate-400'
+      return { backgroundColor: '#64748b', color: '#ffffff' }
   }
 })
 </script>
