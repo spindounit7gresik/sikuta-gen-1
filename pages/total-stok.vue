@@ -53,6 +53,23 @@
         </div>
 
         <button
+          type="button"
+          @click="exportTotalStokCsv"
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-medium transition-colors cursor-pointer hover:border-emerald-500/60 flex-shrink-0"
+          :style="{
+            backgroundColor: 'var(--color-surface-elevated)',
+            borderColor: 'var(--color-border-primary)',
+            color: 'var(--color-text-primary)'
+          }"
+          title="Download rekap total stok ke Excel (CSV)"
+        >
+          <svg class="w-3.5 h-3.5 text-emerald-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+          </svg>
+          <span class="hidden sm:inline">Export Excel</span>
+        </button>
+
+        <button
           @click="openActionModal('PENERIMAAN')"
           type="button"
           class="hidden md:flex items-center gap-1.5 px-3.5 py-1.5 rounded font-medium text-xs text-white transition-all shadow-xs cursor-pointer hover:opacity-90 flex-shrink-0"
@@ -243,6 +260,15 @@
             <h3 class="text-sm sm:text-base font-semibold truncate uppercase" :style="{ color: 'var(--color-text-primary)' }">
               {{ selectedItem.name }} {{ selectedItem.sku }}
             </h3>
+            <button
+              type="button"
+              @click="copyMaterialCode(selectedItem.sku)"
+              class="px-2 py-0.5 rounded-md border text-[11px] font-medium cursor-pointer hover:opacity-80 flex-shrink-0"
+              :style="{ backgroundColor: 'var(--color-surface-secondary)', borderColor: 'var(--color-border-primary)', color: 'var(--color-text-secondary)' }"
+              title="Salin kode material"
+            >
+              Salin
+            </button>
           </div>
           <button
             @click="selectedItemId = null"
@@ -368,11 +394,14 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useWarehouse } from '~/composables/useWarehouse'
 import { useOperator } from '~/composables/useOperator'
+import { useToast } from '~/composables/useToast'
 import type { InventoryItem } from '~/types/inventory'
 import { parseSikutaTimestamp, matchesSmartSearch, formatSikutaDateTime } from '~/utils/dateSort'
+import { downloadCsv, formatExportDateStamp } from '~/utils/exportCsv'
 
 const { items, warehouses, categories, transactions, initStore, addItem, updateItem, addTransaction } = useWarehouse()
 const { activeOperator } = useOperator()
+const { showSuccess, showError } = useToast()
 
 const searchQuery = ref('')
 const selectedGudang = ref('ALL')
@@ -514,6 +543,38 @@ const onDrawerDone = (payload: { message: string; createdId?: string }) => {
   if (payload.createdId) selectedItemId.value = payload.createdId
   showToast(payload.message)
   activeModal.value = null
+}
+
+const copyMaterialCode = async (sku: string) => {
+  if (!import.meta.client || !sku) return
+  try {
+    await navigator.clipboard.writeText(sku)
+    showSuccess(`Kode material "${sku}" disalin!`)
+  } catch {
+    showError('Gagal menyalin kode material')
+  }
+}
+
+const exportTotalStokCsv = () => {
+  const rows = groupedMaterials.value.flatMap(g =>
+    g.items.map(i => [
+      i.sku,
+      i.name,
+      i.gudang || '-',
+      i.blok || '-',
+      i.sloc || '-',
+      i.current_stock || 0,
+      i.unit || 'PC',
+      i.tanggal_masuk_tumpukan || '-'
+    ])
+  )
+  if (rows.length === 0) {
+    showError('Tidak ada data stok untuk di-export.')
+    return
+  }
+  const headers = ['Kode Material', 'Nama Pipa', 'Gudang', 'Blok', 'SLOC SAP', 'Total Stok', 'Satuan', 'Tanggal Masuk']
+  downloadCsv(`SIKUTA-Total-Stok-${formatExportDateStamp()}.csv`, headers, rows)
+  showSuccess(`${rows.length} baris Total Stok berhasil di-export ke CSV/Excel!`)
 }
 
 onMounted(() => {

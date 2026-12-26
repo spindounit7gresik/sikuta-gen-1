@@ -55,6 +55,23 @@
         </div>
 
         <button
+          type="button"
+          @click="exportOpnameCsv"
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-medium transition-colors cursor-pointer hover:border-emerald-500/60 flex-shrink-0"
+          :style="{
+            backgroundColor: 'var(--color-surface-elevated)',
+            borderColor: 'var(--color-border-primary)',
+            color: 'var(--color-text-primary)'
+          }"
+          title="Download data stock opname ke Excel (CSV)"
+        >
+          <svg class="w-3.5 h-3.5 text-emerald-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+          </svg>
+          <span class="hidden sm:inline">Export Excel</span>
+        </button>
+
+        <button
           @click="applyCorrectionAll"
           type="button"
           class="hidden md:flex items-center gap-1.5 px-3.5 py-1.5 rounded font-medium text-xs text-white transition-all shadow-xs cursor-pointer hover:opacity-90 flex-shrink-0"
@@ -464,6 +481,7 @@ import { useWarehouse } from '~/composables/useWarehouse'
 import { useOperator } from '~/composables/useOperator'
 import { useToast } from '~/composables/useToast'
 import { parseSikutaTimestamp, matchesSmartSearch } from '~/utils/dateSort'
+import { downloadCsv, formatExportDateStamp } from '~/utils/exportCsv'
 
 interface OpnameRow {
   id: string
@@ -655,6 +673,27 @@ const applyCorrectionAll = async () => {
   }
 
   showToast(`Berhasil melakukan Correction pada ${toAdjust.length} item!`)
+}
+
+const exportOpnameCsv = () => {
+  if (filteredRows.value.length === 0) {
+    showError('Tidak ada data opname untuk di-export.')
+    return
+  }
+  const headers = ['Gudang', 'Blok', 'Kode Material', 'Total Stok Sistem', 'Tanggal Update', 'Total Opname Fisik', 'Tanggal Opname', 'Selisih', 'Operator']
+  const rows = filteredRows.value.map(r => [
+    r.gudang,
+    r.blok,
+    r.sku,
+    r.totalStok,
+    r.tanggalUpdate || '-',
+    r.totalOpname !== null ? r.totalOpname : '',
+    r.tanggalOpname || '-',
+    r.totalOpname !== null ? r.totalOpname - r.totalStok : '',
+    r.operator || '-'
+  ])
+  downloadCsv(`SIKUTA-Stock-Opname-${formatExportDateStamp()}.csv`, headers, rows)
+  showSuccess(`${rows.length} baris Stock Opname berhasil di-export ke CSV/Excel!`)
 }
 
 onMounted(async () => {

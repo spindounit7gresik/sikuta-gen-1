@@ -51,6 +51,23 @@
             ✕
           </button>
         </div>
+
+        <button
+          type="button"
+          @click="exportHistoryCsv"
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-medium transition-colors cursor-pointer hover:border-emerald-500/60 flex-shrink-0"
+          :style="{
+            backgroundColor: 'var(--color-surface-elevated)',
+            borderColor: 'var(--color-border-primary)',
+            color: 'var(--color-text-primary)'
+          }"
+          title="Download data tabel ke Excel (CSV)"
+        >
+          <svg class="w-3.5 h-3.5 text-emerald-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+          </svg>
+          <span class="hidden sm:inline">Export Excel</span>
+        </button>
       </div>
     </div>
 
@@ -252,7 +269,17 @@
         <div class="p-5 space-y-3 text-xs sm:text-sm">
           <div>
             <div class="text-xs" :style="{ color: 'var(--color-text-tertiary)' }">Kode Material</div>
-            <div class="font-semibold" :style="{ color: 'var(--color-text-primary)' }">{{ getMaterialLabel(selectedTrx) }}</div>
+            <div class="flex items-center justify-between gap-2 mt-0.5">
+              <div class="font-mono font-semibold" :style="{ color: 'var(--color-text-primary)' }">{{ getMaterialLabel(selectedTrx) }}</div>
+              <button
+                type="button"
+                @click="copyVal(getMaterialLabel(selectedTrx), 'Kode material')"
+                class="px-2 py-0.5 rounded-md border text-[11px] font-medium cursor-pointer hover:opacity-80 flex-shrink-0"
+                :style="{ backgroundColor: 'var(--color-surface-secondary)', borderColor: 'var(--color-border-primary)', color: 'var(--color-text-secondary)' }"
+              >
+                Salin
+              </button>
+            </div>
           </div>
           <div class="grid grid-cols-2 gap-3">
             <div>
@@ -305,10 +332,13 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import { useWarehouse } from '~/composables/useWarehouse'
+import { useToast } from '~/composables/useToast'
 import type { StockTransaction } from '~/types/inventory'
 import { parseSikutaTimestamp, matchesSmartSearch, formatSikutaDateTime } from '~/utils/dateSort'
+import { downloadCsv, formatExportDateStamp } from '~/utils/exportCsv'
 
 const { transactions, items, initStore } = useWarehouse()
+const { showSuccess, showError } = useToast()
 const searchQuery = ref('')
 const selectedType = ref('ALL')
 const selectedGudang = ref('ALL')
@@ -386,6 +416,42 @@ const filteredHistory = computed(() => {
     return tb - ta
   })
 })
+
+const copyVal = async (val: string, label: string) => {
+  if (!import.meta.client || !val) return
+  try {
+    await navigator.clipboard.writeText(val)
+    showSuccess(`${label} "${val}" disalin!`)
+  } catch {
+    showError('Gagal menyalin ke clipboard')
+  }
+}
+
+const exportHistoryCsv = () => {
+  if (filteredHistory.value.length === 0) {
+    showError('Tidak ada data untuk di-export.')
+    return
+  }
+  const headers = ['Kode Material', 'Tipe', 'Perubahan Stok', 'Tanggal', 'Keterangan', 'Gudang', 'Blok', 'SLOC', 'Nomor Dokumen', 'Petugas']
+  const rows = filteredHistory.value.map(t => {
+    const qty = getQtyValue(t)
+    const signed = t.transaction_type === 'OUT' ? -qty : qty
+    return [
+      getMaterialLabel(t),
+      t.transaction_type,
+      signed,
+      formatDateTime(t.created_at || t.transaction_date),
+      t.notes || '-',
+      getGudang(t),
+      getBlok(t),
+      getSloc(t),
+      t.reference_number || '-',
+      t.created_by || 'Dendi Setiawan'
+    ]
+  })
+  downloadCsv(`SIKUTA-History-Stok-${formatExportDateStamp()}.csv`, headers, rows)
+  showSuccess(`${rows.length} baris History Stok berhasil di-export ke CSV/Excel!`)
+}
 
 onMounted(() => {
   initStore()

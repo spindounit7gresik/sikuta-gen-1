@@ -293,6 +293,82 @@
                 <path stroke-linecap="round" stroke-linejoin="round" d="M14 5l7 7m0 0l-7 7m7-7H3" />
               </svg>
             </button>
+
+            <!-- BLOK TERAKHIR DICEK (1-TAP SHORTCUTS) -->
+            <div v-if="recentBloks.length > 0" class="pt-2 border-t space-y-2" :style="{ borderColor: 'var(--color-border-secondary)' }">
+              <div class="text-[11px] font-semibold uppercase tracking-wider" :style="{ color: 'var(--color-text-tertiary)' }">
+                Terakhir Dicek (Akses 1 Klik)
+              </div>
+              <div class="flex flex-wrap gap-1.5">
+                <button
+                  v-for="rb in recentBloks"
+                  :key="`${rb.gudang}-${rb.blok}`"
+                  type="button"
+                  @click="quickOpenBlok(rb.gudang, rb.blok)"
+                  class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-mono font-medium transition-colors cursor-pointer hover:border-red-400/70"
+                  :style="{ backgroundColor: 'var(--color-surface-secondary)', borderColor: 'var(--color-border-primary)', color: 'var(--color-text-primary)' }"
+                >
+                  <span class="w-1.5 h-1.5 rounded-full" style="background-color: #E53935;"></span>
+                  <span>GD {{ rb.gudang }} • {{ rb.blok }}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TRANSAKSI TERBARU RINGKAS -->
+        <div
+          v-if="recentTransactions.length > 0"
+          class="border rounded-2xl p-5 surface-card space-y-3"
+          :style="{ borderColor: 'var(--color-border-primary)', backgroundColor: 'var(--color-surface-elevated)' }"
+        >
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h4 class="text-sm font-bold" :style="{ color: 'var(--color-text-primary)' }">
+                Transaksi Terbaru
+              </h4>
+              <p class="text-[11px]" :style="{ color: 'var(--color-text-tertiary)' }">
+                Aktivitas masuk &amp; muat terakhir di Plant 7 Gresik
+              </p>
+            </div>
+            <NuxtLink
+              to="/history-stok"
+              class="text-xs font-semibold hover:underline flex-shrink-0"
+              style="color: #E53935;"
+            >
+              Lihat Semua →
+            </NuxtLink>
+          </div>
+
+          <div class="divide-y" :style="{ borderColor: 'var(--color-border-secondary)' }">
+            <div
+              v-for="trx in recentTransactions"
+              :key="trx.id"
+              class="py-2.5 first:pt-0 last:pb-0 flex items-center justify-between gap-3"
+            >
+              <div class="min-w-0">
+                <div class="flex items-center gap-2">
+                  <span class="font-mono text-xs font-semibold truncate" :style="{ color: 'var(--color-text-primary)' }">
+                    {{ trx.kode_material || trx.transaction_number }}
+                  </span>
+                  <span
+                    class="text-[10px] font-mono px-1.5 py-0.5 rounded border flex-shrink-0"
+                    :style="{ backgroundColor: 'var(--color-surface-secondary)', borderColor: 'var(--color-border-primary)', color: 'var(--color-text-secondary)' }"
+                  >
+                    GD {{ trx.gudang || '-' }} • {{ trx.blok || '-' }}
+                  </span>
+                </div>
+                <div class="text-[11px] truncate mt-0.5" :style="{ color: 'var(--color-text-tertiary)' }">
+                  {{ trx.notes || '-' }} • {{ formatSikutaDateTime(trx.created_at || trx.transaction_date, true) }}
+                </div>
+              </div>
+
+              <StockDeltaBadge
+                :type="trx.transaction_type"
+                :value="trx.items?.reduce((s, l) => s + Number(l.quantity || 0), 0) || 0"
+                class="flex-shrink-0"
+              />
+            </div>
           </div>
         </div>
       </div>
@@ -559,12 +635,16 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { useWarehouse } from '~/composables/useWarehouse'
 import { useOperator } from '~/composables/useOperator'
 import { ALL_BLOKS, useMasterData } from '~/composables/useMasterData'
 import type { InventoryItem } from '~/types/inventory'
-import { parseSikutaTimestamp, matchesSmartSearch } from '~/utils/dateSort'
+import { parseSikutaTimestamp, matchesSmartSearch, formatSikutaDateTime } from '~/utils/dateSort'
+
+const route = useRoute()
+const router = useRouter()
 
 const {
   items,
@@ -687,10 +767,40 @@ const handleSave = () => {
   showToast(`Pilihan Gudang ${selectedGudang.value} & Blok ${selectedBlok.value} berhasil disimpan.`)
 }
 
+const recentBloks = ref<{ gudang: string; blok: string }[]>([])
+
+const recordRecentBlok = (gudang: string, blok: string) => {
+  const g = gudang.trim().toUpperCase()
+  const b = blok.trim().toUpperCase()
+  if (!g || !b) return
+  const filtered = recentBloks.value.filter(r => !(r.gudang === g && r.blok === b))
+  recentBloks.value = [{ gudang: g, blok: b }, ...filtered].slice(0, 5)
+  if (import.meta.client) {
+    localStorage.setItem('sikuta_recent_bloks', JSON.stringify(recentBloks.value))
+  }
+}
+
+const quickOpenBlok = (gudang: string, blok: string) => {
+  selectedGudang.value = gudang
+  selectedBlok.value = blok
+  if (import.meta.client) {
+    localStorage.setItem('sikuta_selected_gudang', gudang)
+    localStorage.setItem('sikuta_selected_blok', blok)
+  }
+  handleCekStok()
+}
+
+const recentTransactions = computed(() => {
+  return [...transactions.value]
+    .sort((a, b) => (parseSikutaTimestamp(b.transaction_date) || parseSikutaTimestamp(b.created_at)) - (parseSikutaTimestamp(a.transaction_date) || parseSikutaTimestamp(a.created_at)))
+    .slice(0, 4)
+})
+
 const handleCekStok = () => {
   hasCheckedStock.value = true
   selectedPipeId.value = null
   stockFilterQuery.value = ''
+  recordRecentBlok(selectedGudang.value, selectedBlok.value)
 }
 
 const backToSelector = () => {
@@ -787,6 +897,21 @@ const onDrawerDone = (payload: { message: string; createdId?: string }) => {
   activeModal.value = null
 }
 
+const applyRouteBlokQuery = () => {
+  const qg = typeof route.query.gudang === 'string' ? route.query.gudang.trim().toUpperCase() : ''
+  const qb = typeof route.query.blok === 'string' ? route.query.blok.trim().toUpperCase() : ''
+  if (qg && qb) {
+    selectedGudang.value = qg
+    selectedBlok.value = qb
+    handleCekStok()
+    router.replace({ path: '/', query: {} })
+  }
+}
+
+watch(() => [route.query.gudang, route.query.blok], () => {
+  applyRouteBlokQuery()
+})
+
 onMounted(() => {
   initStore()
   if (import.meta.client) {
@@ -796,7 +921,12 @@ onMounted(() => {
     if (savedB) selectedBlok.value = savedB
     const savedSplit = Number(localStorage.getItem('sikuta_split_width'))
     if (savedSplit >= 25 && savedSplit <= 75) leftPaneWidth.value = savedSplit
+    try {
+      const savedRecent = JSON.parse(localStorage.getItem('sikuta_recent_bloks') || '[]')
+      if (Array.isArray(savedRecent)) recentBloks.value = savedRecent.slice(0, 5)
+    } catch {}
   }
+  applyRouteBlokQuery()
 })
 
 onUnmounted(() => {

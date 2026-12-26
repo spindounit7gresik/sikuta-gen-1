@@ -73,8 +73,21 @@
         </h1>
       </div>
 
-      <!-- RIGHT: MORE MENU (3 DOTS) + REFRESH/SYNC -->
-      <div class="flex items-center gap-1 flex-shrink-0 relative">
+      <!-- RIGHT: QUICK SEARCH + MORE MENU (3 DOTS) + REFRESH/SYNC -->
+      <div class="flex items-center gap-0.5 flex-shrink-0 relative">
+        <button
+          @click="showQuickSearch = true"
+          type="button"
+          class="p-2 rounded-full active:bg-black/10 transition-colors cursor-pointer"
+          :style="{ color: 'var(--color-text-primary)' }"
+          title="Cari Cepat"
+          aria-label="Cari Cepat"
+        >
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+          </svg>
+        </button>
+
         <button
           @click="showMobileMoreMenu = !showMobileMoreMenu"
           type="button"
@@ -170,8 +183,31 @@
         </div>
       </div>
 
-      <!-- RIGHT: THEME TOGGLE, SYNC & PROFILE AVATAR -->
-      <div class="flex items-center gap-3">
+      <!-- RIGHT: QUICK SEARCH, THEME TOGGLE, SYNC & PROFILE AVATAR -->
+      <div class="flex items-center gap-2.5">
+        <button
+          @click="showQuickSearch = true"
+          type="button"
+          class="hidden lg:flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs transition-colors cursor-pointer hover:border-red-400/60"
+          :style="{
+            backgroundColor: 'var(--color-surface-secondary)',
+            borderColor: 'var(--color-border-primary)',
+            color: 'var(--color-text-secondary)'
+          }"
+          title="Cari cepat material, PT, SLOC, atau transaksi (Ctrl+K)"
+        >
+          <svg class="w-3.5 h-3.5" :style="{ color: 'var(--color-text-tertiary)' }" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+          </svg>
+          <span>Cari cepat...</span>
+          <kbd
+            class="ml-2 px-1.5 py-0.5 text-[10px] font-mono rounded border"
+            :style="{ backgroundColor: 'var(--color-surface-elevated)', borderColor: 'var(--color-border-primary)', color: 'var(--color-text-tertiary)' }"
+          >
+            Ctrl K
+          </kbd>
+        </button>
+
         <button
           @click="cycleTheme"
           class="theme-toggle-btn"
@@ -794,11 +830,14 @@
         </div>
       </div>
     </div>
+
+    <!-- GLOBAL QUICK SEARCH MODAL (CTRL+K) -->
+    <QuickSearchModal :open="showQuickSearch" @close="showQuickSearch = false" />
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, onMounted } from 'vue'
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useOperator } from '~/composables/useOperator'
 import { useWarehouse } from '~/composables/useWarehouse'
@@ -875,10 +914,19 @@ const onPtrTouchEnd = async () => {
 
 // WELCOME TRANSITION OVERLAY AFTER GOOGLE LOGIN (initialized synchronously so dashboard never flashes first)
 const showWelcomeOverlay = ref(route.query.welcome === '1')
+const showQuickSearch = ref(false)
+
+const handleGlobalKeydown = (e: KeyboardEvent) => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+    e.preventDefault()
+    showQuickSearch.value = !showQuickSearch.value
+  }
+}
 
 onMounted(() => {
   // Aktifkan sinkronisasi otomatis secara global (langsung sync saat dibuka, saat ganti tab/HP, & tiap 25 detik)
   startAutoSync()
+  window.addEventListener('keydown', handleGlobalKeydown)
 
   if (showWelcomeOverlay.value) {
     const cleanQuery = { ...route.query }
@@ -889,6 +937,10 @@ onMounted(() => {
       showWelcomeOverlay.value = false
     }, 1450)
   }
+})
+
+onUnmounted(() => {
+  window.removeEventListener('keydown', handleGlobalKeydown)
 })
 
 // DESKTOP SIDEBAR STATE
