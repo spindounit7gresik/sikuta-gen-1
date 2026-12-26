@@ -142,12 +142,12 @@
       class="hidden md:flex h-14 px-4 items-center justify-between flex-shrink-0 z-30 select-none border-b transition-all duration-300"
       :style="{ backgroundColor: 'var(--color-header-bg)', borderColor: 'var(--color-header-border)' }"
     >
-      <!-- LEFT: TOGGLE MENU & TITLE -->
-      <div class="flex items-center gap-4">
+      <!-- LEFT: TOGGLE MENU, SPINDO LOGO & TITLE -->
+      <div class="flex items-center gap-3">
         <button
           @click="toggleSidebar"
           type="button"
-          class="p-2 -ml-1 rounded-lg transition-colors cursor-pointer"
+          class="p-2 -ml-1 rounded-xl transition-colors cursor-pointer hover:bg-black/5"
           :style="{ color: 'var(--color-text-secondary)' }"
           title="Toggle Menu"
           aria-label="Toggle Menu"
@@ -157,9 +157,17 @@
           </svg>
         </button>
 
-        <h1 class="text-base sm:text-lg font-semibold tracking-tight" :style="{ color: 'var(--color-text-primary)' }">
-          SIKUTA Inventaris Tahap 1
-        </h1>
+        <div class="flex items-center gap-2.5">
+          <img src="/icon-192.png" alt="SPINDO" class="w-8 h-8 rounded-lg object-contain bg-white p-0.5 border border-gray-200 shadow-2xs" />
+          <div>
+            <h1 class="text-sm sm:text-[15px] font-bold tracking-tight leading-none" :style="{ color: 'var(--color-text-primary)' }">
+              SIKUTA Gen 1
+            </h1>
+            <p class="text-[11px] mt-0.5 leading-none" :style="{ color: 'var(--color-text-tertiary)' }">
+              Plant 7 Gresik • Inventaris Gudang
+            </p>
+          </div>
+        </div>
       </div>
 
       <!-- RIGHT: THEME TOGGLE, SYNC & PROFILE AVATAR -->
@@ -181,8 +189,14 @@
         </button>
 
         <div class="flex items-center gap-2">
-          <span class="text-xs hidden sm:inline" :style="{ color: 'var(--color-text-tertiary)' }">
-            {{ isSyncing ? 'Syncing...' : 'Tersinkron' }}
+          <span
+            class="hidden sm:inline-flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-1 rounded-full border"
+            :style="isConnected
+              ? { backgroundColor: 'var(--color-success-bg)', color: 'var(--color-success-text)', borderColor: 'var(--color-success-border)' }
+              : { backgroundColor: 'var(--color-surface-secondary)', color: 'var(--color-text-tertiary)', borderColor: 'var(--color-border-primary)' }"
+          >
+            <span class="w-1.5 h-1.5 rounded-full" :class="isSyncing ? 'bg-amber-500 animate-ping' : isConnected ? 'bg-emerald-500' : 'bg-gray-400'" />
+            <span>{{ isSyncing ? 'Menyinkronkan...' : isConnected ? 'Online • Neon' : 'Mode Lokal' }}</span>
           </span>
 
           <div
@@ -634,7 +648,10 @@
             : { color: 'var(--color-text-secondary)' }"
         >
           <!-- ICON -->
-          <div class="mb-0.5 flex items-center justify-center">
+          <div
+            class="mb-0.5 flex items-center justify-center rounded-xl px-2.5 py-0.5 transition-all"
+            :style="isActiveRoute(tab.route) ? { backgroundColor: 'var(--color-accent-light)' } : undefined"
+          >
             <!-- Inventaris Gudang -->
             <svg v-if="tab.icon === 'warehouse'" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M3 21h18M4 10h16M5 10v11M19 10v11M9 21v-6a2 2 0 012-2h2a2 2 0 012 2v6M3 10l9-6 9 6" />

@@ -81,45 +81,49 @@
       <button @click="toastMessage = ''" class="cursor-pointer">✕</button>
     </div>
 
-    <!-- STATE 1 BODY: 4 GREEN WAREHOUSE BUTTONS + INFO CARD (GAMBAR 1) -->
+    <!-- STATE 1 BODY: 4 GREEN WAREHOUSE CARDS (UPGRADED FRIENDLY UI) -->
     <div v-if="!selectedGd" class="flex-1 overflow-y-auto p-4 md:p-6 lg:p-10">
-      <div class="max-w-5xl mx-auto grid grid-cols-1 md:grid-cols-12 gap-4 md:gap-5 items-start">
-        <!-- LEFT CARD: CEK GD1 - GD4 -->
+      <div class="max-w-4xl mx-auto space-y-4">
         <div
-          class="md:col-span-5 md:border md:rounded-lg px-2 py-4 md:p-6 md:shadow-2xs"
+          class="border rounded-2xl p-5 md:p-6 surface-card"
           :style="{ borderColor: 'var(--color-border-primary)', backgroundColor: 'var(--color-surface-elevated)' }"
         >
-          <div class="grid grid-cols-4 gap-3">
+          <div class="mb-4">
+            <h3 class="text-base font-bold" :style="{ color: 'var(--color-text-primary)' }">
+              Pilih Area Gudang
+            </h3>
+            <p class="text-xs mt-0.5" :style="{ color: 'var(--color-text-secondary)' }">
+              Ketuk salah satu gudang di bawah untuk melihat seluruh daftar stok pipa di area tersebut.
+            </p>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
             <button
               v-for="gd in gdOptions"
               :key="gd.code"
               type="button"
               @click="selectGd(gd)"
-              class="flex flex-col items-center gap-2 group cursor-pointer"
+              class="flex flex-col items-center gap-2.5 p-4 rounded-2xl border transition-all duration-200 group cursor-pointer hover:-translate-y-0.5 hover:shadow-md active:scale-95"
+              :style="{ backgroundColor: 'var(--color-surface-secondary)', borderColor: 'var(--color-border-primary)' }"
             >
               <div
-                class="w-12 h-12 rounded-full flex items-center justify-center text-white shadow-xs transition-transform group-hover:scale-105 active:scale-95"
-                style="background-color: #00A859;"
+                class="w-13 h-13 rounded-2xl flex items-center justify-center text-white shadow-md transition-transform group-hover:scale-105"
+                style="background: linear-gradient(135deg, #10B981 0%, #059669 100%);"
               >
                 <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" d="M3 21h18M4 10h16M5 10v11M19 10v11M9 21v-6a2 2 0 012-2h2a2 2 0 012 2v6M3 10l9-6 9 6" />
                 </svg>
               </div>
-              <span class="text-xs font-medium text-center" :style="{ color: 'var(--color-text-secondary)' }">
-                {{ gd.label }}
-              </span>
+              <div class="text-center">
+                <div class="text-sm font-bold" :style="{ color: 'var(--color-text-primary)' }">
+                  {{ gd.label }}
+                </div>
+                <div class="text-[11px]" :style="{ color: 'var(--color-text-tertiary)' }">
+                  Gudang {{ gd.gudangLetter }}
+                </div>
+              </div>
             </button>
           </div>
-        </div>
-
-        <!-- RIGHT CARD: INSTRUCTION -->
-        <div
-          class="md:col-span-7 md:border md:rounded-lg px-2 py-2 md:px-6 md:py-5 md:shadow-2xs"
-          :style="{ borderColor: 'var(--color-border-primary)', backgroundColor: 'var(--color-surface-elevated)' }"
-        >
-          <p class="text-sm font-normal" :style="{ color: 'var(--color-text-secondary)' }">
-            Pilih salah satu gudang untuk melihat stok.
-          </p>
         </div>
       </div>
     </div>

@@ -143,75 +143,145 @@
       </div>
     </transition>
 
-    <!-- STEP 1 BODY: FORM PILIH GUDANG, PILIH BLOK, NAMA -->
+    <!-- STEP 1 BODY: FRIENDLY GREETING + KPI SUMMARY + FORM PILIH GUDANG & BLOK -->
     <div v-if="!hasCheckedStock" class="flex-1 overflow-y-auto p-4 md:p-6 lg:p-8">
-      <div
-        class="md:border md:rounded-lg py-3 px-1 md:p-6 lg:p-8 max-w-2xl mx-auto md:shadow-2xs"
-        :style="{ borderColor: 'var(--color-border-primary)', backgroundColor: 'var(--color-surface-elevated)' }"
-      >
-        <div class="space-y-6 text-sm">
-          <!-- ROW 1: PILIH GUDANG -->
-          <div class="grid grid-cols-12 gap-3 sm:gap-4 items-center">
-            <label class="col-span-4 sm:col-span-3 text-sm font-normal" :style="{ color: 'var(--color-text-secondary)' }">
-              Pilih Gudang
-            </label>
-            <div class="col-span-8 sm:col-span-9">
-              <div class="grid grid-cols-4 gap-2 sm:gap-0 w-full max-w-md sm:border sm:rounded sm:overflow-hidden" :style="{ borderColor: 'var(--color-border-primary)' }">
+      <div class="max-w-2xl mx-auto space-y-5">
+        <!-- FRIENDLY GREETING & QUICK STATS -->
+        <div
+          class="rounded-2xl p-5 border surface-card flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+          :style="{ borderColor: 'var(--color-border-primary)', backgroundColor: 'var(--color-surface-elevated)' }"
+        >
+          <div>
+            <div class="text-xs font-semibold uppercase tracking-wider" style="color: #E53935;">
+              Plant 7 Gresik • SIKUTA Gen 1
+            </div>
+            <h3 class="text-lg sm:text-xl font-bold mt-0.5" :style="{ color: 'var(--color-text-primary)' }">
+              Halo, {{ activeOperator || 'Dendi Setiawan' }}
+            </h3>
+            <p class="text-xs mt-0.5" :style="{ color: 'var(--color-text-secondary)' }">
+              Pilih Gudang &amp; Blok di bawah untuk mengecek atau memperbarui stok pipa.
+            </p>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2 sm:gap-2.5 flex-shrink-0">
+            <NuxtLink
+              to="/list-pipa"
+              class="px-3 py-2 rounded-xl border text-center transition-all hover:-translate-y-0.5"
+              :style="{ backgroundColor: 'var(--color-surface-secondary)', borderColor: 'var(--color-border-primary)' }"
+            >
+              <div class="text-base sm:text-lg font-extrabold tabular-nums" :style="{ color: 'var(--color-text-primary)' }">
+                {{ items.length }}
+              </div>
+              <div class="text-[10px] font-medium" :style="{ color: 'var(--color-text-tertiary)' }">Material</div>
+            </NuxtLink>
+
+            <NuxtLink
+              to="/total-stok"
+              class="px-3 py-2 rounded-xl border text-center transition-all hover:-translate-y-0.5"
+              :style="{ backgroundColor: 'var(--color-surface-secondary)', borderColor: 'var(--color-border-primary)' }"
+            >
+              <div class="text-base sm:text-lg font-extrabold tabular-nums" style="color: #E53935;">
+                {{ totalAllStock }}
+              </div>
+              <div class="text-[10px] font-medium" :style="{ color: 'var(--color-text-tertiary)' }">Total Stok</div>
+            </NuxtLink>
+
+            <NuxtLink
+              to="/history-stok"
+              class="px-3 py-2 rounded-xl border text-center transition-all hover:-translate-y-0.5"
+              :style="{ backgroundColor: 'var(--color-surface-secondary)', borderColor: 'var(--color-border-primary)' }"
+            >
+              <div class="text-base sm:text-lg font-extrabold tabular-nums" :style="{ color: 'var(--color-text-primary)' }">
+                {{ transactions.length }}
+              </div>
+              <div class="text-[10px] font-medium" :style="{ color: 'var(--color-text-tertiary)' }">Transaksi</div>
+            </NuxtLink>
+          </div>
+        </div>
+
+        <!-- FORM CARD: PILIH GUDANG, PILIH BLOK, NAMA -->
+        <div
+          class="border rounded-2xl p-5 md:p-7 surface-card"
+          :style="{ borderColor: 'var(--color-border-primary)', backgroundColor: 'var(--color-surface-elevated)' }"
+        >
+          <div class="space-y-6 text-sm">
+            <!-- ROW 1: PILIH GUDANG -->
+            <div class="space-y-2.5">
+              <label class="block text-xs font-semibold uppercase tracking-wider" :style="{ color: 'var(--color-text-secondary)' }">
+                1. Pilih Gudang
+              </label>
+              <div class="grid grid-cols-4 gap-2.5">
                 <button
                   v-for="g in ['A', 'B', 'C', 'D']"
                   :key="g"
                   type="button"
                   @click="selectGudang(g)"
-                  class="py-3 sm:py-2.5 text-center text-sm font-medium transition-colors cursor-pointer border sm:border-0 sm:border-r sm:last:border-r-0 rounded sm:rounded-none select-none"
+                  class="py-3 px-2 rounded-xl border-2 text-center transition-all cursor-pointer select-none flex flex-col items-center justify-center gap-0.5 active:scale-95"
                   :style="selectedGudang === g
-                    ? { backgroundColor: '#E53935', borderColor: '#E53935', color: '#ffffff', fontWeight: '700' }
-                    : { backgroundColor: 'var(--color-surface-elevated)', borderColor: 'var(--color-border-primary)', color: 'var(--color-text-secondary)' }"
+                    ? { background: 'linear-gradient(135deg, #E53935 0%, #C62828 100%)', borderColor: '#E53935', color: '#ffffff', boxShadow: '0 6px 14px rgba(229,57,53,0.25)' }
+                    : { backgroundColor: 'var(--color-surface-secondary)', borderColor: 'var(--color-border-primary)', color: 'var(--color-text-primary)' }"
                 >
-                  {{ g }}
+                  <span class="text-base sm:text-lg font-extrabold leading-none">{{ g }}</span>
+                  <span
+                    class="text-[10px] font-medium opacity-85"
+                    :style="selectedGudang === g ? { color: '#fee2e2' } : { color: 'var(--color-text-tertiary)' }"
+                  >
+                    {{ countByGudang(g) }} item
+                  </span>
                 </button>
               </div>
             </div>
-          </div>
 
-          <!-- ROW 2: PILIH BLOK -->
-          <div class="grid grid-cols-12 gap-3 sm:gap-4 items-center">
-            <label class="col-span-4 sm:col-span-3 text-sm font-normal" :style="{ color: 'var(--color-text-secondary)' }">
-              Pilih Blok
-            </label>
-            <div class="col-span-8 sm:col-span-9">
-              <div class="relative w-full max-w-md">
+            <!-- ROW 2: PILIH BLOK -->
+            <div class="space-y-2">
+              <label class="block text-xs font-semibold uppercase tracking-wider" :style="{ color: 'var(--color-text-secondary)' }">
+                2. Pilih Blok
+              </label>
+              <div class="relative w-full">
                 <select
                   v-model="selectedBlok"
-                  class="w-full px-3.5 py-2.5 border rounded text-sm appearance-none outline-none cursor-pointer transition-colors pr-10"
+                  class="w-full px-4 py-3 border-2 rounded-xl text-sm font-semibold appearance-none outline-none cursor-pointer transition-colors pr-10"
                   :style="{
                     borderColor: 'var(--color-border-primary)',
-                    backgroundColor: 'var(--color-surface-elevated)',
+                    backgroundColor: 'var(--color-surface-secondary)',
                     color: 'var(--color-text-primary)'
                   }"
                 >
                   <option v-for="blok in bloks" :key="blok" :value="blok">
-                    {{ blok }}
+                    Blok {{ blok }}
                   </option>
                 </select>
                 <div class="absolute inset-y-0 right-0 flex items-center px-3.5 pointer-events-none" :style="{ color: 'var(--color-text-tertiary)' }">
-                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
                   </svg>
                 </div>
               </div>
             </div>
-          </div>
 
-          <!-- ROW 3: NAMA OPERATOR -->
-          <div class="grid grid-cols-12 gap-3 sm:gap-4 items-center">
-            <label class="col-span-4 sm:col-span-3 text-sm font-normal" :style="{ color: 'var(--color-text-secondary)' }">
-              Nama
-            </label>
-            <div class="col-span-8 sm:col-span-9">
-              <div class="text-sm font-normal py-1" :style="{ color: 'var(--color-text-primary)' }">
+            <!-- ROW 3: NAMA OPERATOR -->
+            <div
+              class="flex items-center justify-between px-4 py-3 rounded-xl border"
+              :style="{ backgroundColor: 'var(--color-surface-secondary)', borderColor: 'var(--color-border-secondary)' }"
+            >
+              <span class="text-xs font-medium" :style="{ color: 'var(--color-text-tertiary)' }">Petugas / Operator</span>
+              <span class="text-sm font-semibold" :style="{ color: 'var(--color-text-primary)' }">
                 {{ activeOperator || 'Dendi Setiawan' }}
-              </div>
+              </span>
             </div>
+
+            <!-- PRIMARY FRIENDLY CTA -->
+            <button
+              @click="handleCekStok"
+              type="button"
+              class="w-full py-3.5 px-5 rounded-xl font-bold text-sm text-white flex items-center justify-center gap-2 shadow-lg transition-all cursor-pointer hover:opacity-95 hover:-translate-y-0.5 active:scale-[0.99]"
+              style="background: linear-gradient(135deg, #E53935 0%, #B71C1C 100%);"
+            >
+              <span>Cek Stok Gudang {{ selectedGudang }} Blok {{ selectedBlok }}</span>
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M14 5l7 7m0 0l-7 7m7-7H3" />
+              </svg>
+            </button>
           </div>
         </div>
       </div>
@@ -552,9 +622,17 @@ const resetSplitWidth = () => {
 
 const bloks = ['A1', 'A2', 'B1', 'B2', 'B3', 'B4', 'C1', 'C2', 'D1', 'D2']
 
+const totalAllStock = computed(() => {
+  return items.value.reduce((sum, item) => sum + Number(item.current_stock || 0), 0)
+})
+
+const countByGudang = (g: string) => {
+  const target = g.trim().toUpperCase()
+  return items.value.filter(i => (i.gudang || '').trim().toUpperCase() === target).length
+}
+
 const selectGudang = (g: string) => {
   selectedGudang.value = g
-  showToast(`Gudang ${g} dipilih`)
 }
 
 const showToast = (msg: string) => {
@@ -567,8 +645,7 @@ const showToast = (msg: string) => {
 }
 
 const handleCloudSync = async () => {
-  await initStore()
-  showToast('Data inventaris berhasil disinkronkan dengan cloud!')
+  await initStore(true)
 }
 
 const handleSave = () => {

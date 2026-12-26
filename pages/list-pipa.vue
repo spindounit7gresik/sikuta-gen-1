@@ -119,12 +119,12 @@
             :key="pipe.id"
             type="button"
             @click="selectedPipeId = pipe.id"
-            class="w-full text-left border rounded-lg p-4 sm:p-5 transition-all cursor-pointer surface-card hover:shadow-sm flex flex-col justify-between gap-4"
+            class="w-full text-left border rounded-2xl p-4 sm:p-5 transition-all duration-200 cursor-pointer surface-card hover:-translate-y-0.5 hover:shadow-md active:scale-[0.99] flex flex-col justify-between gap-3.5"
             :style="selectedPipe?.id === pipe.id
               ? {
                   borderColor: '#E53935',
                   backgroundColor: 'var(--color-surface-elevated)',
-                  boxShadow: '0 0 0 1px #E53935'
+                  boxShadow: '0 0 0 2px rgba(229, 57, 53, 0.25)'
                 }
               : {
                   borderColor: 'var(--color-border-primary)',
@@ -132,19 +132,29 @@
                 }"
           >
             <div>
-              <div class="text-sm sm:text-base font-medium leading-snug uppercase break-words" :style="{ color: 'var(--color-text-primary)' }">
-                {{ pipe.name }}
+              <div class="flex items-start justify-between gap-2">
+                <div class="text-sm font-bold leading-snug uppercase break-words" :style="{ color: 'var(--color-text-primary)' }">
+                  {{ pipe.name }}
+                </div>
+                <span
+                  class="px-2 py-0.5 rounded-lg text-[10px] font-bold flex-shrink-0"
+                  :style="{ backgroundColor: 'var(--color-accent-light)', color: 'var(--color-accent-text)' }"
+                >
+                  GD {{ pipe.gudang || 'A' }} • {{ pipe.blok || 'A1' }}
+                </span>
               </div>
-              <div class="text-xs sm:text-sm font-normal mt-0.5 uppercase break-all" :style="{ color: 'var(--color-text-primary)' }">
+              <div class="text-xs font-mono mt-1 uppercase break-all" :style="{ color: 'var(--color-text-tertiary)' }">
                 {{ pipe.sku }}
-              </div>
-              <div class="text-xs mt-1.5" :style="{ color: 'var(--color-text-tertiary)' }">
-                Gudang {{ pipe.gudang || 'A' }} Blok {{ pipe.blok || 'A1' }}
               </div>
             </div>
 
-            <div class="text-xs font-normal pt-2 border-t" :style="{ borderColor: 'var(--color-border-secondary)', color: 'var(--color-text-secondary)' }">
-              {{ pipe.current_stock }} {{ pipe.unit }} | {{ formatTonase(pipe) }} KG
+            <div class="flex items-center justify-between pt-2.5 border-t text-xs tabular-nums" :style="{ borderColor: 'var(--color-border-secondary)' }">
+              <span class="font-bold" :style="{ color: 'var(--color-text-primary)' }">
+                {{ pipe.current_stock }} {{ pipe.unit }}
+              </span>
+              <span class="font-medium" :style="{ color: 'var(--color-text-secondary)' }">
+                {{ formatTonase(pipe) }} KG
+              </span>
             </div>
           </button>
         </div>
