@@ -1,31 +1,20 @@
 /**
  * ============================================================================
- * SIKUTA GEN 1 - GOOGLE APPS SCRIPT BRIDGE
- * (Auto-Sync Rekap Muatan + Rekap Status Stok + Kartu Stok Drive + Customer)
+ * SIKUTA GEN 1 - GOOGLE APPS SCRIPT BRIDGE (100% COMPATIBLE WITH SPINDO SCRIPTS)
  * ============================================================================
- * Spreadsheet Data Master / Transaksi:
- *   https://docs.google.com/spreadsheets/d/1I3qUfC0nUgFfQ9Timv6Q4BR5YvR2HDCCINsL5oeddp8/edit
- * Spreadsheet Master Produk & Customer:
- *   https://docs.google.com/spreadsheets/d/1OBb9aFpQz2cFvoI5D-yj5Mj92lFP0WBdVIgAAQ6QBiI/edit
- * Folder Kartu Stok Google Drive (SLOC AAAA - ADBL):
- *   https://drive.google.com/drive/folders/1pdheFoTU5cmhc9eOkcDcP4FgTguJCU3e
+ * Menyatukan alur resmi SIKUTA SPINDO Unit 7 Gresik ke dalam 1 Web App otomatis:
+ *   1. Rekap Muatan       : Insert tepat di bawah ID terakhir (A..K & T, native Date,
+ *                           tanpa menimpa formula L/S & tanpa merusak Rekap Status Stok)
+ *   2. Kartu Stok Drive   : 100% mengikuti "SIKUTA Inventaris Update Kartu Stok"
+ *                           (Template ID 1PX8fsre0du0h_juZgtG9OhCVA2XM_xpa2KINJ9krGtM,
+ *                           tab TEMPLATE, J12:J15, X13:X15, B19:R, X19:X, moveSheetToFirst)
+ *   3. Rekap Opname       : 100% mengikuti "Stock Opname Unbound" (hanya update A..D & I..J)
+ *   4. Rekap SJAG         : 100% mengikuti "Rekap SJAG" jika Nomor Dokumen mengandung 'sjag'
+ *   5. DATA Customer      : Auto-backup nama PT/Customer baru ke Spreadsheet Master DATA
  *
- * CARA PASANG (3 MENIT):
- * 1. Buka Spreadsheet Data Master (1I3qUfC0nUgFfQ9Timv6Q4BR5YvR2HDCCINsL5oeddp8)
- *    -> klik menu Extensions -> Apps Script.
- * 2. Hapus kode lama (atau buat file baru), paste SELURUH kode ini, lalu Simpan (Ctrl+S).
- * 3. Jalankan fungsi `testIzinDanKoneksi` sekali dari tombol ▶ Run di atas
- *    -> pilih akun spindounit7gresik@gmail.com -> Allow izin Drive & Sheets.
- * 4. Klik Deploy -> New deployment -> pilih Type: Web app:
- *    - Description : SIKUTA Gen 1 Sync
- *    - Execute as  : Me (spindounit7gresik@gmail.com)
- *    - Who has access : Anyone
- *    -> Klik Deploy -> SALIN "Web app URL" (berakhiran /exec).
- * 5. Masuk ke Cloudflare Pages -> Project sikuta-gen-1 -> Settings -> Environment Variables:
- *    - Tambah variabel:
- *      - GSHEET_WEBHOOK_URL = <Web app URL /exec tadi>
- *      - BACKUP_API_KEY     = sikuta-backup-secret-2026
- *    -> Lalu Retry Deployment agar langsung aktif!
+ * CARA UPDATE (30 DETIK):
+ * 1. Copy SELURUH kode ini -> paste ke Code.gs di Apps Script -> Simpan (Ctrl+S).
+ * 2. Klik Deploy -> Manage deployments -> ikon pensil (Edit) -> Version: New version -> Deploy.
  * ============================================================================
  */
 
@@ -35,13 +24,13 @@ const CONFIG = {
   TX_SPREADSHEET_ID: '1I3qUfC0nUgFfQ9Timv6Q4BR5YvR2HDCCINsL5oeddp8',
   MASTER_SPREADSHEET_ID: '1OBb9aFpQz2cFvoI5D-yj5Mj92lFP0WBdVIgAAQ6QBiI',
   KARTU_STOK_FOLDER_ID: '1pdheFoTU5cmhc9eOkcDcP4FgTguJCU3e',
+  TEMPLATE_KARTU_STOK_ID: '1PX8fsre0du0h_juZgtG9OhCVA2XM_xpa2KINJ9krGtM',
 
   SHEET_REKAP_MUATAN: 'Rekap Muatan',
-  SHEET_STATUS_STOK: 'Rekap Status Stok',
   SHEET_REKAP_OPNAME: 'Rekap Opname',
+  SHEET_REKAP_SJAG: 'Rekap SJAG',
   SHEET_DATA_CUSTOMER: 'DATA Customer',
-  SHEET_DATA_PRODUK: 'DATA Produk',
-  DEFAULT_MAX_STOCK_PC: 200
+  SHEET_DATA_PRODUK: 'DATA Produk'
 };
 
 const BLOK_AREA_MAP = {
@@ -59,19 +48,18 @@ const BLOK_AREA_MAP = {
   L1: 'BJ', L2: 'BK', L3: 'BL'
 };
 
+function getAreaFromBlok_(blok) {
+  const b = String(blok || 'A1').trim().toUpperCase();
+  return BLOK_AREA_MAP[b] || 'AA';
+}
+
 function computeSloc_(gudang, blok) {
   const g = String(gudang || 'A').trim().toUpperCase();
-  const b = String(blok || 'A1').trim().toUpperCase();
-  const area = BLOK_AREA_MAP[b] || 'AA';
-  return 'A' + g + area;
+  return 'A' + g + getAreaFromBlok_(blok);
 }
 
 function formatNowWib_() {
-  return Utilities.formatDate(new Date(), 'Asia/Jakarta', 'dd/MM/yyyy HH:mm:ss');
-}
-
-function formatDateOnlyWib_() {
-  return Utilities.formatDate(new Date(), 'Asia/Jakarta', 'dd/MM/yyyy');
+  return Utilities.formatDate(new Date(), 'Asia/Jakarta', 'dd/MM/yyyy HH.mm.ss');
 }
 
 function jsonOut_(obj) {
@@ -81,23 +69,18 @@ function jsonOut_(obj) {
 }
 
 /**
- * Cek cepat status Web App lewat browser (GET)
+ * Cek status Web App lewat browser (GET)
  */
 function doGet() {
   return jsonOut_({
     ok: true,
-    service: 'SIKUTA Gen 1 - Apps Script Bridge (Sheets + Kartu Stok)',
+    service: 'SIKUTA Gen 1 - Official SPINDO Apps Script Bridge',
     timestamp: formatNowWib_()
   });
 }
 
 /**
  * Endpoint utama penerima webhook dari SIKUTA Gen 1 (POST)
- * Mendukung:
- * - action: "TRANSACTION" (Penerimaan / Pengiriman Muat / Transfer Blok)
- * - action: "EDIT_TRANSACTION" (Edit Full / Verifikasi Kasie / Verifikasi Kadep)
- * - action: "DELETE_TRANSACTION" (Hapus Transaksi)
- * - action: "OPNAME" (Simpan Stock Opname)
  */
 function doPost(e) {
   const lock = LockService.getScriptLock();
@@ -112,23 +95,16 @@ function doPost(e) {
     const action = String(data.action || 'TRANSACTION').toUpperCase();
 
     if (action === 'EDIT_TRANSACTION') {
-      const res = handleEditTransaction_(data);
-      return jsonOut_({ ok: true, action: action, result: res });
+      return jsonOut_({ ok: true, action: action, result: handleEditTransaction_(data) });
     }
-
     if (action === 'DELETE_TRANSACTION') {
-      const res = handleDeleteTransaction_(data);
-      return jsonOut_({ ok: true, action: action, result: res });
+      return jsonOut_({ ok: true, action: action, result: handleDeleteTransaction_(data) });
     }
-
     if (action === 'OPNAME') {
-      const res = handleOpname_(data);
-      return jsonOut_({ ok: true, action: action, result: res });
+      return jsonOut_({ ok: true, action: action, result: handleOpnameDirect_(data) });
     }
 
-    // Default: TRANSACTION (IN = Penerimaan, OUT = Pengiriman/Muat, TRANSFER = Transfer Blok)
-    const res = handleTransaction_(data);
-    return jsonOut_({ ok: true, action: action, result: res });
+    return jsonOut_({ ok: true, action: action, result: handleTransaction_(data) });
   } catch (err) {
     Logger.log('SIKUTA doPost error: ' + err + '\n' + (err.stack || ''));
     return jsonOut_({ ok: false, error: String(err) });
@@ -149,70 +125,57 @@ function handleTransaction_(data) {
   const sku = String(data.kode_material || '').trim();
   const gudang = String(data.gudang || 'A').trim().toUpperCase();
   const blok = String(data.blok || 'A1').trim().toUpperCase();
-  const sloc = String(data.sloc || '').trim().toUpperCase() || computeSloc_(gudang, blok);
-  const tanggal = String(data.transaction_date || '').trim() || formatNowWib_();
+  const tanggal = data.transaction_date || new Date();
   const petugas = String(data.created_by || 'Operator').trim();
-  const nomorDokumen = String(data.reference_number || data.transaction_number || '-').trim();
+  const nomorDokumen = String(data.reference_number || data.transaction_number || '').trim();
   const notes = String(data.notes || '').trim();
   const gambar = String(data.gambar || '').trim();
-  const baseId = String(data.id || ('TRX-' + Date.now())).trim();
+  const baseId = String(data.id || '').trim();
 
-  // Jika TRANSFER membawa gudang_asal & blok_asal berbeda dari tujuan -> catat 2 sisi (Keluar Asal + Masuk Tujuan)
   const gudangAsal = String(data.gudang_asal || '').trim().toUpperCase();
   const blokAsal = String(data.blok_asal || '').trim().toUpperCase();
 
+  // Jika TRANSFER membawa gudang_asal & blok_asal berbeda dari tujuan -> catat 2 baris (Keluar Asal + Masuk Tujuan)
   if (type === 'TRANSFER' && gudangAsal && blokAsal && (gudangAsal !== gudang || blokAsal !== blok)) {
-    const slocAsal = computeSloc_(gudangAsal, blokAsal);
-
-    // 1) Keluar dari blok asal
-    const outPayload = {
-      id: baseId + '-OUT',
+    const outRow = appendRekapMuatan_(txSs, {
+      id: baseId,
       tanggal: tanggal,
-      keterangan: notes || ('Ke gudang ' + gudang + ' blok ' + blok),
+      keterangan: 'Ke gudang ' + gudang + ' blok ' + blok,
       masuk: 0,
       keluar: qty,
       petugas: petugas,
       kode_material: sku,
       gudang: gudangAsal,
       blok: blokAsal,
-      sloc: slocAsal,
       nomor_dokumen: nomorDokumen,
       gambar: gambar
-    };
-    appendRekapMuatan_(txSs, outPayload);
-    const saldoAsal = updateRekapStatusStok_(txSs, outPayload);
-    const ksAsal = updateKartuStokDrive_(outPayload, saldoAsal);
+    });
 
-    // 2) Masuk ke blok tujuan
-    const inPayload = {
-      id: baseId + '-IN',
+    const inRow = appendRekapMuatan_(txSs, {
+      id: '',
       tanggal: tanggal,
-      keterangan: notes || ('Dari gudang ' + gudangAsal + ' blok ' + blokAsal),
+      keterangan: 'Dari gudang ' + gudangAsal + ' blok ' + blokAsal,
       masuk: qty,
       keluar: 0,
       petugas: petugas,
       kode_material: sku,
       gudang: gudang,
       blok: blok,
-      sloc: sloc,
       nomor_dokumen: nomorDokumen,
       gambar: gambar
-    };
-    appendRekapMuatan_(txSs, inPayload);
-    const saldoTujuan = updateRekapStatusStok_(txSs, inPayload);
-    const ksTujuan = updateKartuStokDrive_(inPayload, saldoTujuan);
+    });
 
-    return {
-      mode: 'TRANSFER_DUAL',
-      asal: { sloc: slocAsal, saldo: saldoAsal, kartuStok: ksAsal },
-      tujuan: { sloc: sloc, saldo: saldoTujuan, kartuStok: ksTujuan }
-    };
+    SpreadsheetApp.flush(); // Pastikan formula kolom L & S selesai terhitung
+
+    const resAsal = syncAllDownstream_(txSs, 'TRANSFER_OUT', outRow, sku, gudangAsal, blokAsal, nomorDokumen);
+    const resTujuan = syncAllDownstream_(txSs, 'TRANSFER_IN', inRow, sku, gudang, blok, nomorDokumen);
+    return { mode: 'TRANSFER_DUAL', asal: resAsal, tujuan: resTujuan };
   }
 
-  // Single-side: Penerimaan (IN), Pengiriman/Muat (OUT), atau Adjustment
+  // Single-side: Penerimaan (IN) atau Pengiriman/Muat (OUT)
   const isMasuk = type === 'IN';
   const isKeluar = type === 'OUT' || type === 'TRANSFER';
-  const rowObj = {
+  const insertedRow = appendRekapMuatan_(txSs, {
     id: baseId,
     tanggal: tanggal,
     keterangan: notes,
@@ -222,53 +185,67 @@ function handleTransaction_(data) {
     kode_material: sku,
     gudang: gudang,
     blok: blok,
-    sloc: sloc,
     nomor_dokumen: nomorDokumen,
     gambar: gambar
-  };
+  });
 
-  appendRekapMuatan_(txSs, rowObj);
-  const saldoBaru = updateRekapStatusStok_(txSs, rowObj);
-  const kartuStokStatus = updateKartuStokDrive_(rowObj, saldoBaru);
+  SpreadsheetApp.flush(); // Pastikan formula kolom L (Tanggal Potong) & S (Tanggal Formatted) terhitung
 
-  // Backup customer/PT baru jika bukan keterangan transfer blok
+  // Backup customer/PT baru ke DATA Customer jika bukan keterangan transfer blok
   if (notes && !/^(Dari|Ke)\s+gudang\s+/i.test(notes)) {
     backupCustomerBaruJikaBelumAda_(notes);
   }
 
-  return {
-    mode: type,
-    sloc: sloc,
-    saldoBaru: saldoBaru,
-    kartuStok: kartuStokStatus
-  };
+  const downstream = syncAllDownstream_(txSs, type, insertedRow, sku, gudang, blok, nomorDokumen);
+  return { mode: type, row: insertedRow, downstream: downstream };
 }
 
 /**
- * Cari baris kosong pertama di kolom A (ID) agar tidak loncat ke bawah baris formula kosong (mis. baris 18148)
+ * Jalankan 3 sinkronisasi resmi SPINDO sekaligus setelah Rekap Muatan berubah:
+ * 1) Update Kartu Stok Drive (template resmi SPINDO + moveSheetToFirst)
+ * 2) Update Rekap Opname (A..D & I..J)
+ * 3) Update Rekap SJAG (jika Nomor Dokumen mengandung 'sjag')
+ */
+function syncAllDownstream_(txSs, actionType, triggerRow, kodeMaterial, gudang, blok, nomorDokumen) {
+  const prod = lookupMasterProduk_(kodeMaterial);
+  const kartuStok = updateKartuStokSpindo_(
+    txSs,
+    gudang,
+    blok,
+    getAreaFromBlok_(blok),
+    prod.jenis || '',
+    kodeMaterial,
+    prod.deskripsi || kodeMaterial,
+    prod.ukuran || '',
+    prod.kelas || ''
+  );
+  const opname = updateRekapOpnameFromMuatan_(txSs, actionType, triggerRow, kodeMaterial, gudang, blok);
+  const sjag = updateTransferSJAG_(txSs, actionType, triggerRow, nomorDokumen, kodeMaterial);
+  return { kartuStok: kartuStok, opname: opname, sjag: sjag };
+}
+
+/**
+ * ============================================================================
+ * 2. REKAP MUATAN WRITER (EXACT APPSHEET ROW FORMAT)
+ * ============================================================================
  */
 function findNextEmptyRowByColA_(sheet) {
   const maxRows = Math.max(1, sheet.getLastRow());
   const colA = sheet.getRange(1, 1, maxRows, 1).getDisplayValues();
   for (let i = colA.length - 1; i >= 0; i--) {
     if (String(colA[i][0] || '').trim() !== '') {
-      return i + 2; // 1-based row tepat di bawah baris ID terakhir
+      return i + 2;
     }
   }
   return 2;
 }
 
-/**
- * Parsing string tanggal ke objek Date asli agar kolom B, C, L (Tanggal Potong), dan S (Tanggal Formatted)
- * otomatis tampil sama persis seperti format AppSheet (dd/MM/yyyy HH.mm.ss)
- */
 function parseToDateObj_(rawVal) {
   if (rawVal instanceof Date && !isNaN(rawVal.getTime())) return rawVal;
   const s = String(rawVal || '').trim();
   const now = new Date();
   if (!s) return now;
 
-  // YYYY-MM-DD (jika tanpa jam, pakai jam WIB saat ini agar tidak 00.00.00)
   const isoDateOnly = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
   if (isoDateOnly) {
     return new Date(
@@ -281,7 +258,6 @@ function parseToDateObj_(rawVal) {
     );
   }
 
-  // DD/MM/YYYY [HH:mm:ss atau HH.mm.ss]
   const dmy = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:[\s,]+(\d{1,2})[:.](\d{2})(?:[:.](\d{2}))?)?/);
   if (dmy) {
     return new Date(
@@ -306,11 +282,6 @@ function formatSikutaId_(rawId) {
   return stamp + '-' + suffix;
 }
 
-/**
- * Tambah 1 baris ke sheet "Rekap Muatan" tepat di bawah baris terakhir yang berisi ID,
- * dengan format 100% sama seperti AppSheet (hanya isi kolom A..K dan T, tanpa merusak formula kolom L & S
- * dan tanpa menulis ke kolom V & W yang kosong).
- */
 function appendRekapMuatan_(txSs, rowObj) {
   const sheet = txSs.getSheetByName(CONFIG.SHEET_REKAP_MUATAN) || txSs.getSheets()[0];
   const nextRow = findNextEmptyRowByColA_(sheet);
@@ -318,7 +289,6 @@ function appendRekapMuatan_(txSs, rowObj) {
   const nowDate = new Date();
   const cleanId = formatSikutaId_(rowObj.id);
 
-  // Tulis kolom A..K (1..11) sekaligus
   sheet.getRange(nextRow, 1, 1, 11).setValues([[
     cleanId,
     tglDate,
@@ -332,175 +302,295 @@ function appendRekapMuatan_(txSs, rowObj) {
     rowObj.blok || '',
     rowObj.gambar || ''
   ]]);
-
-  // Format tanggal B & C sama persis seperti baris AppSheet (dd/MM/yyyy HH.mm.ss)
   sheet.getRange(nextRow, 2, 1, 2).setNumberFormat('dd/MM/yyyy HH.mm.ss');
-
-  // Tulis Nomor Dokumen di kolom T (20) — biarkan kolom L & S dihitung otomatis oleh formula sheet, dan U/V/W kosong
   sheet.getRange(nextRow, 20).setValue(rowObj.nomor_dokumen || '');
-}
 
-/**
- * Update saldo di "Rekap Status Stok" (atau buat baris baru jika belum ada)
- * Mengembalikan Total Stok terbaru (number)
- */
-function updateRekapStatusStok_(txSs, rowObj) {
-  const sheet = txSs.getSheetByName(CONFIG.SHEET_STATUS_STOK);
-  if (!sheet) return 0;
-
-  const delta = Number(rowObj.masuk || 0) - Number(rowObj.keluar || 0);
-  const skuTarget = String(rowObj.kode_material || '').trim().toUpperCase();
-  const gudangTarget = String(rowObj.gudang || '').trim().toUpperCase();
-  const blokTarget = String(rowObj.blok || '').trim().toUpperCase();
-
-  const lastRow = sheet.getLastRow();
-  if (lastRow >= 2) {
-    const data = sheet.getRange(2, 1, lastRow - 1, 16).getValues();
-    for (let i = 0; i < data.length; i++) {
-      const rSku = String(data[i][0] || '').trim().toUpperCase();
-      const rGd = String(data[i][1] || '').trim().toUpperCase();
-      const rBlok = String(data[i][2] || '').trim().toUpperCase();
-
-      if (rSku === skuTarget && rGd === gudangTarget && rBlok === blokTarget) {
-        const sheetRow = i + 2;
-        const prevStok = Number(data[i][9] || 0);
-        const prevTonase = Number(data[i][10] || 0);
-        const rawMaxPc = Number(data[i][12] || 0);
-        const maxPc = rawMaxPc > 0 ? rawMaxPc : CONFIG.DEFAULT_MAX_STOCK_PC;
-        const unitWeight = prevStok > 0 && prevTonase > 0 ? (prevTonase / prevStok) : 0;
-
-        const newStok = Math.max(0, prevStok + delta);
-        const newTonase = unitWeight > 0 ? Number((newStok * unitWeight).toFixed(2)) : prevTonase;
-        const maxKg = Number(data[i][13] || 0) || (unitWeight > 0 ? Number((maxPc * unitWeight).toFixed(2)) : 0);
-        const kurangPc = Math.max(0, maxPc - newStok);
-        const kurangKg = Math.max(0, Number((maxKg - newTonase).toFixed(2)));
-
-        // Kolom J (10) = Total Stok, K (11) = TONASE, M (13) = Max Stock PC, O (15) = Kekurangan PC, P (16) = Kekurangan KG
-        sheet.getRange(sheetRow, 10).setValue(newStok);
-        if (unitWeight > 0) sheet.getRange(sheetRow, 11).setValue(newTonase);
-        if (rawMaxPc <= 0) sheet.getRange(sheetRow, 13).setValue(maxPc);
-        sheet.getRange(sheetRow, 15).setValue(kurangPc);
-        sheet.getRange(sheetRow, 16).setValue(kurangKg);
-        return newStok;
-      }
-    }
-  }
-
-  // Jika kombinasi Kode Material + Gudang + Blok belum ada dan ada barang masuk -> tambah baris baru
-  if (delta > 0) {
-    const prod = lookupMasterProduk_(rowObj.kode_material);
-    const maxPc = CONFIG.DEFAULT_MAX_STOCK_PC;
-    const kurangPc = Math.max(0, maxPc - delta);
-    sheet.appendRow([
-      rowObj.kode_material,
-      gudangTarget,
-      blokTarget,
-      rowObj.sloc || computeSloc_(gudangTarget, blokTarget),
-      prod.jenis || '',
-      prod.ukuran || '',
-      prod.kelas || '',
-      'FG',
-      prod.deskripsi || rowObj.kode_material,
-      delta,
-      0, // TONASE
-      '', // Jumlah Bendel
-      maxPc,
-      0, // Max Stock KG
-      kurangPc,
-      0, // Kekurangan KG
-      formatDateOnlyWib_(),
-      'IN',
-      0
-    ]);
-    return delta;
-  }
-
-  return 0;
+  return nextRow;
 }
 
 /**
  * ============================================================================
- * 2. AUTO-UPDATE KARTU STOK DI GOOGLE DRIVE FOLDER (1pdheFoTU5cmhc9eOkcDcP4FgTguJCU3e)
+ * 3. OFFICIAL SPINDO KARTU STOK UPDATER
+ *    (Identik dengan script "SIKUTA Inventaris Update Kartu Stok")
  * ============================================================================
- * Mencari file Spreadsheet yang namanya diawali kode SLOC 4-huruf (mis. "AABI (BLOK K3)")
- * lalu menulis baris mutasi ke tab sheet yang cocok dengan kode materialnya.
  */
-function updateKartuStokDrive_(rowObj, saldoAkhir) {
-  if (!CONFIG.KARTU_STOK_FOLDER_ID) return 'SKIPPED_NO_FOLDER';
-
-  const sloc = String(rowObj.sloc || computeSloc_(rowObj.gudang, rowObj.blok)).trim().toUpperCase();
-  const sku = String(rowObj.kode_material || '').trim();
-  const skuUpper = sku.toUpperCase();
+function updateKartuStokSpindo_(txSs, gudang, blok, area, jenis, kodeMaterial, deskripsi, ukuran, kelas) {
+  const namaSLOC = 'A' + gudang + area;
+  const namaFile = namaSLOC + ' (BLOK ' + blok + ')';
+  const namaSheet = (ukuran || '') + (kelas || '') + ' ' + kodeMaterial;
 
   try {
-    const folder = DriveApp.getFolderById(CONFIG.KARTU_STOK_FOLDER_ID);
-    const files = folder.getFilesByType(MimeType.GOOGLE_SHEETS);
-    let targetFile = null;
+    const sheetMuatan = txSs.getSheetByName(CONFIG.SHEET_REKAP_MUATAN);
+    const rawData = sheetMuatan.getDataRange().getValues();
 
-    while (files.hasNext()) {
-      const f = files.next();
-      const nameUpper = f.getName().toUpperCase();
-      // Cocokkan awalan SLOC (mis. "AABI" cocok dengan "AABI (BLOK K3)" atau "AABI")
-      if (nameUpper === sloc || nameUpper.indexOf(sloc + ' ') === 0 || nameUpper.indexOf(sloc + '(') === 0 || nameUpper.indexOf(sloc + '-') === 0) {
-        targetFile = f;
-        break;
+    const filteredRows = rawData
+      .filter(function(row, idx) {
+        if (idx === 0) return false;
+        return String(row[7] || '').trim() === kodeMaterial &&
+          String(row[8] || '').trim().toUpperCase() === gudang &&
+          String(row[9] || '').trim().toUpperCase() === blok;
+      })
+      .sort(function(a, b) {
+        const da = parseToDateObj_(a[18] || a[1]).getTime();
+        const db = parseToDateObj_(b[18] || b[1]).getTime();
+        return da - db;
+      });
+
+    const timezone = 'Asia/Jakarta';
+    const arrayDataKiri = filteredRows.map(function(row) {
+      const tglObj = parseToDateObj_(row[18] || row[1]);
+      const tanggal = Utilities.formatDate(tglObj, timezone, 'dd/MM/yyyy');
+      const noDok = String(row[19] || '').trim();
+      const ket = String(row[3] || '').trim();
+      const kolomKeterangan = noDok ? (ket + ' (' + noDok + ')') : ket;
+
+      return [
+        tanggal,         // Col B
+        null, null,      // Col C, D
+        kolomKeterangan, // Col E
+        null, null, null, null, null, null, null, null, null, // Col F..N
+        Number(row[4] || 0), // Col O (Masuk)
+        null, null,      // Col P, Q
+        Number(row[5] || 0)  // Col R (Keluar)
+      ];
+    });
+
+    const arrayPetugas2D = filteredRows.map(function(row) {
+      return [row[6] || ''];
+    });
+    const numRows = filteredRows.length;
+
+    const folderKartuStok = DriveApp.getFolderById(CONFIG.KARTU_STOK_FOLDER_ID);
+    const cariFile = folderKartuStok.getFilesByName(namaFile);
+    let targetSpreadsheet = null;
+
+    if (cariFile.hasNext()) {
+      targetSpreadsheet = SpreadsheetApp.open(cariFile.next());
+    } else {
+      const fileTemplate = DriveApp.getFileById(CONFIG.TEMPLATE_KARTU_STOK_ID);
+      const fileCopied = fileTemplate.makeCopy(namaFile, folderKartuStok);
+      targetSpreadsheet = SpreadsheetApp.open(fileCopied);
+    }
+
+    let dataSheet = targetSpreadsheet.getSheetByName(namaSheet);
+    if (!dataSheet) {
+      // Fallback: cari tab yang mengandung kodeMaterial (bukan tab polos lama)
+      const allSheets = targetSpreadsheet.getSheets();
+      for (let i = 0; i < allSheets.length; i++) {
+        const t = allSheets[i].getName();
+        if (t !== 'TEMPLATE' && t.toUpperCase().indexOf(kodeMaterial.toUpperCase()) !== -1) {
+          // Jika tab lama hanya polos bernama kodeMaterial tanpa prefix ukuran+kelas, hapus & buat baru dari TEMPLATE
+          if (t.trim().toUpperCase() === kodeMaterial.toUpperCase() && targetSpreadsheet.getSheetByName('TEMPLATE')) {
+            targetSpreadsheet.deleteSheet(allSheets[i]);
+          } else {
+            dataSheet = allSheets[i];
+          }
+          break;
+        }
       }
     }
 
-    if (!targetFile) {
-      return 'SLOC_FILE_NOT_FOUND:' + sloc;
+    if (!dataSheet && numRows === 0) {
+      return 'NO_DATA';
+    } else if (dataSheet && numRows === 0) {
+      targetSpreadsheet.deleteSheet(dataSheet);
+      return 'DELETED_EMPTY_TAB:' + namaSheet;
+    } else if (!dataSheet) {
+      const tpl = targetSpreadsheet.getSheetByName('TEMPLATE');
+      if (!tpl) return 'TEMPLATE_TAB_NOT_FOUND_IN:' + namaFile;
+      dataSheet = tpl.copyTo(targetSpreadsheet).setName(namaSheet);
     }
 
-    const ksSs = SpreadsheetApp.openById(targetFile.getId());
-    const sheets = ksSs.getSheets();
-    let targetSheet = null;
-
-    // 1. Cari tab yang namanya sama persis atau mengandung kode material
-    for (let i = 0; i < sheets.length; i++) {
-      const sName = sheets[i].getName().trim().toUpperCase();
-      if (sName === skuUpper || sName.indexOf(skuUpper) !== -1) {
-        targetSheet = sheets[i];
-        break;
-      }
-    }
-
-    // 2. Jika belum ada tab untuk kode material ini, buat tab baru dengan header Kartu Stok standar
-    if (!targetSheet) {
-      targetSheet = ksSs.insertSheet(sku);
-      targetSheet.appendRow([
-        'Tanggal',
-        'Nomor Dokumen',
-        'Keterangan',
-        'Masuk (PC)',
-        'Keluar (PC)',
-        'Saldo Akhir (PC)',
-        'Petugas',
-        'ID Transaksi'
-      ]);
-      targetSheet.getRange(1, 1, 1, 8).setFontWeight('bold');
-    }
-
-    targetSheet.appendRow([
-      rowObj.tanggal,
-      rowObj.nomor_dokumen || '-',
-      rowObj.keterangan || '-',
-      Number(rowObj.masuk || 0),
-      Number(rowObj.keluar || 0),
-      Number(saldoAkhir || 0),
-      rowObj.petugas || '-',
-      rowObj.id || ''
+    // Set header resmi SPINDO (J12:J15 & X13:X15)
+    dataSheet.getRange(12, 10, 4, 1).setValues([
+      [jenis],
+      [kodeMaterial],
+      [deskripsi],
+      [ukuran]
+    ]);
+    dataSheet.getRange(13, 24, 3, 1).setValues([
+      [namaSLOC],
+      [blok],
+      [kelas]
     ]);
 
-    return 'UPDATED:' + targetFile.getName() + ' -> ' + targetSheet.getName();
+    // Bersihkan data lama B19:R & X19:X (rumus SISA di kolom U:W tetap utuh!)
+    dataSheet.getRange('B19:R').clearContent();
+    dataSheet.getRange('X19:X').clearContent();
+
+    if (numRows > 0) {
+      dataSheet.getRange(19, 2, numRows, 17).setValues(arrayDataKiri);
+      dataSheet.getRange(19, 24, numRows, 1).setValues(arrayPetugas2D);
+    }
+
+    // Geser tab yang baru diupdate ke posisi pertama (index 1)
+    targetSpreadsheet.setActiveSheet(dataSheet);
+    targetSpreadsheet.moveActiveSheet(1);
+
+    return 'UPDATED:' + namaFile + ' -> ' + namaSheet + ' (' + numRows + ' rows)';
   } catch (err) {
-    Logger.log('updateKartuStokDrive_ error (' + sloc + '): ' + err);
+    Logger.log('updateKartuStokSpindo_ error: ' + err);
     return 'ERROR:' + String(err);
   }
 }
 
 /**
  * ============================================================================
- * 3. HANDLE EDIT FULL, VERIFIKASI KASIE / KADEP, & HAPUS TRANSAKSI
+ * 4. OFFICIAL SPINDO REKAP OPNAME UPDATER (Identik dengan "Stock Opname Unbound")
+ * ============================================================================
+ */
+function updateRekapOpnameFromMuatan_(txSs, actionType, triggerRow, kodeMaterial, gudang, blok) {
+  try {
+    const idUnik = kodeMaterial + '-' + gudang + '-' + blok;
+    const sheetTransaksi = txSs.getSheetByName(CONFIG.SHEET_REKAP_MUATAN);
+    const sheetStok = txSs.getSheetByName(CONFIG.SHEET_REKAP_OPNAME);
+    if (!sheetTransaksi || !sheetStok) return 'SHEET_NOT_FOUND';
+
+    const dataTrans = sheetTransaksi.getDataRange().getValues();
+    let totalStok = 0;
+    let tglUpdate = '-';
+    let foundAny = false;
+
+    for (let i = 1; i < dataTrans.length; i++) {
+      const row = dataTrans[i];
+      if (
+        String(row[7] || '').trim() === kodeMaterial &&
+        String(row[8] || '').trim().toUpperCase() === gudang &&
+        String(row[9] || '').trim().toUpperCase() === blok
+      ) {
+        totalStok += (Number(row[4]) || 0) - (Number(row[5]) || 0);
+        tglUpdate = row[1];
+        foundAny = true;
+      }
+    }
+    if (!foundAny) {
+      totalStok = 0;
+      tglUpdate = '-';
+    }
+
+    const dataStok = sheetStok.getDataRange().getValues();
+    let rowIndex = -1;
+    for (let r = 0; r < dataStok.length; r++) {
+      if (String(dataStok[r][0] || '').trim() === idUnik) {
+        rowIndex = r + 1;
+        break;
+      }
+    }
+
+    const arrayDataKiri = [[idUnik, kodeMaterial, gudang, blok]]; // A..D
+    const arrayDataKanan = [[totalStok, tglUpdate]];              // I..J
+
+    if (rowIndex !== -1) {
+      sheetStok.getRange(rowIndex, 1, 1, 4).setValues(arrayDataKiri);
+      sheetStok.getRange(rowIndex, 9, 1, 2).setValues(arrayDataKanan);
+      return 'UPDATED_ROW_' + rowIndex;
+    } else {
+      const newRowIndex = findNextEmptyRowByColA_(sheetStok);
+      sheetStok.getRange(newRowIndex, 1, 1, 4).setValues(arrayDataKiri);
+      sheetStok.getRange(newRowIndex, 9, 1, 2).setValues(arrayDataKanan);
+      return 'ADDED_ROW_' + newRowIndex;
+    }
+  } catch (err) {
+    Logger.log('updateRekapOpnameFromMuatan_ error: ' + err);
+    return 'ERROR:' + String(err);
+  }
+}
+
+/**
+ * ============================================================================
+ * 5. OFFICIAL SPINDO REKAP SJAG UPDATER (Identik dengan "Rekap SJAG")
+ * ============================================================================
+ */
+function updateTransferSJAG_(txSs, actionType, triggerRow, noSJAG, kodeMaterial) {
+  if (!noSJAG || !/sjag/i.test(noSJAG)) return 'SKIP_NOT_SJAG';
+
+  try {
+    const sourceSheet = txSs.getSheetByName(CONFIG.SHEET_REKAP_MUATAN);
+    const sjagSheet = txSs.getSheetByName(CONFIG.SHEET_REKAP_SJAG);
+    if (!sourceSheet || !sjagSheet) return 'SHEET_NOT_FOUND';
+
+    const dataSumber = sourceSheet.getDataRange().getValues();
+    const filteredSumber = dataSumber.filter(function(row, idx) {
+      if (idx === 0) return false;
+      return String(row[19] || '').trim() === noSJAG && String(row[7] || '').trim() === kodeMaterial;
+    });
+
+    let gudangKe = '', blokKe = '', gudangDari = '', blokDari = '', tanggal = '', keteranganAsli = '';
+    let qty = 0;
+
+    filteredSumber.forEach(function(row) {
+      const tgl = row[11]; // Col L
+      const ket = String(row[3] || '').trim();
+      const masuk = Number(row[4] || 0);
+      const keluar = Number(row[5] || 0);
+      const gudang = row[8];
+      const blok = row[9];
+
+      if (qty === 0) {
+        qty = masuk !== 0 ? masuk : keluar;
+        tanggal = tgl;
+      }
+      if (ket) keteranganAsli = ket;
+
+      if (/^ke\b/i.test(ket)) {
+        gudangKe = gudang;
+        blokKe = blok;
+      }
+      if (/^dari\b/i.test(ket) || /varnish|vernish|vernis/i.test(ket)) {
+        gudangDari = gudang;
+        blokDari = blok;
+      }
+    });
+
+    const dataSJAG = sjagSheet.getDataRange().getValues();
+    let rowIndex = -1;
+    for (let r = 1; r < dataSJAG.length; r++) {
+      if (String(dataSJAG[r][1] || '').trim() === noSJAG && String(dataSJAG[r][8] || '').trim() === kodeMaterial) {
+        rowIndex = r + 1;
+        break;
+      }
+    }
+
+    if (filteredSumber.length === 0) {
+      if (rowIndex !== -1) {
+        sjagSheet.deleteRow(rowIndex);
+        return 'DELETED_SJAG_ROW_' + rowIndex;
+      }
+      return 'SKIP_EMPTY';
+    }
+
+    if (rowIndex !== -1) {
+      sjagSheet.getRange(rowIndex, 11).setValue(qty);
+      sjagSheet.getRange(rowIndex, 25, 1, 4).setValues([[gudangKe, blokKe, gudangDari, blokDari]]);
+      sjagSheet.getRange(rowIndex, 29).setValue(keteranganAsli);
+      return 'UPDATED_SJAG_ROW_' + rowIndex;
+    } else {
+      // Cari baris riil terakhir berdasarkan kolom B (No SJAG)
+      let lastRow = 1;
+      const colBData = sjagSheet.getRange('B1:B' + sjagSheet.getMaxRows()).getValues();
+      for (let i = colBData.length - 1; i >= 0; i--) {
+        if (String(colBData[i][0] || '').trim() !== '') {
+          lastRow = i + 1;
+          break;
+        }
+      }
+      const newRowIndex = lastRow + 1;
+      sjagSheet.getRange(newRowIndex, 1, 1, 2).setValues([[tanggal, noSJAG]]);
+      sjagSheet.getRange(newRowIndex, 9).setValue(kodeMaterial);
+      sjagSheet.getRange(newRowIndex, 11).setValue(qty);
+      sjagSheet.getRange(newRowIndex, 25, 1, 4).setValues([[gudangKe, blokKe, gudangDari, blokDari]]);
+      sjagSheet.getRange(newRowIndex, 29).setValue(keteranganAsli);
+      return 'ADDED_SJAG_ROW_' + newRowIndex;
+    }
+  } catch (err) {
+    Logger.log('updateTransferSJAG_ error: ' + err);
+    return 'ERROR:' + String(err);
+  }
+}
+
+/**
+ * ============================================================================
+ * 6. HANDLE EDIT FULL, VERIFIKASI KASIE / KADEP, HAPUS, & INPUT OPNAME
  * ============================================================================
  */
 function handleEditTransaction_(data) {
@@ -530,34 +620,33 @@ function handleEditTransaction_(data) {
         return 'UPDATED_KADEP_ROW_' + r;
       }
 
-      // FULL EDIT
-      const prevRow = sheet.getRange(r, 1, 1, 23).getValues()[0];
-      const prevDelta = Number(prevRow[4] || 0) - Number(prevRow[5] || 0);
-      const newMasuk = Number(data.masuk || 0);
-      const newKeluar = Number(data.keluar || 0);
-      const newDelta = newMasuk - newKeluar;
+      const prevRow = sheet.getRange(r, 1, 1, 20).getValues()[0];
+      const prevSku = String(prevRow[7] || '').trim();
+      const prevGd = String(prevRow[8] || '').trim().toUpperCase();
+      const prevBlok = String(prevRow[9] || '').trim().toUpperCase();
+      const prevDok = String(prevRow[19] || '').trim();
+
+      const newSku = String(data.kode_material || prevSku).trim();
+      const newGd = String(data.gudang || prevGd).trim().toUpperCase();
+      const newBlok = String(data.blok || prevBlok).trim().toUpperCase();
+      const newDok = String(data.nomor_dokumen !== undefined ? data.nomor_dokumen : prevDok).trim();
 
       sheet.getRange(r, 2).setValue(parseToDateObj_(data.tanggal || prevRow[1]));
       sheet.getRange(r, 2).setNumberFormat('dd/MM/yyyy HH.mm.ss');
       sheet.getRange(r, 4).setValue(data.keterangan || '');
-      sheet.getRange(r, 5).setValue(newMasuk);
-      sheet.getRange(r, 6).setValue(newKeluar);
+      sheet.getRange(r, 5).setValue(Number(data.masuk || 0));
+      sheet.getRange(r, 6).setValue(Number(data.keluar || 0));
       sheet.getRange(r, 7).setValue(data.petugas || '');
-      sheet.getRange(r, 8).setValue(data.kode_material || prevRow[7]);
-      sheet.getRange(r, 9).setValue(data.gudang || prevRow[8]);
-      sheet.getRange(r, 10).setValue(data.blok || prevRow[9]);
+      sheet.getRange(r, 8).setValue(newSku);
+      sheet.getRange(r, 9).setValue(newGd);
+      sheet.getRange(r, 10).setValue(newBlok);
       sheet.getRange(r, 11).setValue(data.gambar || '');
-      sheet.getRange(r, 20).setValue(data.nomor_dokumen || '');
+      sheet.getRange(r, 20).setValue(newDok);
 
-      const diff = newDelta - prevDelta;
-      if (diff !== 0) {
-        updateRekapStatusStok_(txSs, {
-          kode_material: data.kode_material || prevRow[7],
-          gudang: data.gudang || prevRow[8],
-          blok: data.blok || prevRow[9],
-          masuk: diff > 0 ? diff : 0,
-          keluar: diff < 0 ? Math.abs(diff) : 0
-        });
+      SpreadsheetApp.flush();
+      syncAllDownstream_(txSs, 'EDIT', r, newSku, newGd, newBlok, newDok);
+      if (prevSku !== newSku || prevGd !== newGd || prevBlok !== newBlok) {
+        syncAllDownstream_(txSs, 'EDIT_OLD', r, prevSku, prevGd, prevBlok, prevDok);
       }
       return 'UPDATED_FULL_ROW_' + r;
     }
@@ -578,33 +667,30 @@ function handleDeleteTransaction_(data) {
   for (let i = 0; i < ids.length; i++) {
     if (String(ids[i][0] || '').trim() === targetId) {
       const r = i + 2;
-      const prevRow = sheet.getRange(r, 1, 1, 10).getValues()[0];
-      const prevDelta = Number(prevRow[4] || 0) - Number(prevRow[5] || 0);
-      sheet.deleteRow(r);
+      const prevRow = sheet.getRange(r, 1, 1, 20).getValues()[0];
+      const sku = String(prevRow[7] || '').trim();
+      const gd = String(prevRow[8] || '').trim().toUpperCase();
+      const blok = String(prevRow[9] || '').trim().toUpperCase();
+      const dok = String(prevRow[19] || '').trim();
 
-      if (prevDelta !== 0) {
-        updateRekapStatusStok_(txSs, {
-          kode_material: prevRow[7],
-          gudang: prevRow[8],
-          blok: prevRow[9],
-          masuk: prevDelta < 0 ? Math.abs(prevDelta) : 0,
-          keluar: prevDelta > 0 ? prevDelta : 0
-        });
-      }
+      sheet.deleteRow(r);
+      SpreadsheetApp.flush();
+      syncAllDownstream_(txSs, 'DELETE', r, sku, gd, blok, dok);
       return 'DELETED_ROW_' + r;
     }
   }
   return 'ID_NOT_FOUND';
 }
 
-function handleOpname_(data) {
+function handleOpnameDirect_(data) {
   const txSs = SpreadsheetApp.openById(CONFIG.TX_SPREADSHEET_ID);
   const sheet = txSs.getSheetByName(CONFIG.SHEET_REKAP_OPNAME);
   if (!sheet) return 'SHEET_NOT_FOUND';
 
-  const sku = String(data.sku || data.kode_material || '').trim().toUpperCase();
+  const sku = String(data.sku || data.kode_material || '').trim();
   const gudang = String(data.gudang || 'A').trim().toUpperCase();
   const blok = String(data.blok || 'A1').trim().toUpperCase();
+  const idUnik = sku + '-' + gudang + '-' + blok;
   const totalOpname = Number(data.totalOpname || 0);
   const totalStok = Number(data.totalStok || 0);
   const selisih = totalOpname - totalStok;
@@ -613,13 +699,9 @@ function handleOpname_(data) {
 
   const lastRow = sheet.getLastRow();
   if (lastRow >= 2) {
-    const vals = sheet.getRange(2, 1, lastRow - 1, 4).getValues();
+    const vals = sheet.getRange(2, 1, lastRow - 1, 1).getValues();
     for (let i = 0; i < vals.length; i++) {
-      if (
-        String(vals[i][1] || '').trim().toUpperCase() === sku &&
-        String(vals[i][2] || '').trim().toUpperCase() === gudang &&
-        String(vals[i][3] || '').trim().toUpperCase() === blok
-      ) {
+      if (String(vals[i][0] || '').trim() === idUnik) {
         const r = i + 2;
         sheet.getRange(r, 11).setValue(totalOpname);
         sheet.getRange(r, 12).setValue(tglOpname);
@@ -630,26 +712,15 @@ function handleOpname_(data) {
     }
   }
 
-  sheet.appendRow([
-    data.id || (sku + '-' + gudang + '-' + blok),
-    sku,
-    gudang,
-    blok,
-    computeSloc_(gudang, blok),
-    '', '', '',
-    totalStok,
-    formatNowWib_(),
-    totalOpname,
-    tglOpname,
-    selisih,
-    operator
-  ]);
-  return 'APPENDED_OPNAME';
+  const newRow = findNextEmptyRowByColA_(sheet);
+  sheet.getRange(newRow, 1, 1, 4).setValues([[idUnik, sku, gudang, blok]]);
+  sheet.getRange(newRow, 9, 1, 6).setValues([[totalStok, formatNowWib_(), totalOpname, tglOpname, selisih, operator]]);
+  return 'APPENDED_OPNAME_ROW_' + newRow;
 }
 
 /**
  * ============================================================================
- * 4. HELPER MASTER DATA (PRODUK & CUSTOMER) + TEST IZIN
+ * 7. HELPER MASTER DATA & TEST KONEKSI
  * ============================================================================
  */
 function lookupMasterProduk_(kodeMaterial) {
@@ -692,15 +763,11 @@ function backupCustomerBaruJikaBelumAda_(namaCustomer) {
   }
 }
 
-/**
- * Jalankan fungsi ini SEKALI dari editor Apps Script untuk:
- * 1) Memberikan izin akses Google Sheets & Google Drive
- * 2) Memastikan koneksi ke Spreadsheet Data Master & Folder Kartu Stok berhasil
- */
 function testIzinDanKoneksi() {
   const txSs = SpreadsheetApp.openById(CONFIG.TX_SPREADSHEET_ID);
   const masterSs = SpreadsheetApp.openById(CONFIG.MASTER_SPREADSHEET_ID);
   const folder = DriveApp.getFolderById(CONFIG.KARTU_STOK_FOLDER_ID);
+  const tpl = DriveApp.getFileById(CONFIG.TEMPLATE_KARTU_STOK_ID);
 
   let countSheets = 0;
   const files = folder.getFilesByType(MimeType.GOOGLE_SHEETS);
@@ -711,5 +778,6 @@ function testIzinDanKoneksi() {
 
   Logger.log('✅ Spreadsheet Transaksi : ' + txSs.getName());
   Logger.log('✅ Spreadsheet Master    : ' + masterSs.getName());
-  Logger.log('✅ Folder Kartu Stok     : ' + folder.getName() + ' (' + countSheets + ' file Kartu Stok ditemukan)');
+  Logger.log('✅ Template Kartu Stok   : ' + tpl.getName());
+  Logger.log('✅ Folder Kartu Stok     : ' + folder.getName() + ' (' + countSheets + ' file ditemukan)');
 }
