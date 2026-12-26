@@ -284,12 +284,20 @@ export const useWarehouse = () => {
   }
 
   // --- TRANSACTION ACTIONS ---
+  const generateSikutaTrxId = () => {
+    const now = new Date()
+    const pad = (n: number) => String(n).padStart(2, '0')
+    const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`
+    const hex = Math.random().toString(16).slice(2, 10).padEnd(8, '0')
+    return `${stamp}-${hex}`
+  }
+
   const addTransaction = async (trxData: Omit<StockTransaction, 'id' | 'transaction_number' | 'created_at'>) => {
     const trxNumber = `TRX-${trxData.transaction_type}-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${Math.floor(100 + Math.random() * 900)}`
 
     const trx: StockTransaction = {
       ...trxData,
-      id: 'trx-' + Date.now(),
+      id: generateSikutaTrxId(),
       transaction_number: trxNumber,
       created_at: new Date().toISOString()
     }
