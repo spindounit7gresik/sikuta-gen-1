@@ -1,0 +1,623 @@
+<template>
+  <div class="flex-1 flex flex-col min-h-0" :style="{ backgroundColor: 'var(--color-surface-primary)' }">
+    <!-- SUB-HEADER: GAMBAR 1 (LIST OPNAME) -->
+    <div
+      v-if="!selectedRow"
+      class="min-h-14 px-4 sm:px-6 py-2 border-b flex flex-wrap items-center justify-between flex-shrink-0 gap-3"
+      :style="{ backgroundColor: 'var(--color-header-bg)', borderColor: 'var(--color-header-border)' }"
+    >
+      <div class="hidden md:flex items-center gap-2">
+        <h2 class="text-base font-normal" :style="{ color: 'var(--color-text-primary)' }">
+          Stock Opname
+        </h2>
+        <span
+          v-if="diffCount > 0"
+          class="text-xs px-2 py-0.5 rounded-full font-medium border"
+          :style="{ backgroundColor: 'var(--color-danger-bg)', color: 'var(--color-danger-text)', borderColor: 'var(--color-danger-border)' }"
+        >
+          {{ diffCount }} selisih
+        </span>
+      </div>
+
+      <div class="flex items-center gap-2 w-full sm:w-auto">
+        <div class="relative flex-1 sm:w-64">
+          <svg
+            class="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+            :style="{ color: 'var(--color-text-tertiary)' }"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            viewBox="0 0 24 24"
+          >
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+          </svg>
+          <input
+            v-model="searchQuery"
+            type="text"
+            placeholder="Search Stock Opname"
+            class="w-full pl-8 pr-3 py-1.5 border rounded-full text-xs outline-none transition-colors"
+            :style="{
+              backgroundColor: 'var(--color-surface-secondary)',
+              borderColor: 'var(--color-border-primary)',
+              color: 'var(--color-text-primary)'
+            }"
+          />
+        </div>
+
+        <button
+          @click="applyCorrectionAll"
+          type="button"
+          class="hidden md:flex items-center gap-1.5 px-3.5 py-1.5 rounded font-medium text-xs text-white transition-all shadow-xs cursor-pointer hover:opacity-90 flex-shrink-0"
+          :style="{ backgroundColor: '#E53935' }"
+          title="Sesuaikan stok sistem sesuai hasil opname"
+        >
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M14 5l7 7m0 0l-7 7m7-7H3" />
+          </svg>
+          <span>Correction</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- SUB-HEADER: GAMBAR 2 (DETAIL FORM OPNAME) -->
+    <div
+      v-else
+      class="min-h-14 px-4 sm:px-6 py-2 border-b flex flex-wrap items-center justify-between flex-shrink-0 gap-3"
+      :style="{ backgroundColor: 'var(--color-header-bg)', borderColor: 'var(--color-header-border)' }"
+    >
+      <div class="flex items-center gap-1.5 text-sm sm:text-base min-w-0">
+        <button
+          @click="selectedRowId = null"
+          type="button"
+          class="hover:underline cursor-pointer truncate"
+          :style="{ color: 'var(--color-text-secondary)' }"
+        >
+          Stock Opname
+        </button>
+        <span :style="{ color: 'var(--color-text-tertiary)' }">&gt;</span>
+        <span class="font-medium truncate font-mono text-xs sm:text-sm" :style="{ color: 'var(--color-text-primary)' }">
+          {{ selectedRow.sku }}-{{ selectedRow.gudang }}-{{ selectedRow.blok }}
+        </span>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button
+          @click="resetRowForm"
+          type="button"
+          class="w-8 h-8 rounded border flex items-center justify-center cursor-pointer"
+          :style="{ borderColor: 'var(--color-border-primary)', color: 'var(--color-text-secondary)', backgroundColor: 'var(--color-surface-elevated)' }"
+          title="Reset Nilai"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+          </svg>
+        </button>
+
+        <button
+          @click="saveSelectedOpname"
+          type="button"
+          class="flex items-center gap-1.5 px-4 py-1.5 rounded font-medium text-xs text-white transition-all shadow-xs cursor-pointer hover:opacity-90"
+          :style="{ backgroundColor: '#E53935' }"
+        >
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+          </svg>
+          <span>Simpan</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- TOAST -->
+    <div
+      v-if="toastMessage"
+      class="mx-4 sm:mx-6 mt-3 px-4 py-2 rounded-lg border text-xs flex items-center justify-between flex-shrink-0"
+      :style="{ backgroundColor: 'var(--color-surface-elevated)', borderColor: '#bbf7d0', color: '#15803d' }"
+    >
+      <span>✓ {{ toastMessage }}</span>
+      <button @click="toastMessage = ''" class="cursor-pointer">✕</button>
+    </div>
+
+    <!-- STATE 1: LIST VIEW WITH GUDANG SIDEBAR (GAMBAR 1) -->
+    <div v-if="!selectedRow" class="flex-1 min-h-0 flex flex-col md:flex-row overflow-hidden">
+      <!-- MOBILE GUDANG LIST (SCREENSHOT 2: All >, A >, B >, C >, D >) -->
+      <div
+        v-if="!mobileShowOpnameList"
+        class="md:hidden flex-1 overflow-y-auto"
+        :style="{ backgroundColor: 'var(--color-surface-primary)' }"
+      >
+        <div
+          class="px-4 py-3 text-sm font-semibold border-b"
+          :style="{ borderColor: 'var(--color-border-primary)', color: 'var(--color-text-primary)' }"
+        >
+          Gudang
+        </div>
+        <button
+          v-for="g in ['All', 'A', 'B', 'C', 'D']"
+          :key="g"
+          type="button"
+          @click="selectMobileGudang(g)"
+          class="w-full px-4 py-3.5 border-b flex items-center justify-between text-sm active:bg-black/5 cursor-pointer"
+          :style="{ borderColor: 'var(--color-border-secondary)', color: 'var(--color-text-primary)' }"
+        >
+          <span>{{ g }}</span>
+          <svg class="w-4 h-4" :style="{ color: 'var(--color-text-tertiary)' }" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- LEFT FILTER GUDANG (DESKTOP SIDEBAR) -->
+      <div
+        class="hidden md:flex md:w-44 lg:w-52 border-r p-3 flex-col gap-1.5 flex-shrink-0"
+        :style="{ backgroundColor: 'var(--color-surface-elevated)', borderColor: 'var(--color-border-primary)' }"
+      >
+        <button
+          v-for="g in ['All', 'A', 'B', 'C', 'D']"
+          :key="g"
+          type="button"
+          @click="selectedGudangFilter = g"
+          class="px-3.5 py-2 rounded-md text-left text-xs sm:text-sm font-medium transition-colors cursor-pointer whitespace-nowrap"
+          :style="selectedGudangFilter === g
+            ? { backgroundColor: 'var(--color-accent-bg)', color: 'var(--color-accent-text)', fontWeight: '600' }
+            : { color: 'var(--color-text-secondary)' }"
+        >
+          {{ g }}
+        </button>
+      </div>
+
+      <!-- RIGHT TABLE (GROUPED BY BLOK) -->
+      <div
+        class="flex-1 overflow-y-auto p-4 sm:p-6"
+        :class="mobileShowOpnameList ? 'block' : 'hidden md:block'"
+      >
+        <!-- MOBILE BACK TO GUDANG HEADER -->
+        <div class="md:hidden mb-3 flex items-center justify-between">
+          <button
+            type="button"
+            @click="mobileShowOpnameList = false"
+            class="inline-flex items-center gap-1 text-xs font-medium cursor-pointer"
+            :style="{ color: '#E53935' }"
+          >
+            ← Pilih Gudang ({{ selectedGudangFilter }})
+          </button>
+          <span class="text-xs" :style="{ color: 'var(--color-text-tertiary)' }">
+            {{ filteredRows.length }} item
+          </span>
+        </div>
+        <!-- DESKTOP TABLE -->
+        <div class="hidden md:block border rounded-lg overflow-hidden surface-card">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs whitespace-nowrap">
+              <thead>
+                <tr
+                  class="border-b font-medium"
+                  :style="{ backgroundColor: 'var(--color-table-header-bg)', borderColor: 'var(--color-border-primary)', color: 'var(--color-text-secondary)' }"
+                >
+                  <th class="py-3 px-4">Gudang</th>
+                  <th class="py-3 px-4">Blok</th>
+                  <th class="py-3 px-4">Kode Material</th>
+                  <th class="py-3 px-4 text-right">Total Stok</th>
+                  <th class="py-3 px-4">Tanggal Update</th>
+                  <th class="py-3 px-4 text-right">Total Opname</th>
+                  <th class="py-3 px-4">Tanggal Opname</th>
+                  <th class="py-3 px-4">Selisih</th>
+                  <th class="py-3 px-4">Operator</th>
+                  <th class="py-3 px-2"></th>
+                </tr>
+              </thead>
+              <tbody :style="{ color: 'var(--color-text-secondary)' }">
+                <template v-for="group in groupedByBlok" :key="group.blok">
+                  <!-- BLOK GROUP HEADER -->
+                  <tr
+                    class="border-b"
+                    :style="{ backgroundColor: 'var(--color-surface-secondary)', borderColor: 'var(--color-border-primary)' }"
+                  >
+                    <td colspan="10" class="py-2 px-4 font-semibold text-xs" :style="{ color: 'var(--color-text-primary)' }">
+                      {{ group.blok }}
+                    </td>
+                  </tr>
+
+                  <!-- OPNAME ROWS -->
+                  <tr
+                    v-for="row in group.rows"
+                    :key="row.id"
+                    @click="openRowDetail(row)"
+                    class="transition-colors border-b cursor-pointer"
+                    :style="{ borderColor: 'var(--color-table-divider)' }"
+                    @mouseenter="($event.currentTarget as HTMLElement).style.backgroundColor = 'var(--color-table-row-hover)'"
+                    @mouseleave="($event.currentTarget as HTMLElement).style.backgroundColor = 'transparent'"
+                  >
+                    <td class="py-2.5 px-4 font-medium" :style="{ color: 'var(--color-text-primary)' }">{{ row.gudang }}</td>
+                    <td class="py-2.5 px-4" :style="{ color: 'var(--color-text-primary)' }">{{ row.blok }}</td>
+                    <td class="py-2.5 px-4 font-mono" :style="{ color: 'var(--color-text-primary)' }">{{ row.sku }}</td>
+                    <td class="py-2.5 px-4 text-right">{{ row.totalStok }}</td>
+                    <td class="py-2.5 px-4" :style="{ color: 'var(--color-text-tertiary)' }">{{ row.tanggalUpdate }}</td>
+                    <td class="py-2.5 px-4 text-right font-medium" :style="{ color: 'var(--color-text-primary)' }">
+                      {{ row.totalOpname !== null ? row.totalOpname : '' }}
+                    </td>
+                    <td class="py-2.5 px-4" :style="{ color: 'var(--color-text-tertiary)' }">{{ row.tanggalOpname || '' }}</td>
+                    <td class="py-2.5 px-4 font-bold">
+                      <span
+                        v-if="row.totalOpname !== null"
+                        class="inline-flex items-center gap-1"
+                        :style="{
+                          color: row.totalOpname - row.totalStok > 0
+                            ? '#16a34a'
+                            : row.totalOpname - row.totalStok < 0
+                              ? '#dc2626'
+                              : 'var(--color-text-secondary)'
+                        }"
+                      >
+                        <span v-if="row.totalOpname - row.totalStok > 0">⬆</span>
+                        <span v-else-if="row.totalOpname - row.totalStok < 0">⬇</span>
+                        <span>{{ row.totalOpname - row.totalStok }}</span>
+                      </span>
+                    </td>
+                    <td class="py-2.5 px-4" :style="{ color: 'var(--color-text-primary)' }">{{ row.operator || '' }}</td>
+                    <td class="py-2.5 px-2 text-right" :style="{ color: 'var(--color-text-tertiary)' }">&gt;</td>
+                  </tr>
+                </template>
+                <tr v-if="groupedByBlok.length === 0">
+                  <td colspan="10" class="py-10 text-center text-xs" :style="{ color: 'var(--color-text-tertiary)' }">
+                    Belum ada data Stock Opname.
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- MOBILE CARD LIST -->
+        <div class="md:hidden space-y-3">
+          <div
+            v-if="filteredRows.length === 0"
+            class="border rounded-lg p-8 text-center text-xs surface-card"
+            :style="{ borderColor: 'var(--color-border-primary)', color: 'var(--color-text-tertiary)' }"
+          >
+            Belum ada data Stock Opname.
+          </div>
+          <button
+            v-for="row in filteredRows"
+            :key="row.id"
+            type="button"
+            @click="openRowDetail(row)"
+            class="w-full text-left border rounded-lg p-4 space-y-1.5 surface-card cursor-pointer"
+            :style="{ borderColor: 'var(--color-border-primary)', backgroundColor: 'var(--color-surface-elevated)' }"
+          >
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-mono text-xs font-semibold" :style="{ color: 'var(--color-text-primary)' }">{{ row.sku }}</span>
+              <span
+                v-if="row.totalOpname !== null"
+                class="text-xs font-bold"
+                :style="{
+                  color: row.totalOpname - row.totalStok > 0
+                    ? '#16a34a'
+                    : row.totalOpname - row.totalStok < 0
+                      ? '#dc2626'
+                      : 'var(--color-text-secondary)'
+                }"
+              >
+                Selisih: {{ row.totalOpname - row.totalStok }}
+              </span>
+            </div>
+            <div class="text-xs" :style="{ color: 'var(--color-text-tertiary)' }">
+              Gudang {{ row.gudang }} • Blok {{ row.blok }} • Stok Sistem: {{ row.totalStok }}
+            </div>
+            <div class="text-xs flex justify-between pt-2 border-t" :style="{ borderColor: 'var(--color-border-secondary)', color: 'var(--color-text-secondary)' }">
+              <span>Opname: {{ row.totalOpname ?? '-' }}</span>
+              <span>{{ row.operator || '-' }}</span>
+            </div>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- STATE 2: FORM DETAIL OPNAME (GAMBAR 2) -->
+    <div v-else class="flex-1 overflow-y-auto p-4 sm:p-8">
+      <div
+        class="max-w-xl mx-auto border rounded-lg p-6 sm:p-8 space-y-5 surface-card shadow-2xs"
+        :style="{ borderColor: 'var(--color-border-primary)', backgroundColor: 'var(--color-surface-elevated)' }"
+      >
+        <div class="space-y-4 text-xs sm:text-sm">
+          <div>
+            <div class="text-xs mb-0.5" :style="{ color: 'var(--color-text-tertiary)' }">Gudang</div>
+            <div class="font-medium" :style="{ color: 'var(--color-text-primary)' }">{{ selectedRow.gudang }}</div>
+          </div>
+
+          <div>
+            <div class="text-xs mb-0.5" :style="{ color: 'var(--color-text-tertiary)' }">Blok</div>
+            <div class="font-medium" :style="{ color: 'var(--color-text-primary)' }">{{ selectedRow.blok }}</div>
+          </div>
+
+          <div>
+            <div class="text-xs mb-0.5" :style="{ color: 'var(--color-text-tertiary)' }">Kode Material</div>
+            <div class="font-mono font-medium" :style="{ color: 'var(--color-text-primary)' }">{{ selectedRow.sku }}</div>
+          </div>
+
+          <div>
+            <div class="text-xs mb-0.5" :style="{ color: 'var(--color-text-tertiary)' }">Total Stok</div>
+            <div class="font-medium" :style="{ color: 'var(--color-text-primary)' }">{{ selectedRow.totalStok }}</div>
+          </div>
+
+          <div>
+            <div class="text-xs mb-0.5" :style="{ color: 'var(--color-text-tertiary)' }">Tanggal Update</div>
+            <div :style="{ color: 'var(--color-text-primary)' }">{{ selectedRow.tanggalUpdate }}</div>
+          </div>
+
+          <!-- TOTAL OPNAME WITH - / + STEPPER -->
+          <div>
+            <label class="block text-xs mb-1.5" :style="{ color: 'var(--color-text-tertiary)' }">Total Opname</label>
+            <div
+              class="flex items-center border rounded overflow-hidden"
+              :style="{ borderColor: 'var(--color-border-primary)', backgroundColor: 'var(--color-surface-elevated)' }"
+            >
+              <input
+                v-model.number="formTotalOpname"
+                type="number"
+                class="flex-1 px-3.5 py-2.5 text-sm outline-none bg-transparent font-medium"
+                :style="{ color: 'var(--color-text-primary)' }"
+              />
+              <button
+                type="button"
+                @click="formTotalOpname = Math.max(0, Number(formTotalOpname || 0) - 1)"
+                class="px-4 py-2.5 border-l text-base font-bold cursor-pointer hover:bg-black/5"
+                :style="{ borderColor: 'var(--color-border-primary)', color: 'var(--color-text-secondary)' }"
+              >
+                −
+              </button>
+              <button
+                type="button"
+                @click="formTotalOpname = Number(formTotalOpname || 0) + 1"
+                class="px-4 py-2.5 border-l text-base font-bold cursor-pointer hover:bg-black/5"
+                :style="{ borderColor: 'var(--color-border-primary)', color: 'var(--color-text-secondary)' }"
+              >
+                +
+              </button>
+            </div>
+          </div>
+
+          <!-- TANGGAL OPNAME -->
+          <div>
+            <label class="block text-xs mb-1.5" :style="{ color: 'var(--color-text-tertiary)' }">Tanggal Opname</label>
+            <input
+              v-model="formTanggalOpname"
+              type="datetime-local"
+              class="w-full px-3.5 py-2.5 border rounded text-sm outline-none"
+              :style="{
+                borderColor: 'var(--color-border-primary)',
+                backgroundColor: 'var(--color-surface-elevated)',
+                color: 'var(--color-text-primary)'
+              }"
+            />
+          </div>
+
+          <!-- SELISIH (AUTO COMPUTED) -->
+          <div>
+            <div class="text-xs mb-1" :style="{ color: 'var(--color-text-tertiary)' }">Selisih</div>
+            <div
+              class="text-sm font-bold flex items-center gap-1.5"
+              :style="{
+                color: liveSelisih > 0
+                  ? '#16a34a'
+                  : liveSelisih < 0
+                    ? '#dc2626'
+                    : 'var(--color-text-primary)'
+              }"
+            >
+              <span v-if="liveSelisih > 0">⬆</span>
+              <span v-else-if="liveSelisih < 0">⬇</span>
+              <span>{{ liveSelisih }}</span>
+            </div>
+          </div>
+
+          <!-- OPERATOR -->
+          <div>
+            <div class="text-xs mb-0.5" :style="{ color: 'var(--color-text-tertiary)' }">Operator</div>
+            <div class="font-medium" :style="{ color: 'var(--color-text-primary)' }">
+              {{ formOperator }}
+            </div>
+          </div>
+
+          <div class="pt-4 border-t flex items-center justify-between gap-3" :style="{ borderColor: 'var(--color-border-secondary)' }">
+            <button type="button" @click="selectedRowId = null" class="btn-appsheet-cancel">
+              ← Kembali ke Daftar
+            </button>
+            <button type="button" @click="saveSelectedOpname" class="btn-appsheet-save">
+              Simpan Opname
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MOBILE RED CORRECTION FAB (MATCHING SCREENSHOT 2) -->
+    <button
+      v-if="!selectedRow"
+      @click="applyCorrectionAll"
+      type="button"
+      class="md:hidden fixed right-4 bottom-20 z-20 w-13 h-13 rounded-full text-white shadow-lg flex items-center justify-center active:scale-95 transition-transform cursor-pointer"
+      style="background-color: #E53935;"
+      aria-label="Correction Stok Opname"
+    >
+      <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h7a3 3 0 013 3v1" />
+      </svg>
+    </button>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { ref, computed, onMounted } from 'vue'
+import { useWarehouse } from '~/composables/useWarehouse'
+import { useOperator } from '~/composables/useOperator'
+
+interface OpnameRow {
+  id: string
+  itemId?: string
+  gudang: string
+  blok: string
+  sku: string
+  totalStok: number
+  tanggalUpdate: string
+  totalOpname: number | null
+  tanggalOpname: string
+  operator: string
+}
+
+const { items, initStore, updateItem, addTransaction } = useWarehouse()
+const { activeOperator } = useOperator()
+
+const searchQuery = ref('')
+const selectedGudangFilter = ref('All')
+const mobileShowOpnameList = ref(false)
+const selectedRowId = ref<string | null>(null)
+const toastMessage = ref('')
+
+const selectMobileGudang = (g: string) => {
+  selectedGudangFilter.value = g
+  mobileShowOpnameList.value = true
+}
+
+const opnameRows = ref<OpnameRow[]>([])
+
+const filteredRows = computed(() => {
+  const q = searchQuery.value.trim().toLowerCase()
+  return opnameRows.value.filter(r => {
+    const matchGd = selectedGudangFilter.value === 'All' || r.gudang === selectedGudangFilter.value
+    if (!matchGd) return false
+    if (!q) return true
+    return (
+      r.sku.toLowerCase().includes(q) ||
+      r.blok.toLowerCase().includes(q) ||
+      r.gudang.toLowerCase().includes(q) ||
+      (r.operator && r.operator.toLowerCase().includes(q))
+    )
+  })
+})
+
+const groupedByBlok = computed(() => {
+  const map = new Map<string, OpnameRow[]>()
+  for (const row of filteredRows.value) {
+    const list = map.get(row.blok) || []
+    list.push(row)
+    map.set(row.blok, list)
+  }
+  return Array.from(map.entries()).map(([blok, rows]) => ({ blok, rows }))
+})
+
+const diffCount = computed(() => {
+  return opnameRows.value.filter(r => r.totalOpname !== null && r.totalOpname !== r.totalStok).length
+})
+
+const selectedRow = computed(() => {
+  if (!selectedRowId.value) return null
+  return opnameRows.value.find(r => r.id === selectedRowId.value) || null
+})
+
+// FORM STATE (GAMBAR 2)
+const formTotalOpname = ref(0)
+const formTanggalOpname = ref('')
+const formOperator = ref('')
+
+const liveSelisih = computed(() => {
+  if (!selectedRow.value) return 0
+  return Number(formTotalOpname.value || 0) - selectedRow.value.totalStok
+})
+
+const toLocalDatetimeInput = () => {
+  const now = new Date()
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}T${pad(now.getHours())}:${pad(now.getMinutes())}`
+}
+
+const openRowDetail = (row: OpnameRow) => {
+  selectedRowId.value = row.id
+  formTotalOpname.value = row.totalOpname !== null ? row.totalOpname : row.totalStok
+  formTanggalOpname.value = toLocalDatetimeInput()
+  formOperator.value = row.operator || activeOperator.value || 'Dendi Setiawan'
+}
+
+const resetRowForm = () => {
+  if (!selectedRow.value) return
+  formTotalOpname.value = selectedRow.value.totalStok
+  formTanggalOpname.value = toLocalDatetimeInput()
+}
+
+const showToast = (msg: string) => {
+  toastMessage.value = msg
+  setTimeout(() => {
+    if (toastMessage.value === msg) toastMessage.value = ''
+  }, 3500)
+}
+
+const saveSelectedOpname = () => {
+  if (!selectedRow.value) return
+  const formattedDate = formTanggalOpname.value
+    ? new Date(formTanggalOpname.value).toLocaleString('en-US')
+    : new Date().toLocaleString('en-US')
+
+  selectedRow.value.totalOpname = Number(formTotalOpname.value || 0)
+  selectedRow.value.tanggalOpname = formattedDate
+  selectedRow.value.operator = activeOperator.value || formOperator.value || 'Dendi Setiawan'
+
+  if (import.meta.client) {
+    localStorage.setItem('sikuta_opname_rows', JSON.stringify(opnameRows.value))
+  }
+
+  showToast(`Data opname ${selectedRow.value.sku} disimpan (Selisih: ${liveSelisih.value})`)
+  selectedRowId.value = null
+}
+
+const applyCorrectionAll = async () => {
+  const toAdjust = opnameRows.value.filter(r => r.totalOpname !== null && r.totalOpname !== r.totalStok)
+  if (toAdjust.length === 0) {
+    showToast('Tidak ada selisih opname yang perlu dikoreksi.')
+    return
+  }
+
+  for (const row of toAdjust) {
+    const matchedItem = items.value.find(i => i.sku.toLowerCase() === row.sku.toLowerCase())
+    if (matchedItem && row.totalOpname !== null) {
+      await addTransaction({
+        transaction_type: 'ADJUSTMENT',
+        source_warehouse_id: matchedItem.warehouse_id,
+        transaction_date: new Date().toISOString().slice(0, 10),
+        status: 'completed',
+        notes: `Correction Stock Opname ${row.sku} (${row.totalStok} -> ${row.totalOpname})`,
+        created_by: activeOperator.value || row.operator,
+        kode_material: `${matchedItem.name} ${matchedItem.sku}`,
+        gudang: row.gudang,
+        blok: row.blok,
+        sloc: matchedItem.sloc,
+        items: [{ item_id: matchedItem.id, quantity: row.totalOpname, unit_cost: matchedItem.unit_cost }]
+      })
+      await updateItem(matchedItem.id, { current_stock: row.totalOpname })
+    }
+    row.totalStok = row.totalOpname as number
+    row.tanggalUpdate = new Date().toLocaleString('en-US')
+  }
+
+  if (import.meta.client) {
+    localStorage.setItem('sikuta_opname_rows', JSON.stringify(opnameRows.value))
+  }
+
+  showToast(`Berhasil melakukan Correction pada ${toAdjust.length} item!`)
+}
+
+onMounted(() => {
+  initStore()
+  if (import.meta.client) {
+    const saved = localStorage.getItem('sikuta_opname_rows')
+    if (saved) {
+      try {
+        const parsed = JSON.parse(saved)
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          opnameRows.value = parsed
+        }
+      } catch (e) {
+        console.error(e)
+      }
+    }
+  }
+})
+</script>

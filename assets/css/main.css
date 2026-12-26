@@ -1,0 +1,357 @@
+@import "tailwindcss";
+
+/* ============================================
+   SIKUTA DESIGN TOKEN SYSTEM - Light & Dark
+   ============================================ */
+
+@layer base {
+  :root {
+    /* Surface / Background */
+    --color-surface-primary: #ffffff;
+    --color-surface-secondary: #f9fafb;
+    --color-surface-tertiary: #f3f4f6;
+    --color-surface-elevated: #ffffff;
+    --color-surface-overlay: rgba(0, 0, 0, 0.4);
+
+    /* Text */
+    --color-text-primary: #111827;
+    --color-text-secondary: #4b5563;
+    --color-text-tertiary: #9ca3af;
+    --color-text-inverse: #ffffff;
+
+    /* Border */
+    --color-border-primary: #e5e7eb;
+    --color-border-secondary: #f3f4f6;
+    --color-border-focus: #3b82f6;
+
+    /* Accent (Red Spindo) */
+    --color-accent: #E53935;
+    --color-accent-hover: #d32f2f;
+    --color-accent-light: rgba(229, 57, 53, 0.08);
+    --color-accent-text: #E53935;
+
+    /* Status */
+    --color-success-bg: #f0fdf4;
+    --color-success-text: #15803d;
+    --color-success-border: #bbf7d0;
+    --color-danger-bg: #fef2f2;
+    --color-danger-text: #dc2626;
+    --color-danger-border: #fecaca;
+    --color-warning-bg: #fffbeb;
+    --color-warning-text: #d97706;
+    --color-warning-border: #fde68a;
+    --color-info-bg: #eff6ff;
+    --color-info-text: #2563eb;
+    --color-info-border: #bfdbfe;
+
+    /* Sidebar */
+    --color-sidebar-bg: #ffffff;
+    --color-sidebar-border: #e5e7eb;
+    --color-sidebar-hover: #f3f4f6;
+    --color-sidebar-active-bg: rgba(229, 57, 53, 0.08);
+    --color-sidebar-icon: #6b7280;
+    --color-sidebar-text: #374151;
+
+    /* Header */
+    --color-header-bg: #ffffff;
+    --color-header-border: #e5e7eb;
+
+    /* Table */
+    --color-table-header-bg: #f9fafb;
+    --color-table-row-hover: rgba(0, 0, 0, 0.02);
+    --color-table-divider: #f3f4f6;
+
+    /* Card */
+    --color-card-bg: #ffffff;
+    --color-card-border: #e5e7eb;
+    --color-card-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+
+    /* Input */
+    --color-input-bg: #ffffff;
+    --color-input-border: #d1d5db;
+    --color-input-text: #1f2937;
+    --color-input-placeholder: #9ca3af;
+    --color-input-focus-border: #3b82f6;
+    --color-input-focus-ring: #3b82f6;
+
+    /* Scrollbar */
+    --color-scrollbar-track: #f1f5f9;
+    --color-scrollbar-thumb: #cbd5e1;
+    --color-scrollbar-thumb-hover: #94a3b8;
+
+    /* Misc */
+    --color-badge-bg: #f3f4f6;
+    --color-badge-text: #4b5563;
+    --transition-theme: background-color 0.25s ease, color 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+  }
+
+  .dark {
+    /* Surface / Background */
+    --color-surface-primary: #0f172a;
+    --color-surface-secondary: #1e293b;
+    --color-surface-tertiary: #334155;
+    --color-surface-elevated: #1e293b;
+    --color-surface-overlay: rgba(0, 0, 0, 0.7);
+
+    /* Text */
+    --color-text-primary: #f1f5f9;
+    --color-text-secondary: #94a3b8;
+    --color-text-tertiary: #64748b;
+    --color-text-inverse: #0f172a;
+
+    /* Border */
+    --color-border-primary: #334155;
+    --color-border-secondary: #1e293b;
+    --color-border-focus: #f59e0b;
+
+    /* Accent */
+    --color-accent: #ef4444;
+    --color-accent-hover: #f87171;
+    --color-accent-light: rgba(239, 68, 68, 0.15);
+    --color-accent-text: #f87171;
+
+    /* Status */
+    --color-success-bg: rgba(16, 185, 129, 0.15);
+    --color-success-text: #34d399;
+    --color-success-border: rgba(16, 185, 129, 0.3);
+    --color-danger-bg: rgba(239, 68, 68, 0.15);
+    --color-danger-text: #f87171;
+    --color-danger-border: rgba(239, 68, 68, 0.3);
+    --color-warning-bg: rgba(245, 158, 11, 0.15);
+    --color-warning-text: #fbbf24;
+    --color-warning-border: rgba(245, 158, 11, 0.3);
+    --color-info-bg: rgba(59, 130, 246, 0.15);
+    --color-info-text: #60a5fa;
+    --color-info-border: rgba(59, 130, 246, 0.3);
+
+    /* Sidebar */
+    --color-sidebar-bg: #0f172a;
+    --color-sidebar-border: #1e293b;
+    --color-sidebar-hover: #1e293b;
+    --color-sidebar-active-bg: rgba(239, 68, 68, 0.15);
+    --color-sidebar-icon: #64748b;
+    --color-sidebar-text: #cbd5e1;
+
+    /* Header */
+    --color-header-bg: #0f172a;
+    --color-header-border: #1e293b;
+
+    /* Table */
+    --color-table-header-bg: rgba(30, 41, 59, 0.6);
+    --color-table-row-hover: rgba(255, 255, 255, 0.03);
+    --color-table-divider: #1e293b;
+
+    /* Card */
+    --color-card-bg: #1e293b;
+    --color-card-border: #334155;
+    --color-card-shadow: 0 4px 12px 0 rgba(0, 0, 0, 0.4);
+
+    /* Input */
+    --color-input-bg: #0f172a;
+    --color-input-border: #334155;
+    --color-input-text: #f1f5f9;
+    --color-input-placeholder: #64748b;
+    --color-input-focus-border: #f59e0b;
+    --color-input-focus-ring: #f59e0b;
+
+    /* Scrollbar */
+    --color-scrollbar-track: #1e293b;
+    --color-scrollbar-thumb: #475569;
+    --color-scrollbar-thumb-hover: #64748b;
+
+    /* Misc */
+    --color-badge-bg: #334155;
+    --color-badge-text: #94a3b8;
+  }
+
+  /* Apply tokens to body */
+  body {
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background-color: var(--color-surface-primary);
+    color: var(--color-text-primary);
+    transition: var(--transition-theme);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  ::selection {
+    background-color: var(--color-accent);
+    color: white;
+  }
+}
+
+/* ============================================
+   SCROLLBAR
+   ============================================ */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: var(--color-scrollbar-track);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--color-scrollbar-thumb);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--color-scrollbar-thumb-hover);
+}
+
+/* ============================================
+   THEMED COMPONENT CLASSES
+   ============================================ */
+
+/* AppSheet style input */
+.appsheet-input {
+  width: 100%;
+  padding: 8px 12px;
+  background-color: var(--color-input-bg);
+  border: 1px solid var(--color-input-border);
+  border-radius: 6px;
+  font-size: 14px;
+  color: var(--color-input-text);
+  outline: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.25s ease;
+}
+
+.appsheet-input::placeholder {
+  color: var(--color-input-placeholder);
+}
+
+.appsheet-input:focus {
+  border-color: var(--color-input-focus-border);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-input-focus-ring) 25%, transparent);
+}
+
+/* Red accent button */
+.btn-appsheet-save {
+  background-color: var(--color-accent);
+  color: #ffffff;
+  padding: 6px 18px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  border: none;
+  cursor: pointer;
+  transition: background-color 0.2s ease, transform 0.1s ease;
+}
+
+.btn-appsheet-save:hover {
+  background-color: var(--color-accent-hover);
+}
+
+.btn-appsheet-save:active {
+  transform: scale(0.98);
+}
+
+.btn-appsheet-cancel {
+  background-color: var(--color-surface-primary);
+  color: var(--color-accent-text);
+  padding: 5px 16px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  border: 1px solid var(--color-border-primary);
+  cursor: pointer;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.btn-appsheet-cancel:hover {
+  background-color: var(--color-surface-secondary);
+  border-color: var(--color-text-tertiary);
+}
+
+/* ============================================
+   THEMED SURFACE UTILITIES
+   ============================================ */
+.surface-primary {
+  background-color: var(--color-surface-primary);
+  color: var(--color-text-primary);
+  transition: var(--transition-theme);
+}
+
+.surface-secondary {
+  background-color: var(--color-surface-secondary);
+  transition: var(--transition-theme);
+}
+
+.surface-elevated {
+  background-color: var(--color-surface-elevated);
+  transition: var(--transition-theme);
+}
+
+.surface-card {
+  background-color: var(--color-card-bg);
+  border-color: var(--color-card-border);
+  box-shadow: var(--color-card-shadow);
+  transition: var(--transition-theme);
+}
+
+.text-primary {
+  color: var(--color-text-primary);
+}
+
+.text-secondary {
+  color: var(--color-text-secondary);
+}
+
+.text-tertiary {
+  color: var(--color-text-tertiary);
+}
+
+.border-themed {
+  border-color: var(--color-border-primary);
+}
+
+.border-themed-secondary {
+  border-color: var(--color-border-secondary);
+}
+
+/* ============================================
+   THEME TOGGLE BUTTON ANIMATION
+   ============================================ */
+.theme-toggle-btn {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid var(--color-border-primary);
+  background-color: var(--color-surface-secondary);
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  overflow: hidden;
+}
+
+.theme-toggle-btn:hover {
+  background-color: var(--color-surface-tertiary);
+  color: var(--color-text-primary);
+  border-color: var(--color-accent);
+  transform: rotate(15deg);
+}
+
+.theme-toggle-btn svg {
+  width: 16px;
+  height: 16px;
+  transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.theme-toggle-btn:hover svg {
+  transform: rotate(-15deg) scale(1.15);
+}
+
+/* ============================================
+   SMOOTH PAGE TRANSITIONS
+   ============================================ */
+.page-enter-active,
+.page-leave-active {
+  transition: opacity 0.15s ease;
+}
+.page-enter-from,
+.page-leave-to {
+  opacity: 0;
+}

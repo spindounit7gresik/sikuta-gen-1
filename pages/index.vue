@@ -1,0 +1,686 @@
+<template>
+  <div class="flex-1 flex flex-col min-h-0" :style="{ backgroundColor: 'var(--color-surface-primary)' }">
+    <!-- SUB-HEADER: STEP 1 (FORM PILIH GUDANG & BLOK - DESKTOP ONLY) -->
+    <div
+      v-if="!hasCheckedStock"
+      class="hidden md:flex h-14 px-4 sm:px-6 border-b items-center justify-between flex-shrink-0 gap-3"
+      :style="{ backgroundColor: 'var(--color-header-bg)', borderColor: 'var(--color-header-border)' }"
+    >
+      <h2 class="text-base font-normal truncate" :style="{ color: 'var(--color-text-primary)' }">
+        Inventaris Gudang
+      </h2>
+
+      <div class="flex items-center gap-2.5 flex-shrink-0">
+        <!-- CLOUD SYNC BUTTON -->
+        <button
+          @click="handleCloudSync"
+          type="button"
+          class="w-8 h-8 rounded border flex items-center justify-center transition-all cursor-pointer hover:bg-red-50/40"
+          :style="{ borderColor: '#fca5a5', color: '#e53935', backgroundColor: 'var(--color-surface-elevated)' }"
+          title="Sinkronisasi Cloud"
+        >
+          <svg
+            class="w-4 h-4 transition-transform duration-700"
+            :class="{ 'animate-spin': isSyncing }"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            viewBox="0 0 24 24"
+          >
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 15a4 4 0 004 4h11a3.5 3.5 0 00.5-6.965A5.002 5.002 0 009.172 8.01 4.5 4.5 0 003 12.5V15z" />
+          </svg>
+        </button>
+
+        <!-- SAVE / DOCUMENT BUTTON -->
+        <button
+          @click="handleSave"
+          type="button"
+          class="w-8 h-8 rounded border flex items-center justify-center transition-all cursor-pointer hover:bg-red-50/40"
+          :style="{ borderColor: '#fca5a5', color: '#e53935', backgroundColor: 'var(--color-surface-elevated)' }"
+          title="Simpan Pilihan"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4" />
+          </svg>
+        </button>
+
+        <!-- CEK STOK BUTTON -->
+        <button
+          @click="handleCekStok"
+          type="button"
+          class="flex items-center gap-1.5 px-4 py-1.5 rounded font-medium text-xs text-white transition-all shadow-xs cursor-pointer hover:opacity-90 active:scale-95"
+          :style="{ backgroundColor: '#E53935' }"
+        >
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M14 5l7 7m0 0l-7 7m7-7H3" />
+          </svg>
+          <span>Cek Stok</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- SUB-HEADER: STEP 2 & 3 (BREADCRUMB + SEARCH + PENERIMAAN) -->
+    <div
+      v-else
+      class="min-h-14 px-4 sm:px-6 py-2 border-b flex flex-wrap items-center justify-between flex-shrink-0 gap-3"
+      :style="{ backgroundColor: 'var(--color-header-bg)', borderColor: 'var(--color-header-border)' }"
+    >
+      <!-- BREADCRUMB -->
+      <div class="flex items-center gap-1.5 text-sm sm:text-base min-w-0">
+        <button
+          @click="backToSelector"
+          type="button"
+          class="hover:underline cursor-pointer truncate"
+          :style="{ color: 'var(--color-text-secondary)' }"
+        >
+          Inventaris Gudang
+        </button>
+        <span :style="{ color: 'var(--color-text-tertiary)' }">&gt;</span>
+        <span class="font-medium truncate" :style="{ color: 'var(--color-text-primary)' }">
+          Gudang {{ selectedGudang }} Blok {{ selectedBlok }}
+        </span>
+      </div>
+
+      <!-- SEARCH & PENERIMAAN ACTION -->
+      <div class="flex items-center gap-2 w-full sm:w-auto">
+        <div class="relative flex-1 sm:w-64">
+          <svg
+            class="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+            :style="{ color: 'var(--color-text-tertiary)' }"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            viewBox="0 0 24 24"
+          >
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+          </svg>
+          <input
+            v-model="stockFilterQuery"
+            type="text"
+            :placeholder="`Search Gudang ${selectedGudang} Blok ${selectedBlok}`"
+            class="w-full pl-8 pr-3 py-1.5 border rounded-full text-xs outline-none transition-colors"
+            :style="{
+              backgroundColor: 'var(--color-surface-secondary)',
+              borderColor: 'var(--color-border-primary)',
+              color: 'var(--color-text-primary)'
+            }"
+          />
+        </div>
+
+        <button
+          @click="openActionModal('PENERIMAAN')"
+          type="button"
+          class="hidden md:flex items-center gap-1.5 px-3.5 py-1.5 rounded font-medium text-xs text-white transition-all shadow-xs cursor-pointer hover:opacity-90 flex-shrink-0"
+          :style="{ backgroundColor: '#E53935' }"
+        >
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+          </svg>
+          <span>Penerimaan</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- TOAST NOTIFICATION -->
+    <transition
+      enter-active-class="transition duration-300 ease-out"
+      enter-from-class="opacity-0 -translate-y-2"
+      enter-to-class="opacity-100 translate-y-0"
+      leave-active-class="transition duration-200 ease-in"
+      leave-from-class="opacity-100 translate-y-0"
+      leave-to-class="opacity-0 -translate-y-2"
+    >
+      <div
+        v-if="toastMessage"
+        class="mx-4 sm:mx-6 mt-4 max-w-2xl sm:mx-auto px-4 py-2.5 rounded-lg border text-xs flex items-center justify-between shadow-xs flex-shrink-0"
+        :style="{ backgroundColor: 'var(--color-surface-elevated)', borderColor: '#bbf7d0', color: '#15803d' }"
+      >
+        <div class="flex items-center gap-2">
+          <span>✓</span>
+          <span>{{ toastMessage }}</span>
+        </div>
+        <button @click="toastMessage = ''" class="text-gray-400 hover:text-gray-600 ml-3">✕</button>
+      </div>
+    </transition>
+
+    <!-- STEP 1 BODY: FORM PILIH GUDANG, PILIH BLOK, NAMA -->
+    <div v-if="!hasCheckedStock" class="flex-1 overflow-y-auto p-4 md:p-6 lg:p-8">
+      <div
+        class="md:border md:rounded-lg py-3 px-1 md:p-6 lg:p-8 max-w-2xl mx-auto md:shadow-2xs"
+        :style="{ borderColor: 'var(--color-border-primary)', backgroundColor: 'var(--color-surface-elevated)' }"
+      >
+        <div class="space-y-6 text-sm">
+          <!-- ROW 1: PILIH GUDANG -->
+          <div class="grid grid-cols-12 gap-3 sm:gap-4 items-center">
+            <label class="col-span-4 sm:col-span-3 text-sm font-normal" :style="{ color: 'var(--color-text-secondary)' }">
+              Pilih Gudang
+            </label>
+            <div class="col-span-8 sm:col-span-9">
+              <div class="grid grid-cols-4 gap-2 sm:gap-0 w-full max-w-md sm:border sm:rounded sm:overflow-hidden" :style="{ borderColor: 'var(--color-border-primary)' }">
+                <button
+                  v-for="g in ['A', 'B', 'C', 'D']"
+                  :key="g"
+                  type="button"
+                  @click="selectGudang(g)"
+                  class="py-3 sm:py-2.5 text-center text-sm font-medium transition-colors cursor-pointer border sm:border-0 sm:border-r sm:last:border-r-0 rounded sm:rounded-none select-none"
+                  :style="selectedGudang === g
+                    ? { backgroundColor: '#E53935', borderColor: '#E53935', color: '#ffffff', fontWeight: '700' }
+                    : { backgroundColor: 'var(--color-surface-elevated)', borderColor: 'var(--color-border-primary)', color: 'var(--color-text-secondary)' }"
+                >
+                  {{ g }}
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- ROW 2: PILIH BLOK -->
+          <div class="grid grid-cols-12 gap-3 sm:gap-4 items-center">
+            <label class="col-span-4 sm:col-span-3 text-sm font-normal" :style="{ color: 'var(--color-text-secondary)' }">
+              Pilih Blok
+            </label>
+            <div class="col-span-8 sm:col-span-9">
+              <div class="relative w-full max-w-md">
+                <select
+                  v-model="selectedBlok"
+                  class="w-full px-3.5 py-2.5 border rounded text-sm appearance-none outline-none cursor-pointer transition-colors pr-10"
+                  :style="{
+                    borderColor: 'var(--color-border-primary)',
+                    backgroundColor: 'var(--color-surface-elevated)',
+                    color: 'var(--color-text-primary)'
+                  }"
+                >
+                  <option v-for="blok in bloks" :key="blok" :value="blok">
+                    {{ blok }}
+                  </option>
+                </select>
+                <div class="absolute inset-y-0 right-0 flex items-center px-3.5 pointer-events-none" :style="{ color: 'var(--color-text-tertiary)' }">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+                  </svg>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- ROW 3: NAMA OPERATOR -->
+          <div class="grid grid-cols-12 gap-3 sm:gap-4 items-center">
+            <label class="col-span-4 sm:col-span-3 text-sm font-normal" :style="{ color: 'var(--color-text-secondary)' }">
+              Nama
+            </label>
+            <div class="col-span-8 sm:col-span-9">
+              <div class="text-sm font-normal py-1" :style="{ color: 'var(--color-text-primary)' }">
+                {{ activeOperator || 'Dendi Setiawan' }}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- STEP 2 & 3 BODY: PIPE CARDS GRID (GAMBAR 3) & SPLIT-VIEW DETAIL (GAMBAR 4) -->
+    <div
+      v-else
+      ref="splitContainerRef"
+      class="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden p-4 sm:p-6"
+      :class="{ 'select-none': isResizing, 'gap-5': !selectedPipe }"
+    >
+      <!-- PIPE LIST / GRID -->
+      <div
+        class="overflow-y-auto min-h-0"
+        :class="selectedPipe
+          ? 'hidden lg:block lg:flex-shrink-0 pr-1'
+          : 'flex-1'"
+        :style="selectedPipe ? { width: `${leftPaneWidth}%` } : undefined"
+      >
+        <div
+          v-if="filteredMatchingItems.length === 0"
+          class="border rounded-lg p-10 text-center surface-card"
+          :style="{ borderColor: 'var(--color-border-primary)', backgroundColor: 'var(--color-surface-elevated)' }"
+        >
+          <p class="text-sm font-medium" :style="{ color: 'var(--color-text-primary)' }">
+            Belum ada data pipa di Gudang {{ selectedGudang }} Blok {{ selectedBlok }}
+          </p>
+          <p class="text-xs mt-1" :style="{ color: 'var(--color-text-tertiary)' }">
+            Klik tombol Penerimaan di pojok kanan atas untuk menambahkan material baru.
+          </p>
+        </div>
+
+        <div
+          v-else
+          class="grid gap-3.5"
+          :style="{ gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))' }"
+        >
+          <button
+            v-for="item in filteredMatchingItems"
+            :key="item.id"
+            type="button"
+            @click="selectPipe(item)"
+            class="w-full text-left border rounded-lg p-4 sm:p-5 transition-all cursor-pointer surface-card hover:shadow-sm flex flex-col justify-between gap-3"
+            :style="selectedPipe?.id === item.id
+              ? {
+                  borderColor: '#E53935',
+                  backgroundColor: 'var(--color-surface-elevated)',
+                  boxShadow: '0 0 0 1px #E53935'
+                }
+              : {
+                  borderColor: 'var(--color-border-primary)',
+                  backgroundColor: 'var(--color-surface-elevated)'
+                }"
+          >
+            <div>
+              <div class="text-sm sm:text-base font-medium leading-snug uppercase break-words" :style="{ color: 'var(--color-text-primary)' }">
+                {{ item.name }} {{ item.sku }}
+              </div>
+              <div class="text-xs mt-1.5" :style="{ color: 'var(--color-text-tertiary)' }">
+                Gudang {{ item.gudang || selectedGudang }} Blok {{ item.blok || selectedBlok }}
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between pt-2 border-t text-xs" :style="{ borderColor: 'var(--color-border-secondary)' }">
+              <span class="font-medium" :style="{ color: 'var(--color-text-secondary)' }">
+                {{ item.current_stock }} {{ item.unit }}
+              </span>
+              <span class="text-[11px]" :style="{ color: 'var(--color-text-tertiary)' }">
+                {{ formatTonase(item) }} KG
+              </span>
+            </div>
+          </button>
+        </div>
+      </div>
+
+      <!-- VERTICAL RESIZER HANDLE (DESKTOP) -->
+      <div
+        v-if="selectedPipe"
+        @mousedown.prevent="startResize"
+        @touchstart.prevent="startResize"
+        @dblclick="resetSplitWidth"
+        class="hidden lg:flex w-4 flex-shrink-0 cursor-col-resize items-center justify-center group select-none"
+        title="Geser kiri/kanan untuk ubah ukuran (klik 2x untuk reset)"
+      >
+        <div
+          class="w-1 h-14 rounded-full transition-all group-hover:h-20"
+          :style="{ backgroundColor: isResizing ? '#E53935' : 'var(--color-border-primary)' }"
+        ></div>
+      </div>
+
+      <!-- DETAIL PANEL (GAMBAR 4) -->
+      <div
+        v-if="selectedPipe"
+        class="flex-1 min-w-0 lg:min-w-[280px] min-h-0 border rounded-lg flex flex-col overflow-hidden surface-card shadow-xs"
+        :style="{ borderColor: 'var(--color-border-primary)', backgroundColor: 'var(--color-surface-elevated)' }"
+      >
+        <!-- DETAIL HEADER -->
+        <div
+          class="px-5 py-3.5 border-b flex items-center justify-between gap-3 flex-shrink-0"
+          :style="{ borderColor: 'var(--color-border-primary)', backgroundColor: 'var(--color-surface-elevated)' }"
+        >
+          <div class="flex items-center gap-2 min-w-0">
+            <button
+              @click="selectedPipeId = null"
+              type="button"
+              class="lg:hidden px-2 py-1 rounded border text-xs cursor-pointer"
+              :style="{ borderColor: 'var(--color-border-primary)', color: 'var(--color-text-secondary)' }"
+            >
+              ← Kembali
+            </button>
+            <h3 class="text-sm sm:text-base font-semibold truncate uppercase" :style="{ color: 'var(--color-text-primary)' }">
+              {{ selectedPipe.name }} {{ selectedPipe.sku }}
+            </h3>
+          </div>
+          <button
+            @click="selectedPipeId = null"
+            type="button"
+            class="w-7 h-7 rounded flex items-center justify-center cursor-pointer hover:bg-black/5 flex-shrink-0"
+            :style="{ color: 'var(--color-text-tertiary)' }"
+            title="Tutup Detail"
+          >
+            ✕
+          </button>
+        </div>
+
+        <!-- DETAIL SCROLLABLE BODY -->
+        <div class="flex-1 overflow-y-auto p-5 sm:p-6 space-y-6">
+          <!-- 4 CIRCULAR ACTION BUTTONS: MUAT, PENERIMAAN, TRANSFER BLOK, HISTORY PIPA -->
+          <PipeActionButtons @action="openActionModal" />
+
+          <!-- DETAIL FIELDS (MATCHING GAMBAR 4) -->
+          <div class="space-y-4 text-xs sm:text-sm">
+            <div>
+              <div class="text-xs mb-0.5" :style="{ color: 'var(--color-text-tertiary)' }">Kode Material</div>
+              <div class="font-medium uppercase" :style="{ color: 'var(--color-text-primary)' }">
+                {{ selectedPipe.name }} {{ selectedPipe.sku }}
+              </div>
+            </div>
+
+            <div>
+              <div class="text-xs mb-0.5" :style="{ color: 'var(--color-text-tertiary)' }">Gudang</div>
+              <div :style="{ color: 'var(--color-text-primary)' }">
+                {{ selectedPipe.gudang || selectedGudang }}
+              </div>
+            </div>
+
+            <div>
+              <div class="text-xs mb-0.5" :style="{ color: 'var(--color-text-tertiary)' }">Blok</div>
+              <div :style="{ color: 'var(--color-text-primary)' }">
+                {{ selectedPipe.blok || selectedBlok }}
+              </div>
+            </div>
+
+            <div>
+              <div class="text-xs mb-0.5" :style="{ color: 'var(--color-text-tertiary)' }">SLOC</div>
+              <div class="font-mono" :style="{ color: 'var(--color-text-primary)' }">
+                {{ selectedPipe.sloc || 'AAAA' }}
+              </div>
+            </div>
+
+            <div>
+              <div class="text-xs mb-0.5" :style="{ color: 'var(--color-text-tertiary)' }">Tanggal Masuk Tumpukan</div>
+              <div :style="{ color: 'var(--color-text-primary)' }">
+                {{ formatShortDate(selectedPipe.tanggal_masuk_tumpukan) }}
+              </div>
+            </div>
+
+            <div>
+              <div class="text-xs mb-0.5" :style="{ color: 'var(--color-text-tertiary)' }">TOTAL STOCK</div>
+              <div class="font-semibold" :style="{ color: 'var(--color-text-primary)' }">
+                {{ selectedPipe.current_stock }} {{ selectedPipe.unit }} | {{ formatTonase(selectedPipe) }} KG
+              </div>
+            </div>
+
+            <div>
+              <div class="text-xs mb-0.5" :style="{ color: 'var(--color-text-tertiary)' }">MAX STOCK</div>
+              <div :style="{ color: 'var(--color-text-primary)' }">
+                {{ selectedPipe.max_stock }} {{ selectedPipe.unit }} | {{ selectedPipe.max_stock_kg ?? 0 }} KG
+              </div>
+            </div>
+
+            <div>
+              <div class="text-xs mb-1" :style="{ color: 'var(--color-text-tertiary)' }">KEKURANGAN STOCK</div>
+              <div class="font-bold flex items-center gap-1.5" style="color: #E53935;">
+                <span>⚠️</span>
+                <span>{{ stockGapDisplay }}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- DRAWERS: MUAT, PENERIMAAN, TRANSFER BLOK, HISTORY PIPA -->
+    <PipeActionDrawers
+      :active-modal="activeModal"
+      :item="selectedPipe"
+      :history="selectedPipeHistory"
+      :default-gudang="selectedGudang"
+      :default-blok="selectedBlok"
+      @close="activeModal = null"
+      @done="onDrawerDone"
+    />
+
+    <!-- MOBILE FLOATING ACTION BUTTONS: STEP 1 (CLOUD, SAVE, CEK STOK ->) -->
+    <div
+      v-if="!hasCheckedStock"
+      class="md:hidden fixed right-4 bottom-20 z-20 flex flex-col gap-3.5"
+    >
+      <button
+        @click="handleCloudSync"
+        type="button"
+        class="w-13 h-13 rounded-full text-white shadow-lg flex items-center justify-center active:scale-95 transition-transform cursor-pointer"
+        style="background-color: #E53935;"
+        aria-label="Sinkronisasi Cloud"
+      >
+        <svg class="w-6 h-6" :class="{ 'animate-spin': isSyncing }" fill="currentColor" viewBox="0 0 24 24">
+          <path d="M19.35 10.04A7.49 7.49 0 0012 4C9.11 4 6.6 5.64 5.35 8.04A5.994 5.994 0 000 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96z" />
+        </svg>
+      </button>
+
+      <button
+        @click="handleSave"
+        type="button"
+        class="w-13 h-13 rounded-full text-white shadow-lg flex items-center justify-center active:scale-95 transition-transform cursor-pointer"
+        style="background-color: #E53935;"
+        aria-label="Simpan Pilihan"
+      >
+        <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24">
+          <path d="M18 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zM6 4h5v8l-2.5-1.5L6 12V4z" />
+        </svg>
+      </button>
+
+      <button
+        @click="handleCekStok"
+        type="button"
+        class="w-13 h-13 rounded-full text-white shadow-lg flex items-center justify-center active:scale-95 transition-transform cursor-pointer"
+        style="background-color: #E53935;"
+        aria-label="Cek Stok"
+      >
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M14 5l7 7m0 0l-7 7m7-7H3" />
+        </svg>
+      </button>
+    </div>
+
+    <!-- MOBILE FAB: STEP 2 (PENERIMAAN) -->
+    <button
+      v-else-if="!selectedPipe"
+      @click="openActionModal('PENERIMAAN')"
+      type="button"
+      class="md:hidden fixed right-4 bottom-20 z-20 w-13 h-13 rounded-full text-white shadow-lg flex items-center justify-center active:scale-95 transition-transform cursor-pointer"
+      style="background-color: #E53935;"
+      aria-label="Penerimaan Baru"
+    >
+      <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+      </svg>
+    </button>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { useWarehouse } from '~/composables/useWarehouse'
+import { useOperator } from '~/composables/useOperator'
+import type { InventoryItem } from '~/types/inventory'
+
+const {
+  items,
+  warehouses,
+  categories,
+  transactions,
+  isSyncing,
+  initStore,
+  addItem,
+  updateItem,
+  addTransaction
+} = useWarehouse()
+
+const { activeOperator } = useOperator()
+
+const selectedGudang = ref('A')
+const selectedBlok = ref('A1')
+const hasCheckedStock = ref(false)
+const selectedPipeId = ref<string | null>(null)
+const toastMessage = ref('')
+const stockFilterQuery = ref('')
+
+// SPLIT VIEW VERTICAL RESIZER STATE
+const splitContainerRef = ref<HTMLElement | null>(null)
+const leftPaneWidth = ref(58)
+const isResizing = ref(false)
+
+const updateSplitWidth = (clientX: number) => {
+  if (!splitContainerRef.value) return
+  const rect = splitContainerRef.value.getBoundingClientRect()
+  if (rect.width <= 0) return
+  const pct = ((clientX - rect.left) / rect.width) * 100
+  leftPaneWidth.value = Math.min(75, Math.max(25, Math.round(pct * 10) / 10))
+}
+
+const onPointerMove = (e: MouseEvent | TouchEvent) => {
+  if (!isResizing.value) return
+  const clientX = 'touches' in e ? e.touches[0]?.clientX : e.clientX
+  if (typeof clientX === 'number') {
+    updateSplitWidth(clientX)
+  }
+}
+
+const stopResize = () => {
+  if (!isResizing.value) return
+  isResizing.value = false
+  window.removeEventListener('mousemove', onPointerMove)
+  window.removeEventListener('mouseup', stopResize)
+  window.removeEventListener('touchmove', onPointerMove)
+  window.removeEventListener('touchend', stopResize)
+  if (import.meta.client) {
+    localStorage.setItem('sikuta_split_width', String(leftPaneWidth.value))
+  }
+}
+
+const startResize = () => {
+  isResizing.value = true
+  window.addEventListener('mousemove', onPointerMove)
+  window.addEventListener('mouseup', stopResize)
+  window.addEventListener('touchmove', onPointerMove, { passive: true })
+  window.addEventListener('touchend', stopResize)
+}
+
+const resetSplitWidth = () => {
+  leftPaneWidth.value = 58
+  if (import.meta.client) {
+    localStorage.setItem('sikuta_split_width', '58')
+  }
+}
+
+const bloks = ['A1', 'A2', 'B1', 'B2', 'B3', 'B4', 'C1', 'C2', 'D1', 'D2']
+
+const selectGudang = (g: string) => {
+  selectedGudang.value = g
+  showToast(`Gudang ${g} dipilih`)
+}
+
+const showToast = (msg: string) => {
+  toastMessage.value = msg
+  setTimeout(() => {
+    if (toastMessage.value === msg) {
+      toastMessage.value = ''
+    }
+  }, 3500)
+}
+
+const handleCloudSync = async () => {
+  await initStore()
+  showToast('Data inventaris berhasil disinkronkan dengan cloud!')
+}
+
+const handleSave = () => {
+  if (import.meta.client) {
+    localStorage.setItem('sikuta_selected_gudang', selectedGudang.value)
+    localStorage.setItem('sikuta_selected_blok', selectedBlok.value)
+  }
+  showToast(`Pilihan Gudang ${selectedGudang.value} & Blok ${selectedBlok.value} berhasil disimpan.`)
+}
+
+const handleCekStok = () => {
+  hasCheckedStock.value = true
+  selectedPipeId.value = null
+  stockFilterQuery.value = ''
+}
+
+const backToSelector = () => {
+  hasCheckedStock.value = false
+  selectedPipeId.value = null
+}
+
+const selectPipe = (item: InventoryItem) => {
+  selectedPipeId.value = item.id
+}
+
+// MATCHING ITEMS STRICTLY BY SELECTED GUDANG & BLOK
+const matchingItems = computed(() => {
+  const gLetter = selectedGudang.value.trim().toUpperCase()
+  const bLetter = selectedBlok.value.trim().toUpperCase()
+
+  return items.value.filter(item => {
+    const ig = (item.gudang || '').trim().toUpperCase()
+    const ib = (item.blok || '').trim().toUpperCase()
+    if (ig || ib) {
+      return ig === gLetter && ib === bLetter
+    }
+    const rack = (item.rack_location || '').toUpperCase()
+    return rack.includes(gLetter) && rack.includes(bLetter)
+  })
+})
+
+const filteredMatchingItems = computed(() => {
+  const q = stockFilterQuery.value.trim().toLowerCase()
+  if (!q) return matchingItems.value
+  return matchingItems.value.filter(item =>
+    item.sku.toLowerCase().includes(q) ||
+    item.name.toLowerCase().includes(q) ||
+    (item.sloc && item.sloc.toLowerCase().includes(q))
+  )
+})
+
+const selectedPipe = computed(() => {
+  if (!selectedPipeId.value) return null
+  return items.value.find(i => i.id === selectedPipeId.value) || null
+})
+
+const formatTonase = (item: InventoryItem) => {
+  if (item.tonase_kg !== undefined && item.tonase_kg !== null) {
+    return Number(item.tonase_kg).toFixed(1)
+  }
+  return (item.current_stock * 63.24).toFixed(1)
+}
+
+const formatShortDate = (dateStr?: string) => {
+  if (!dateStr) return 'Nov 27, 2026'
+  const d = new Date(dateStr)
+  if (isNaN(d.getTime())) return dateStr
+  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+}
+
+const stockGapDisplay = computed(() => {
+  if (!selectedPipe.value) return '0 PC | 0 KG'
+  const diffPc = (selectedPipe.value.max_stock || 0) - (selectedPipe.value.current_stock || 0)
+  const diffKg = ((selectedPipe.value.max_stock_kg ?? 0) - Number(formatTonase(selectedPipe.value))).toFixed(1)
+  return `${diffPc} ${selectedPipe.value.unit} | ${diffKg} KG`
+})
+
+const selectedPipeHistory = computed(() => {
+  if (!selectedPipe.value) return []
+  return transactions.value.filter(t =>
+    t.items?.some(line => line.item_id === selectedPipe.value?.id) ||
+    (t.notes && t.notes.includes(selectedPipe.value.sku))
+  )
+})
+
+// ACTION MODALS (MUAT, PENERIMAAN, TRANSFER, HISTORY)
+type ModalKind = 'MUAT' | 'PENERIMAAN' | 'PENERIMAAN_ITEM' | 'TRANSFER' | 'HISTORY' | null
+const activeModal = ref<ModalKind>(null)
+
+const openActionModal = (kind: ModalKind) => {
+  activeModal.value = kind
+}
+
+const onDrawerDone = (payload: { message: string; createdId?: string }) => {
+  if (payload.createdId) selectedPipeId.value = payload.createdId
+  showToast(payload.message)
+  activeModal.value = null
+}
+
+onMounted(() => {
+  initStore()
+  if (import.meta.client) {
+    const savedG = localStorage.getItem('sikuta_selected_gudang')
+    if (savedG) selectedGudang.value = savedG
+    const savedB = localStorage.getItem('sikuta_selected_blok')
+    if (savedB) selectedBlok.value = savedB
+    const savedSplit = Number(localStorage.getItem('sikuta_split_width'))
+    if (savedSplit >= 25 && savedSplit <= 75) leftPaneWidth.value = savedSplit
+  }
+})
+
+onUnmounted(() => {
+  stopResize()
+})
+</script>
