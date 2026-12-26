@@ -36,46 +36,24 @@
         </div>
 
         <div 
-          class="border rounded-lg p-5 surface-card shadow-2xs space-y-3 opacity-75"
+          class="border rounded-lg p-5 surface-card shadow-2xs space-y-3 opacity-85"
           :style="{ borderColor: 'var(--color-border-primary)' }"
         >
           <div 
             class="w-10 h-10 rounded-md flex items-center justify-center font-bold"
             :style="{ backgroundColor: 'var(--color-info-bg)', color: 'var(--color-info-text)' }"
           >
-            QC
+            G3
           </div>
           <div>
-            <h3 class="font-bold text-sm" :style="{ color: 'var(--color-text-primary)' }">SIKUTA QC & Lab Uji Pipa</h3>
-            <p class="text-xs mt-0.5" :style="{ color: 'var(--color-text-tertiary)' }">Pemeriksaan Uji Tarik, Hidrostatik, Dimensi</p>
+            <h3 class="font-bold text-sm" :style="{ color: 'var(--color-text-primary)' }">SIKUTA Gen 1 Tahap 3</h3>
+            <p class="text-xs mt-0.5" :style="{ color: 'var(--color-text-tertiary)' }">Pengembangan lanjutan sistem pergudangan SIKUTA Gen 1</p>
           </div>
           <span 
             class="inline-block px-2 py-0.5 text-[10px] font-semibold rounded border"
-            :style="{ backgroundColor: 'var(--color-surface-secondary)', color: 'var(--color-text-secondary)', borderColor: 'var(--color-border-primary)' }"
+            :style="{ backgroundColor: 'var(--color-warning-bg)', color: 'var(--color-warning-text)', borderColor: 'var(--color-warning-border)' }"
           >
-            Tahap 2 (Planned)
-          </span>
-        </div>
-
-        <div 
-          class="border rounded-lg p-5 surface-card shadow-2xs space-y-3 opacity-75"
-          :style="{ borderColor: 'var(--color-border-primary)' }"
-        >
-          <div 
-            class="w-10 h-10 rounded-md flex items-center justify-center font-bold"
-            :style="{ backgroundColor: 'var(--color-warning-bg)', color: 'var(--color-warning-text)' }"
-          >
-            SJ
-          </div>
-          <div>
-            <h3 class="font-bold text-sm" :style="{ color: 'var(--color-text-primary)' }">SIKUTA E-Surat Jalan & Dispatch</h3>
-            <p class="text-xs mt-0.5" :style="{ color: 'var(--color-text-tertiary)' }">Tracking pengiriman ekspedisi armada truk</p>
-          </div>
-          <span 
-            class="inline-block px-2 py-0.5 text-[10px] font-semibold rounded border"
-            :style="{ backgroundColor: 'var(--color-surface-secondary)', color: 'var(--color-text-secondary)', borderColor: 'var(--color-border-primary)' }"
-          >
-            Tahap 3 (Planned)
+            Upcoming
           </span>
         </div>
       </div>
