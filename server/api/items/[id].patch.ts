@@ -13,6 +13,10 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 400, statusMessage: 'ID item wajib diisi' })
   }
 
+  // Only allow external image links (e.g. Google Drive URL); never store raw Base64 image data in Neon
+  const rawImageUrl = typeof body.image_url === 'string' ? body.image_url.trim() : ''
+  const safeImageUrl = /^https?:\/\//i.test(rawImageUrl) ? rawImageUrl : null
+
   try {
     const rows = await sql`
       UPDATE public.items
@@ -29,6 +33,7 @@ export default defineEventHandler(async (event) => {
         current_stock = COALESCE(${body.current_stock !== undefined ? Number(body.current_stock) : null}, current_stock),
         unit_cost = COALESCE(${body.unit_cost !== undefined ? Number(body.unit_cost) : null}, unit_cost),
         status = COALESCE(${body.status ?? null}, status),
+        image_url = COALESCE(${safeImageUrl}, image_url),
         updated_at = timezone('utc'::text, now())
       WHERE id = ${id}
       RETURNING *

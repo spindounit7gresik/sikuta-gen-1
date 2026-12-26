@@ -10,6 +10,9 @@ export default defineEventHandler(async (event) => {
   const id = body.id || `item-${Date.now()}`
   const warehouseId = body.warehouse_id ? String(body.warehouse_id).trim() : null
   const categoryId = body.category_id ? String(body.category_id).trim() : null
+  // Only store external image links (e.g. Google Drive URL); never store raw Base64 image data in Neon
+  const rawImageUrl = typeof body.image_url === 'string' ? body.image_url.trim() : ''
+  const safeImageUrl = /^https?:\/\//i.test(rawImageUrl) ? rawImageUrl : null
 
   try {
     if (warehouseId) {
@@ -47,7 +50,7 @@ export default defineEventHandler(async (event) => {
         ${Number(body.current_stock ?? 0)},
         ${Number(body.unit_cost ?? 0)},
         ${body.status || 'active'},
-        ${body.image_url || null}
+        ${safeImageUrl}
       )
       ON CONFLICT (sku) DO UPDATE SET
         name = EXCLUDED.name,
