@@ -27,8 +27,6 @@ export default defineEventHandler(async (event) => {
 
     if (needsBootstrap) {
       await fullResetAndSyncFromSikutaSheets(sql)
-    } else {
-      await ensureSikutaSchema(sql)
     }
 
     const [gudangRows, stokRows, muatanRows, opnameRows] = await Promise.all([
