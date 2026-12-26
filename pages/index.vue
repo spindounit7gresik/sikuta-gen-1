@@ -11,17 +11,17 @@
       </h2>
 
       <div class="flex items-center gap-2.5 flex-shrink-0">
-        <!-- CLOUD SYNC BUTTON -->
+        <!-- KARTU STOK GOOGLE DRIVE BUTTON -->
         <button
-          @click="handleCloudSync"
+          @click="openKartuStokDrive"
           type="button"
           class="w-8 h-8 rounded border flex items-center justify-center transition-all cursor-pointer hover:bg-red-50/40"
           :style="{ borderColor: '#fca5a5', color: '#e53935', backgroundColor: 'var(--color-surface-elevated)' }"
-          title="Sinkronisasi Cloud"
+          title="Buka Kartu Stok (Google Drive)"
+          aria-label="Buka Kartu Stok (Google Drive)"
         >
           <svg
-            class="w-4 h-4 transition-transform duration-700"
-            :class="{ 'animate-spin': isSyncing }"
+            class="w-4 h-4"
             fill="none"
             stroke="currentColor"
             stroke-width="1.8"
@@ -503,13 +503,14 @@
       class="md:hidden fixed right-4 bottom-20 z-20 flex flex-col gap-3.5"
     >
       <button
-        @click="handleCloudSync"
+        @click="openKartuStokDrive"
         type="button"
         class="w-13 h-13 rounded-full text-white shadow-lg flex items-center justify-center active:scale-95 transition-transform cursor-pointer"
         style="background-color: #E53935;"
-        aria-label="Sinkronisasi Cloud"
+        title="Buka Kartu Stok (Google Drive)"
+        aria-label="Buka Kartu Stok (Google Drive)"
       >
-        <svg class="w-6 h-6" :class="{ 'animate-spin': isSyncing }" fill="currentColor" viewBox="0 0 24 24">
+        <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24">
           <path d="M19.35 10.04A7.49 7.49 0 0012 4C9.11 4 6.6 5.64 5.35 8.04A5.994 5.994 0 000 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96z" />
         </svg>
       </button>
@@ -661,8 +662,12 @@ const showToast = (msg: string) => {
   }, 3500)
 }
 
-const handleCloudSync = async () => {
-  await initStore(true)
+const KARTU_STOK_DRIVE_URL = 'https://drive.google.com/drive/folders/1pdheFoTU5cmhc9eOkcDcP4FgTguJCU3e'
+
+const openKartuStokDrive = () => {
+  if (import.meta.client) {
+    window.open(KARTU_STOK_DRIVE_URL, '_blank', 'noopener,noreferrer')
+  }
 }
 
 const handleSave = () => {
