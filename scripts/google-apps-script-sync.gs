@@ -245,34 +245,99 @@ function handleTransaction_(data) {
 }
 
 /**
- * Tambah 1 baris ke sheet "Rekap Muatan" sesuai urutan 23 kolom AppSheet SIKUTA
+ * Cari baris kosong pertama di kolom A (ID) agar tidak loncat ke bawah baris formula kosong (mis. baris 18148)
+ */
+function findNextEmptyRowByColA_(sheet) {
+  const maxRows = Math.max(1, sheet.getLastRow());
+  const colA = sheet.getRange(1, 1, maxRows, 1).getDisplayValues();
+  for (let i = colA.length - 1; i >= 0; i--) {
+    if (String(colA[i][0] || '').trim() !== '') {
+      return i + 2; // 1-based row tepat di bawah baris ID terakhir
+    }
+  }
+  return 2;
+}
+
+/**
+ * Parsing string tanggal ke objek Date asli agar kolom B, C, L (Tanggal Potong), dan S (Tanggal Formatted)
+ * otomatis tampil sama persis seperti format AppSheet (dd/MM/yyyy HH.mm.ss)
+ */
+function parseToDateObj_(rawVal) {
+  if (rawVal instanceof Date && !isNaN(rawVal.getTime())) return rawVal;
+  const s = String(rawVal || '').trim();
+  const now = new Date();
+  if (!s) return now;
+
+  // YYYY-MM-DD (jika tanpa jam, pakai jam WIB saat ini agar tidak 00.00.00)
+  const isoDateOnly = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+  if (isoDateOnly) {
+    return new Date(
+      Number(isoDateOnly[1]),
+      Number(isoDateOnly[2]) - 1,
+      Number(isoDateOnly[3]),
+      now.getHours(),
+      now.getMinutes(),
+      now.getSeconds()
+    );
+  }
+
+  // DD/MM/YYYY [HH:mm:ss atau HH.mm.ss]
+  const dmy = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:[\s,]+(\d{1,2})[:.](\d{2})(?:[:.](\d{2}))?)?/);
+  if (dmy) {
+    return new Date(
+      Number(dmy[3]),
+      Number(dmy[2]) - 1,
+      Number(dmy[1]),
+      dmy[4] !== undefined ? Number(dmy[4]) : now.getHours(),
+      dmy[5] !== undefined ? Number(dmy[5]) : now.getMinutes(),
+      dmy[6] !== undefined ? Number(dmy[6]) : now.getSeconds()
+    );
+  }
+
+  const parsed = new Date(s);
+  return isNaN(parsed.getTime()) ? now : parsed;
+}
+
+function formatSikutaId_(rawId) {
+  const s = String(rawId || '').trim();
+  if (/^\d{14}-[a-f0-9]{6,}$/i.test(s)) return s;
+  const stamp = Utilities.formatDate(new Date(), 'Asia/Jakarta', 'yyyyMMddHHmmss');
+  const suffix = Utilities.getUuid().replace(/-/g, '').slice(0, 8);
+  return stamp + '-' + suffix;
+}
+
+/**
+ * Tambah 1 baris ke sheet "Rekap Muatan" tepat di bawah baris terakhir yang berisi ID,
+ * dengan format 100% sama seperti AppSheet (hanya isi kolom A..K dan T, tanpa merusak formula kolom L & S
+ * dan tanpa menulis ke kolom V & W yang kosong).
  */
 function appendRekapMuatan_(txSs, rowObj) {
   const sheet = txSs.getSheetByName(CONFIG.SHEET_REKAP_MUATAN) || txSs.getSheets()[0];
-  const perubahan = Number(rowObj.masuk || 0) - Number(rowObj.keluar || 0);
-  const nowStr = formatNowWib_();
+  const nextRow = findNextEmptyRowByColA_(sheet);
+  const tglDate = parseToDateObj_(rowObj.tanggal);
+  const nowDate = new Date();
+  const cleanId = formatSikutaId_(rowObj.id);
 
-  sheet.appendRow([
-    rowObj.id,
-    rowObj.tanggal,
-    nowStr,
-    rowObj.keterangan,
+  // Tulis kolom A..K (1..11) sekaligus
+  sheet.getRange(nextRow, 1, 1, 11).setValues([[
+    cleanId,
+    tglDate,
+    nowDate,
+    rowObj.keterangan || '',
     Number(rowObj.masuk || 0),
     Number(rowObj.keluar || 0),
-    rowObj.petugas,
-    rowObj.kode_material,
-    rowObj.gudang,
-    rowObj.blok,
-    rowObj.gambar || '',
-    '', // Tanggal Potong
-    '', '', '', // Verifikasi Kasie, Tanggal, Komentar
-    '', '', '', // Verifikasi Kadep, Tanggal, Komentar
-    '', // Tanggal Formatted
-    rowObj.nomor_dokumen || '-',
-    'completed',
-    perubahan,
-    rowObj.sloc || ''
-  ]);
+    rowObj.petugas || '',
+    rowObj.kode_material || '',
+    rowObj.gudang || '',
+    rowObj.blok || '',
+    rowObj.gambar || ''
+  ]]);
+
+  // Format tanggal B & C sama persis seperti baris AppSheet (dd/MM/yyyy HH.mm.ss)
+  sheet.getRange(nextRow, 2, 1, 2).setNumberFormat('dd/MM/yyyy HH.mm.ss');
+
+  // Tulis Nomor Dokumen di kolom T (20) — biarkan kolom L & S dihitung otomatis oleh formula sheet, dan U/V/W kosong
+  sheet.getRange(nextRow, 20).setValue(rowObj.nomor_dokumen || '');
 }
 
 /**
@@ -357,121 +422,9 @@ function updateRekapStatusStok_(txSs, rowObj) {
  * ============================================================================
  * 2. AUTO-UPDATE KARTU STOK DI GOOGLE DRIVE FOLDER (1pdheFoTU5cmhc9eOkcDcP4FgTguJCU3e)
  * ============================================================================
- * Mencari file Spreadsheet yang namanya diawali kode SLOC 4-huruf (mis. "AAAE (BLOK B2)")
- * lalu menulis baris mutasi ke dalam format resmi Kartu Stok SPINDO (WHS / S-I,II / 06):
- *   - Jika tab material sudah ada -> langsung tulis ke baris kosong pertama di tabel (mulai baris 19)
- *     tanpa merusak border, merge cell, maupun rumus kolom SISA!
- *   - Jika tab material belum ada -> duplikat dari tab template SPINDO yang sudah ada di file tersebut,
- *     isi header (JENIS PRODUCT, KODE MATERIAL, DESCRIPTION, UKURAN, GUDANG NO, BLOK, CLASS),
- *     kosongkan isi baris lama, lalu masukkan transaksi baru!
+ * Mencari file Spreadsheet yang namanya diawali kode SLOC 4-huruf (mis. "AABI (BLOK K3)")
+ * lalu menulis baris mutasi ke tab sheet yang cocok dengan kode materialnya.
  */
-function formatTanggalKartuStok_(rawVal) {
-  const s = String(rawVal || '').trim();
-  // Jika format YYYY-MM-DD -> ubah ke DD/MM/YYYY
-  const iso = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
-  if (iso) {
-    return ('0' + iso[3]).slice(-2) + '/' + ('0' + iso[2]).slice(-2) + '/' + iso[1];
-  }
-  // Jika format DD/MM/YYYY ... -> ambil bagian tanggal saja
-  const dmy = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
-  if (dmy) {
-    return ('0' + dmy[1]).slice(-2) + '/' + ('0' + dmy[2]).slice(-2) + '/' + dmy[3];
-  }
-  return formatDateOnlyWib_();
-}
-
-function detectKartuStokLayout_(sheet) {
-  const maxScanRows = Math.min(25, Math.max(20, sheet.getLastRow()));
-  const maxScanCols = Math.min(30, Math.max(26, sheet.getLastColumn()));
-  const grid = sheet.getRange(1, 1, maxScanRows, maxScanCols).getDisplayValues();
-
-  let colTanggal = -1;
-  let colKeterangan = -1;
-  let colMasuk = -1;
-  let colKeluar = -1;
-  let colSisa = -1;
-  let colPetugas = -1;
-  let dataStartRow = 19;
-
-  for (let r = 0; r < grid.length; r++) {
-    for (let c = 0; c < grid[r].length; c++) {
-      const txt = String(grid[r][c] || '').replace(/\s+/g, ' ').trim().toUpperCase();
-      if (txt === 'TANGGAL' && colTanggal === -1) {
-        colTanggal = c + 1;
-        dataStartRow = Math.max(dataStartRow, r + 3); // lompati baris sub-header MASUK/KELUAR/SISA
-      } else if (txt === 'KETERANGAN' && colKeterangan === -1) {
-        colKeterangan = c + 1;
-      } else if (txt === 'MASUK' && colMasuk === -1) {
-        colMasuk = c + 1;
-        dataStartRow = Math.max(dataStartRow, r + 2);
-      } else if (txt === 'KELUAR' && colKeluar === -1) {
-        colKeluar = c + 1;
-      } else if (txt === 'SISA' && colSisa === -1) {
-        colSisa = c + 1;
-      } else if (txt === 'PETUGAS' && colPetugas === -1) {
-        colPetugas = c + 1;
-      }
-    }
-  }
-
-  return {
-    isSpindoTemplate: colTanggal > 0 && colKeterangan > 0 && colMasuk > 0 && colKeluar > 0,
-    colTanggal: colTanggal > 0 ? colTanggal : 2,
-    colKeterangan: colKeterangan > 0 ? colKeterangan : 5,
-    colMasuk: colMasuk > 0 ? colMasuk : 15,
-    colKeluar: colKeluar > 0 ? colKeluar : 18,
-    colSisa: colSisa > 0 ? colSisa : 21,
-    colPetugas: colPetugas > 0 ? colPetugas : 24,
-    dataStartRow: dataStartRow
-  };
-}
-
-function fillSpindoHeader_(sheet, rowObj, prod) {
-  const maxRows = Math.min(18, sheet.getLastRow());
-  const maxCols = Math.min(30, sheet.getLastColumn());
-  const grid = sheet.getRange(1, 1, maxRows, maxCols).getDisplayValues();
-
-  const sloc = String(rowObj.sloc || computeSloc_(rowObj.gudang, rowObj.blok)).trim().toUpperCase();
-
-  for (let r = 0; r < grid.length; r++) {
-    for (let c = 0; c < grid[r].length; c++) {
-      const txt = String(grid[r][c] || '').replace(/\s+/g, ' ').trim().toUpperCase();
-      // Cari titik dua ":" di sebelah kanan label pada baris yang sama, lalu isi sel tepat di kanan ":"
-      const findValueCol = function(startColIdx) {
-        for (let k = startColIdx + 1; k < grid[r].length; k++) {
-          if (String(grid[r][k] || '').trim() === ':') {
-            return k + 2; // 1-based column right after ":"
-          }
-        }
-        return -1;
-      };
-
-      if (txt === 'JENIS PRODUCT') {
-        const vc = findValueCol(c);
-        if (vc > 0) sheet.getRange(r + 1, vc).setValue(prod.jenis || '');
-      } else if (txt === 'KODE MATERIAL') {
-        const vc = findValueCol(c);
-        if (vc > 0) sheet.getRange(r + 1, vc).setValue(rowObj.kode_material || '');
-      } else if (txt === 'DESCRIPTION') {
-        const vc = findValueCol(c);
-        if (vc > 0) sheet.getRange(r + 1, vc).setValue(prod.deskripsi || rowObj.kode_material || '');
-      } else if (txt === 'UKURAN') {
-        const vc = findValueCol(c);
-        if (vc > 0) sheet.getRange(r + 1, vc).setValue(prod.ukuran || '');
-      } else if (txt === 'GUDANG NO.' || txt === 'GUDANG NO') {
-        const vc = findValueCol(c);
-        if (vc > 0) sheet.getRange(r + 1, vc).setValue(sloc);
-      } else if (txt === 'BLOK') {
-        const vc = findValueCol(c);
-        if (vc > 0) sheet.getRange(r + 1, vc).setValue(String(rowObj.blok || '').toUpperCase());
-      } else if (txt === 'CLASS') {
-        const vc = findValueCol(c);
-        if (vc > 0) sheet.getRange(r + 1, vc).setValue(prod.kelas || '');
-      }
-    }
-  }
-}
-
 function updateKartuStokDrive_(rowObj, saldoAkhir) {
   if (!CONFIG.KARTU_STOK_FOLDER_ID) return 'SKIPPED_NO_FOLDER';
 
@@ -487,6 +440,7 @@ function updateKartuStokDrive_(rowObj, saldoAkhir) {
     while (files.hasNext()) {
       const f = files.next();
       const nameUpper = f.getName().toUpperCase();
+      // Cocokkan awalan SLOC (mis. "AABI" cocok dengan "AABI (BLOK K3)" atau "AABI")
       if (nameUpper === sloc || nameUpper.indexOf(sloc + ' ') === 0 || nameUpper.indexOf(sloc + '(') === 0 || nameUpper.indexOf(sloc + '-') === 0) {
         targetFile = f;
         break;
@@ -500,115 +454,44 @@ function updateKartuStokDrive_(rowObj, saldoAkhir) {
     const ksSs = SpreadsheetApp.openById(targetFile.getId());
     const sheets = ksSs.getSheets();
     let targetSheet = null;
-    let templateSheet = null;
 
-    // 1. Cari tab yang cocok dengan kode material (dan simpan tab template SPINDO yang valid)
+    // 1. Cari tab yang namanya sama persis atau mengandung kode material
     for (let i = 0; i < sheets.length; i++) {
-      const sh = sheets[i];
-      const sName = sh.getName().trim().toUpperCase();
-      const layoutCheck = detectKartuStokLayout_(sh);
-      if (!templateSheet && layoutCheck.isSpindoTemplate) {
-        templateSheet = sh;
-      }
-      if (!targetSheet && (sName === skuUpper || sName.indexOf(skuUpper) !== -1)) {
-        // Jika tab cocok TAPI bukan format SPINDO (tab lama yang sempat terbuat), abaikan & buat ulang dari template jika ada
-        if (layoutCheck.isSpindoTemplate) {
-          targetSheet = sh;
-        }
+      const sName = sheets[i].getName().trim().toUpperCase();
+      if (sName === skuUpper || sName.indexOf(skuUpper) !== -1) {
+        targetSheet = sheets[i];
+        break;
       }
     }
 
-    // 2. Jika belum ada tab format SPINDO untuk kode material ini -> duplikat dari template SPINDO
+    // 2. Jika belum ada tab untuk kode material ini, buat tab baru dengan header Kartu Stok standar
     if (!targetSheet) {
-      const prod = lookupMasterProduk_(sku);
-      const tabPrefix = ((prod.ukuran || '') + (prod.kelas || '')).replace(/\s+/g, '');
-      const desiredTabName = (tabPrefix ? (tabPrefix + ' ' + sku) : sku).slice(0, 95);
-
-      // Hapus tab polos lama jika ada nama sama persis
-      const oldPlain = ksSs.getSheetByName(sku);
-      if (oldPlain && templateSheet && oldPlain.getSheetId() !== templateSheet.getSheetId()) {
-        const oldCheck = detectKartuStokLayout_(oldPlain);
-        if (!oldCheck.isSpindoTemplate) {
-          ksSs.deleteSheet(oldPlain);
-        }
-      }
-
-      if (templateSheet) {
-        targetSheet = templateSheet.copyTo(ksSs);
-        try {
-          targetSheet.setName(desiredTabName);
-        } catch (_) {
-          targetSheet.setName(sku + ' ' + Date.now().toString().slice(-4));
-        }
-
-        const tplLayout = detectKartuStokLayout_(targetSheet);
-        // Bersihkan data transaksi lama dari baris dataStartRow ke bawah (JANGAN hapus rumus kolom SISA!)
-        const lastR = targetSheet.getLastRow();
-        if (lastR >= tplLayout.dataStartRow) {
-          const numRows = lastR - tplLayout.dataStartRow + 1;
-          targetSheet.getRange(tplLayout.dataStartRow, tplLayout.colTanggal, numRows, 1).clearContent();
-          targetSheet.getRange(tplLayout.dataStartRow, tplLayout.colKeterangan, numRows, 1).clearContent();
-          targetSheet.getRange(tplLayout.dataStartRow, tplLayout.colMasuk, numRows, 1).clearContent();
-          targetSheet.getRange(tplLayout.dataStartRow, tplLayout.colKeluar, numRows, 1).clearContent();
-          targetSheet.getRange(tplLayout.dataStartRow, tplLayout.colPetugas, numRows, 1).clearContent();
-        }
-        fillSpindoHeader_(targetSheet, rowObj, prod);
-      } else {
-        // Fallback jika file SLOC benar-benar kosong tanpa template sama sekali
-        targetSheet = ksSs.insertSheet(desiredTabName);
-        targetSheet.appendRow(['TANGGAL', 'KETERANGAN', 'MASUK', 'KELUAR', 'SISA', 'PETUGAS']);
-        targetSheet.getRange(1, 1, 1, 6).setFontWeight('bold');
-      }
+      targetSheet = ksSs.insertSheet(sku);
+      targetSheet.appendRow([
+        'Tanggal',
+        'Nomor Dokumen',
+        'Keterangan',
+        'Masuk (PC)',
+        'Keluar (PC)',
+        'Saldo Akhir (PC)',
+        'Petugas',
+        'ID Transaksi'
+      ]);
+      targetSheet.getRange(1, 1, 1, 8).setFontWeight('bold');
     }
 
-    const layout = detectKartuStokLayout_(targetSheet);
-    const tglStr = formatTanggalKartuStok_(rowObj.tanggal);
-    const dok = String(rowObj.nomor_dokumen || '').trim();
-    const ketBase = String(rowObj.keterangan || '-').trim();
-    const ketFormatted = (dok && dok !== '-' && ketBase.indexOf(dok) === -1)
-      ? (ketBase + ' (' + dok + ')')
-      : ketBase;
-
-    if (layout.isSpindoTemplate) {
-      // Cari baris kosong pertama mulai dari dataStartRow (mis. baris 19)
-      const lastR = Math.max(layout.dataStartRow, targetSheet.getLastRow());
-      const checkCount = Math.max(1, lastR - layout.dataStartRow + 1);
-      const tglVals = targetSheet.getRange(layout.dataStartRow, layout.colTanggal, checkCount, 1).getDisplayValues();
-      const ketVals = targetSheet.getRange(layout.dataStartRow, layout.colKeterangan, checkCount, 1).getDisplayValues();
-
-      let targetRow = lastR + 1;
-      for (let i = 0; i < checkCount; i++) {
-        if (!String(tglVals[i][0] || '').trim() && !String(ketVals[i][0] || '').trim()) {
-          targetRow = layout.dataStartRow + i;
-          break;
-        }
-      }
-
-      targetSheet.getRange(targetRow, layout.colTanggal).setValue(tglStr);
-      targetSheet.getRange(targetRow, layout.colKeterangan).setValue(ketFormatted);
-      targetSheet.getRange(targetRow, layout.colMasuk).setValue(Number(rowObj.masuk || 0));
-      targetSheet.getRange(targetRow, layout.colKeluar).setValue(Number(rowObj.keluar || 0));
-      targetSheet.getRange(targetRow, layout.colPetugas).setValue(rowObj.petugas || '-');
-
-      // Hanya isi SISA jika sel tersebut TIDAK punya rumus bawaan template
-      const sisaCell = targetSheet.getRange(targetRow, layout.colSisa);
-      if (!sisaCell.getFormula()) {
-        sisaCell.setValue(Number(saldoAkhir || 0));
-      }
-
-      return 'UPDATED_SPINDO_TPL:' + targetFile.getName() + ' -> ' + targetSheet.getName() + ' (row ' + targetRow + ')';
-    }
-
-    // Fallback untuk sheet polos
     targetSheet.appendRow([
-      tglStr,
-      ketFormatted,
+      rowObj.tanggal,
+      rowObj.nomor_dokumen || '-',
+      rowObj.keterangan || '-',
       Number(rowObj.masuk || 0),
       Number(rowObj.keluar || 0),
       Number(saldoAkhir || 0),
-      rowObj.petugas || '-'
+      rowObj.petugas || '-',
+      rowObj.id || ''
     ]);
-    return 'UPDATED_PLAIN:' + targetFile.getName() + ' -> ' + targetSheet.getName();
+
+    return 'UPDATED:' + targetFile.getName() + ' -> ' + targetSheet.getName();
   } catch (err) {
     Logger.log('updateKartuStokDrive_ error (' + sloc + '): ' + err);
     return 'ERROR:' + String(err);
@@ -654,7 +537,8 @@ function handleEditTransaction_(data) {
       const newKeluar = Number(data.keluar || 0);
       const newDelta = newMasuk - newKeluar;
 
-      sheet.getRange(r, 2).setValue(data.tanggal || prevRow[1]);
+      sheet.getRange(r, 2).setValue(parseToDateObj_(data.tanggal || prevRow[1]));
+      sheet.getRange(r, 2).setNumberFormat('dd/MM/yyyy HH.mm.ss');
       sheet.getRange(r, 4).setValue(data.keterangan || '');
       sheet.getRange(r, 5).setValue(newMasuk);
       sheet.getRange(r, 6).setValue(newKeluar);
@@ -663,9 +547,7 @@ function handleEditTransaction_(data) {
       sheet.getRange(r, 9).setValue(data.gudang || prevRow[8]);
       sheet.getRange(r, 10).setValue(data.blok || prevRow[9]);
       sheet.getRange(r, 11).setValue(data.gambar || '');
-      sheet.getRange(r, 20).setValue(data.nomor_dokumen || '-');
-      sheet.getRange(r, 22).setValue(newDelta);
-      sheet.getRange(r, 23).setValue(data.sloc || prevRow[22]);
+      sheet.getRange(r, 20).setValue(data.nomor_dokumen || '');
 
       const diff = newDelta - prevDelta;
       if (diff !== 0) {
