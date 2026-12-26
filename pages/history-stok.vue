@@ -65,12 +65,45 @@
           :key="opt.value"
           type="button"
           @click="selectedType = opt.value"
-          class="px-3 py-1 rounded-full text-xs font-medium border whitespace-nowrap transition-colors cursor-pointer"
+          class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border whitespace-nowrap transition-colors cursor-pointer"
           :style="selectedType === opt.value
             ? { backgroundColor: '#E53935', borderColor: '#E53935', color: '#ffffff' }
             : { backgroundColor: 'var(--color-surface-elevated)', borderColor: 'var(--color-border-primary)', color: 'var(--color-text-secondary)' }"
         >
-          {{ opt.label }}
+          <svg
+            v-if="opt.value === 'IN'"
+            class="w-3.5 h-3.5"
+            :class="selectedType === opt.value ? 'text-white' : 'text-emerald-500'"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.5"
+            viewBox="0 0 24 24"
+          >
+            <path stroke-linecap="round" stroke-linejoin="round" d="M7 17L17 7M17 7H8M17 7v9" />
+          </svg>
+          <svg
+            v-else-if="opt.value === 'OUT'"
+            class="w-3.5 h-3.5"
+            :class="selectedType === opt.value ? 'text-white' : 'text-rose-500'"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.5"
+            viewBox="0 0 24 24"
+          >
+            <path stroke-linecap="round" stroke-linejoin="round" d="M7 7l10 10M17 17H8M17 17V8" />
+          </svg>
+          <svg
+            v-else-if="opt.value === 'TRANSFER'"
+            class="w-3.5 h-3.5"
+            :class="selectedType === opt.value ? 'text-white' : 'text-sky-500'"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.3"
+            viewBox="0 0 24 24"
+          >
+            <path stroke-linecap="round" stroke-linejoin="round" d="M7 16V4m0 0L3 8m4-4l4 4m6 0v12m0 0l4-4m-4 4l-4-4" />
+          </svg>
+          <span>{{ opt.label }}</span>
         </button>
       </div>
 
@@ -126,17 +159,11 @@
                 @mouseenter="($event.currentTarget as HTMLElement).style.backgroundColor = 'var(--color-table-row-hover)'"
                 @mouseleave="($event.currentTarget as HTMLElement).style.backgroundColor = 'transparent'"
               >
-                <td class="py-3 px-4 font-medium max-w-[240px] truncate" :style="{ color: 'var(--color-text-primary)' }" :title="getMaterialLabel(trx)">
+                <td class="py-3 px-4 font-mono font-medium max-w-[240px] truncate" :style="{ color: 'var(--color-text-primary)' }" :title="getMaterialLabel(trx)">
                   {{ getMaterialLabel(trx) }}
                 </td>
-                <td class="py-3 px-4 font-bold">
-                  <span
-                    class="inline-flex items-center gap-1"
-                    :style="{ color: trx.transaction_type === 'IN' ? '#16a34a' : trx.transaction_type === 'OUT' ? '#dc2626' : '#2563eb' }"
-                  >
-                    <span>{{ trx.transaction_type === 'IN' ? '⬆' : trx.transaction_type === 'OUT' ? '⬇' : '⇄' }}</span>
-                    <span>{{ formatPerubahanStok(trx) }}</span>
-                  </span>
+                <td class="py-3 px-4">
+                  <StockDeltaBadge :type="trx.transaction_type" :value="getQtyValue(trx)" />
                 </td>
                 <td class="py-3 px-4" :style="{ color: 'var(--color-text-secondary)' }">
                   {{ formatDateTime(trx.created_at || trx.transaction_date) }}
@@ -196,15 +223,10 @@
           :style="{ borderColor: 'var(--color-border-primary)', backgroundColor: 'var(--color-surface-elevated)' }"
         >
           <div class="flex items-start justify-between gap-2">
-            <div class="text-xs font-semibold uppercase leading-snug" :style="{ color: 'var(--color-text-primary)' }">
+            <div class="text-xs font-mono font-semibold uppercase leading-snug" :style="{ color: 'var(--color-text-primary)' }">
               {{ getMaterialLabel(trx) }}
             </div>
-            <span
-              class="text-xs font-bold flex-shrink-0"
-              :style="{ color: trx.transaction_type === 'IN' ? '#16a34a' : trx.transaction_type === 'OUT' ? '#dc2626' : '#2563eb' }"
-            >
-              {{ trx.transaction_type === 'IN' ? '⬆' : trx.transaction_type === 'OUT' ? '⬇' : '⇄' }} {{ formatPerubahanStok(trx) }}
-            </span>
+            <StockDeltaBadge :type="trx.transaction_type" :value="getQtyValue(trx)" class="flex-shrink-0" />
           </div>
           <div class="text-xs" :style="{ color: 'var(--color-text-secondary)' }">
             {{ trx.notes || '-' }}
@@ -234,13 +256,8 @@
           </div>
           <div class="grid grid-cols-2 gap-3">
             <div>
-              <div class="text-xs" :style="{ color: 'var(--color-text-tertiary)' }">Perubahan Stok</div>
-              <div
-                class="font-bold"
-                :style="{ color: selectedTrx.transaction_type === 'IN' ? '#16a34a' : selectedTrx.transaction_type === 'OUT' ? '#dc2626' : '#2563eb' }"
-              >
-                {{ selectedTrx.transaction_type === 'IN' ? '⬆' : selectedTrx.transaction_type === 'OUT' ? '⬇' : '⇄' }} {{ formatPerubahanStok(selectedTrx) }}
-              </div>
+              <div class="text-xs mb-1" :style="{ color: 'var(--color-text-tertiary)' }">Perubahan Stok</div>
+              <StockDeltaBadge :type="selectedTrx.transaction_type" :value="getQtyValue(selectedTrx)" size="md" />
             </div>
             <div>
               <div class="text-xs" :style="{ color: 'var(--color-text-tertiary)' }">Tanggal</div>
@@ -299,8 +316,8 @@ const selectedTrx = ref<StockTransaction | null>(null)
 
 const typeFilters = [
   { label: 'Semua', value: 'ALL' },
-  { label: 'Masuk (⬆)', value: 'IN' },
-  { label: 'Keluar / Muat (⬇)', value: 'OUT' },
+  { label: 'Masuk', value: 'IN' },
+  { label: 'Keluar / Muat', value: 'OUT' },
   { label: 'Transfer / Adjustment', value: 'TRANSFER' }
 ]
 
@@ -327,11 +344,8 @@ const getSloc = (trx: StockTransaction) => {
   return trx.sloc || findRelatedItem(trx)?.sloc || '-'
 }
 
-const formatPerubahanStok = (trx: StockTransaction) => {
-  const qty = trx.items?.reduce((sum, l) => sum + Number(l.quantity || 0), 0) || 0
-  const formatted = new Intl.NumberFormat('en-US').format(qty)
-  if (trx.transaction_type === 'OUT') return `-${formatted}`
-  return formatted
+const getQtyValue = (trx: StockTransaction) => {
+  return trx.items?.reduce((sum, l) => sum + Number(l.quantity || 0), 0) || 0
 }
 
 const formatDateTime = (val?: string) => {

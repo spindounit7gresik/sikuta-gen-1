@@ -51,16 +51,11 @@
             <span class="font-mono font-semibold" :style="{ color: 'var(--color-text-primary)' }">
               {{ trx.reference_number || trx.transaction_number }}
             </span>
-            <span
-              class="font-bold text-xs px-2 py-0.5 rounded"
-              :style="trx.transaction_type === 'IN'
-                ? { backgroundColor: '#dcfce7', color: '#15803d' }
-                : trx.transaction_type === 'OUT'
-                  ? { backgroundColor: '#fee2e2', color: '#b91c1c' }
-                  : { backgroundColor: '#dbeafe', color: '#1d4ed8' }"
-            >
-              {{ trx.transaction_type === 'IN' ? '⬆ +' : trx.transaction_type === 'OUT' ? '⬇ -' : '⇄ ' }}{{ getQty(trx) }} {{ item.unit }}
-            </span>
+            <StockDeltaBadge
+              :type="trx.transaction_type"
+              :value="getQty(trx)"
+              :unit="item.unit"
+            />
           </div>
 
           <div class="text-xs" :style="{ color: 'var(--color-text-primary)' }">

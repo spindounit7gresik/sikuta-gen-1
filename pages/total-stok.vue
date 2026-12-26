@@ -288,11 +288,15 @@
             </div>
 
             <div>
-              <div class="text-xs mb-0.5" :style="{ color: 'var(--color-text-tertiary)' }">Status FIFO</div>
-              <div class="font-bold flex items-center gap-1" style="color: #16a34a;">
-                <span>⬇</span>
+              <div class="text-xs mb-1" :style="{ color: 'var(--color-text-tertiary)' }">Status FIFO</div>
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-xs font-mono font-semibold bg-emerald-500/12 border-emerald-500/30 text-emerald-700 dark:text-emerald-300">
+                <span class="w-3.5 h-3.5 rounded-full bg-emerald-500/20 inline-flex items-center justify-center">
+                  <svg class="w-2.5 h-2.5" fill="none" stroke="currentColor" stroke-width="2.6" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M7 17L17 7M17 7H8M17 7v9" />
+                  </svg>
+                </span>
                 <span>IN</span>
-              </div>
+              </span>
             </div>
 
             <div>

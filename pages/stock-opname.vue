@@ -271,22 +271,12 @@
                       {{ row.totalOpname !== null ? row.totalOpname : '' }}
                     </td>
                     <td class="py-2.5 px-4" :style="{ color: 'var(--color-text-tertiary)' }">{{ row.tanggalOpname || '' }}</td>
-                    <td class="py-2.5 px-4 font-bold">
-                      <span
+                    <td class="py-2.5 px-4">
+                      <StockDeltaBadge
                         v-if="row.totalOpname !== null"
-                        class="inline-flex items-center gap-1"
-                        :style="{
-                          color: row.totalOpname - row.totalStok > 0
-                            ? '#16a34a'
-                            : row.totalOpname - row.totalStok < 0
-                              ? '#dc2626'
-                              : 'var(--color-text-secondary)'
-                        }"
-                      >
-                        <span v-if="row.totalOpname - row.totalStok > 0">⬆</span>
-                        <span v-else-if="row.totalOpname - row.totalStok < 0">⬇</span>
-                        <span>{{ row.totalOpname - row.totalStok }}</span>
-                      </span>
+                        type="AUTO"
+                        :value="row.totalOpname - row.totalStok"
+                      />
                     </td>
                     <td class="py-2.5 px-4" :style="{ color: 'var(--color-text-primary)' }">{{ row.operator || '' }}</td>
                     <td class="py-2.5 px-2 text-right" :style="{ color: 'var(--color-text-tertiary)' }">&gt;</td>
@@ -428,21 +418,8 @@
 
           <!-- SELISIH (AUTO COMPUTED) -->
           <div>
-            <div class="text-xs mb-1" :style="{ color: 'var(--color-text-tertiary)' }">Selisih</div>
-            <div
-              class="text-sm font-bold flex items-center gap-1.5"
-              :style="{
-                color: liveSelisih > 0
-                  ? '#16a34a'
-                  : liveSelisih < 0
-                    ? '#dc2626'
-                    : 'var(--color-text-primary)'
-              }"
-            >
-              <span v-if="liveSelisih > 0">⬆</span>
-              <span v-else-if="liveSelisih < 0">⬇</span>
-              <span>{{ liveSelisih }}</span>
-            </div>
+            <div class="text-xs mb-1.5" :style="{ color: 'var(--color-text-tertiary)' }">Selisih</div>
+            <StockDeltaBadge type="AUTO" :value="liveSelisih" size="md" />
           </div>
 
           <!-- OPERATOR -->
