@@ -32,14 +32,24 @@
           <input
             v-model="searchQuery"
             type="text"
-            placeholder="Search Total Stok"
-            class="w-full pl-8 pr-3 py-1.5 border rounded-full text-xs outline-none transition-colors"
+            placeholder="Cari material, gudang, blok, SLOC..."
+            class="w-full pl-8 pr-8 py-1.5 border rounded-full text-xs outline-none transition-colors"
             :style="{
               backgroundColor: 'var(--color-surface-secondary)',
               borderColor: 'var(--color-border-primary)',
               color: 'var(--color-text-primary)'
             }"
           />
+          <button
+            v-if="searchQuery"
+            type="button"
+            @click="searchQuery = ''"
+            class="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs cursor-pointer"
+            :style="{ color: 'var(--color-text-tertiary)' }"
+            aria-label="Hapus pencarian"
+          >
+            ✕
+          </button>
         </div>
 
         <button
@@ -52,6 +62,44 @@
             <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
           </svg>
           <span>Penerimaan</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- FILTER CHIPS: GUDANG + STATUS STOK -->
+    <div
+      class="px-4 sm:px-6 py-2.5 border-b flex flex-wrap items-center gap-2 flex-shrink-0"
+      :style="{ backgroundColor: 'var(--color-surface-secondary)', borderColor: 'var(--color-border-secondary)' }"
+    >
+      <div class="flex items-center gap-1.5 overflow-x-auto">
+        <button
+          v-for="g in ['ALL', 'A', 'B', 'C', 'D']"
+          :key="g"
+          type="button"
+          @click="selectedGudang = g"
+          class="px-3 py-1 rounded-full text-xs font-medium border whitespace-nowrap transition-colors cursor-pointer"
+          :style="selectedGudang === g
+            ? { backgroundColor: '#E53935', borderColor: '#E53935', color: '#ffffff' }
+            : { backgroundColor: 'var(--color-surface-elevated)', borderColor: 'var(--color-border-primary)', color: 'var(--color-text-secondary)' }"
+        >
+          {{ g === 'ALL' ? 'Semua Gudang' : `GD ${g}` }}
+        </button>
+      </div>
+
+      <div class="h-4 w-px hidden sm:block" :style="{ backgroundColor: 'var(--color-border-primary)' }" />
+
+      <div class="flex items-center gap-1.5 overflow-x-auto">
+        <button
+          v-for="st in [{ v: 'IN_STOCK', l: 'Ada Stok (> 0)' }, { v: 'ALL', l: 'Semua' }, { v: 'EMPTY', l: 'Kosong (0)' }]"
+          :key="st.v"
+          type="button"
+          @click="stockStatusFilter = st.v"
+          class="px-2.5 py-1 rounded-full text-xs font-medium border whitespace-nowrap transition-colors cursor-pointer"
+          :style="stockStatusFilter === st.v
+            ? { backgroundColor: '#15803d', borderColor: '#15803d', color: '#ffffff' }
+            : { backgroundColor: 'var(--color-surface-elevated)', borderColor: 'var(--color-border-primary)', color: 'var(--color-text-secondary)' }"
+        >
+          {{ st.l }}
         </button>
       </div>
     </div>
@@ -317,44 +365,67 @@ import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useWarehouse } from '~/composables/useWarehouse'
 import { useOperator } from '~/composables/useOperator'
 import type { InventoryItem } from '~/types/inventory'
+import { parseSikutaTimestamp, matchesSmartSearch, formatSikutaDateTime } from '~/utils/dateSort'
 
 const { items, warehouses, categories, transactions, initStore, addItem, updateItem, addTransaction } = useWarehouse()
 const { activeOperator } = useOperator()
 
 const searchQuery = ref('')
+const selectedGudang = ref('ALL')
+const stockStatusFilter = ref('IN_STOCK')
 const selectedItemId = ref<string | null>(null)
 const toastMessage = ref('')
 
 const groupedMaterials = computed(() => {
-  const q = searchQuery.value.trim().toLowerCase()
   const filtered = items.value.filter(i => {
-    if (!q) return true
-    return (
-      i.sku.toLowerCase().includes(q) ||
-      i.name.toLowerCase().includes(q) ||
-      (i.gudang && i.gudang.toLowerCase().includes(q)) ||
-      (i.blok && i.blok.toLowerCase().includes(q)) ||
-      (i.sloc && i.sloc.toLowerCase().includes(q))
-    )
+    if (selectedGudang.value !== 'ALL' && (i.gudang || 'A').toUpperCase() !== selectedGudang.value) {
+      return false
+    }
+    const stok = Number(i.current_stock || 0)
+    if (stockStatusFilter.value === 'IN_STOCK' && stok <= 0) return false
+    if (stockStatusFilter.value === 'EMPTY' && stok > 0) return false
+
+    return matchesSmartSearch(searchQuery.value, [
+      i.sku,
+      i.name,
+      i.jenis_pipa,
+      i.deskripsi,
+      i.ukuran,
+      i.kelas,
+      `gudang ${i.gudang || ''}`,
+      `blok ${i.blok || ''}`,
+      i.sloc
+    ])
   })
 
-  const map = new Map<string, { key: string; label: string; totalStock: number; rows: InventoryItem[] }>()
-  for (const item of filtered) {
+  // Sort rows newest date first before grouping
+  const sorted = [...filtered].sort((a, b) => {
+    const tb = parseSikutaTimestamp(b.tanggal_masuk_tumpukan) || parseSikutaTimestamp(b.updated_at)
+    const ta = parseSikutaTimestamp(a.tanggal_masuk_tumpukan) || parseSikutaTimestamp(a.updated_at)
+    if (tb !== ta) return tb - ta
+    return Number(b.current_stock || 0) - Number(a.current_stock || 0)
+  })
+
+  const map = new Map<string, { key: string; label: string; totalStock: number; latestTs: number; rows: InventoryItem[] }>()
+  for (const item of sorted) {
     const key = item.sku
+    const ts = parseSikutaTimestamp(item.tanggal_masuk_tumpukan) || parseSikutaTimestamp(item.updated_at)
     const existing = map.get(key)
     if (existing) {
       existing.totalStock += Number(item.current_stock || 0)
+      existing.latestTs = Math.max(existing.latestTs, ts)
       existing.rows.push(item)
     } else {
       map.set(key, {
         key,
         label: `${item.name} ${item.sku}`,
         totalStock: Number(item.current_stock || 0),
+        latestTs: ts,
         rows: [item]
       })
     }
   }
-  return Array.from(map.values())
+  return Array.from(map.values()).sort((a, b) => b.latestTs - a.latestTs)
 })
 
 const selectedItem = computed(() => {
@@ -365,10 +436,7 @@ const selectedItem = computed(() => {
 const formatNumber = (val: number) => new Intl.NumberFormat('en-US').format(val || 0)
 
 const formatShortDate = (dateStr?: string) => {
-  if (!dateStr) return 'Nov 11, 2026'
-  const d = new Date(dateStr)
-  if (isNaN(d.getTime())) return dateStr
-  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+  return formatSikutaDateTime(dateStr, false)
 }
 
 const computeStorageDays = (dateStr?: string) => {

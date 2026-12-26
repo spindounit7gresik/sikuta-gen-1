@@ -34,14 +34,24 @@
           <input
             v-model="searchQuery"
             type="text"
-            placeholder="Search Stock Opname"
-            class="w-full pl-8 pr-3 py-1.5 border rounded-full text-xs outline-none transition-colors"
+            placeholder="Cari kode material, blok, gudang, operator..."
+            class="w-full pl-8 pr-8 py-1.5 border rounded-full text-xs outline-none transition-colors"
             :style="{
               backgroundColor: 'var(--color-surface-secondary)',
               borderColor: 'var(--color-border-primary)',
               color: 'var(--color-text-primary)'
             }"
           />
+          <button
+            v-if="searchQuery"
+            type="button"
+            @click="searchQuery = ''"
+            class="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs cursor-pointer"
+            :style="{ color: 'var(--color-text-tertiary)' }"
+            aria-label="Hapus pencarian"
+          >
+            ✕
+          </button>
         </div>
 
         <button
@@ -107,6 +117,31 @@
       </div>
     </div>
 
+    <!-- FILTER CHIPS: STATUS SELISIH OPNAME -->
+    <div
+      v-if="!selectedRow"
+      class="px-4 sm:px-6 py-2 border-b flex items-center gap-1.5 overflow-x-auto flex-shrink-0"
+      :style="{ backgroundColor: 'var(--color-surface-secondary)', borderColor: 'var(--color-border-secondary)' }"
+    >
+      <button
+        v-for="st in [
+          { v: 'ALL', l: 'Semua' },
+          { v: 'DIFF', l: 'Ada Selisih' },
+          { v: 'MATCH', l: 'Sesuai (0)' },
+          { v: 'PENDING', l: 'Belum Opname' }
+        ]"
+        :key="st.v"
+        type="button"
+        @click="opnameStatusFilter = st.v"
+        class="px-3 py-1 rounded-full text-xs font-medium border whitespace-nowrap transition-colors cursor-pointer"
+        :style="opnameStatusFilter === st.v
+          ? { backgroundColor: '#E53935', borderColor: '#E53935', color: '#ffffff' }
+          : { backgroundColor: 'var(--color-surface-elevated)', borderColor: 'var(--color-border-primary)', color: 'var(--color-text-secondary)' }"
+      >
+        {{ st.l }}
+      </button>
+    </div>
+
     <!-- TOAST -->
     <div
       v-if="toastMessage"
@@ -121,7 +156,7 @@
     <div v-if="!selectedRow" class="flex-1 min-h-0 flex flex-col md:flex-row overflow-hidden">
       <!-- MOBILE GUDANG LIST (SCREENSHOT 2: All >, A >, B >, C >, D >) -->
       <div
-        v-if="!mobileShowOpnameList"
+        v-if="!mobileShowOpnameList && !searchQuery.trim()"
         class="md:hidden flex-1 overflow-y-auto"
         :style="{ backgroundColor: 'var(--color-surface-primary)' }"
       >
@@ -168,7 +203,7 @@
       <!-- RIGHT TABLE (GROUPED BY BLOK) -->
       <div
         class="flex-1 overflow-y-auto p-4 sm:p-6"
-        :class="mobileShowOpnameList ? 'block' : 'hidden md:block'"
+        :class="mobileShowOpnameList || searchQuery.trim() ? 'block' : 'hidden md:block'"
       >
         <!-- MOBILE BACK TO GUDANG HEADER -->
         <div class="md:hidden mb-3 flex items-center justify-between">
@@ -451,6 +486,7 @@ import { ref, computed, watch, onMounted } from 'vue'
 import { useWarehouse } from '~/composables/useWarehouse'
 import { useOperator } from '~/composables/useOperator'
 import { useToast } from '~/composables/useToast'
+import { parseSikutaTimestamp, matchesSmartSearch } from '~/utils/dateSort'
 
 interface OpnameRow {
   id: string
@@ -471,6 +507,7 @@ const { showSuccess, showError } = useToast()
 
 const searchQuery = ref('')
 const selectedGudangFilter = ref('All')
+const opnameStatusFilter = ref('ALL')
 const mobileShowOpnameList = ref(false)
 const selectedRowId = ref<string | null>(null)
 const toastMessage = ref('')
@@ -493,17 +530,32 @@ watch(
 )
 
 const filteredRows = computed(() => {
-  const q = searchQuery.value.trim().toLowerCase()
-  return opnameRows.value.filter(r => {
+  const list = opnameRows.value.filter(r => {
     const matchGd = selectedGudangFilter.value === 'All' || r.gudang === selectedGudangFilter.value
     if (!matchGd) return false
-    if (!q) return true
-    return (
-      r.sku.toLowerCase().includes(q) ||
-      r.blok.toLowerCase().includes(q) ||
-      r.gudang.toLowerCase().includes(q) ||
-      (r.operator && r.operator.toLowerCase().includes(q))
-    )
+
+    if (opnameStatusFilter.value === 'DIFF') {
+      if (r.totalOpname === null || r.totalOpname === r.totalStok) return false
+    } else if (opnameStatusFilter.value === 'MATCH') {
+      if (r.totalOpname === null || r.totalOpname !== r.totalStok) return false
+    } else if (opnameStatusFilter.value === 'PENDING') {
+      if (r.totalOpname !== null) return false
+    }
+
+    return matchesSmartSearch(searchQuery.value, [
+      r.sku,
+      `gudang ${r.gudang}`,
+      `blok ${r.blok}`,
+      r.operator,
+      r.tanggalOpname,
+      r.tanggalUpdate
+    ])
+  })
+
+  return [...list].sort((a, b) => {
+    const tb = parseSikutaTimestamp(b.tanggalOpname) || parseSikutaTimestamp(b.tanggalUpdate)
+    const ta = parseSikutaTimestamp(a.tanggalOpname) || parseSikutaTimestamp(a.tanggalUpdate)
+    return tb - ta
   })
 })
 

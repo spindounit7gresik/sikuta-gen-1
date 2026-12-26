@@ -32,35 +32,64 @@
           <input
             v-model="searchQuery"
             type="text"
-            placeholder="Search History Stok"
-            class="w-full pl-8 pr-3 py-1.5 border rounded-full text-xs outline-none transition-colors"
+            placeholder="Cari material, PT, dokumen, petugas, blok..."
+            class="w-full pl-8 pr-8 py-1.5 border rounded-full text-xs outline-none transition-colors"
             :style="{
               backgroundColor: 'var(--color-surface-secondary)',
               borderColor: 'var(--color-border-primary)',
               color: 'var(--color-text-primary)'
             }"
           />
+          <button
+            v-if="searchQuery"
+            type="button"
+            @click="searchQuery = ''"
+            class="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs cursor-pointer"
+            :style="{ color: 'var(--color-text-tertiary)' }"
+            aria-label="Hapus pencarian"
+          >
+            ✕
+          </button>
         </div>
       </div>
     </div>
 
-    <!-- FILTER CHIPS -->
+    <!-- FILTER CHIPS: TIPE + GUDANG -->
     <div
-      class="px-4 sm:px-6 py-2.5 border-b flex items-center gap-2 overflow-x-auto flex-shrink-0"
+      class="px-4 sm:px-6 py-2.5 border-b flex flex-wrap items-center gap-2 flex-shrink-0"
       :style="{ backgroundColor: 'var(--color-surface-secondary)', borderColor: 'var(--color-border-secondary)' }"
     >
-      <button
-        v-for="opt in typeFilters"
-        :key="opt.value"
-        type="button"
-        @click="selectedType = opt.value"
-        class="px-3 py-1 rounded-full text-xs font-medium border whitespace-nowrap transition-colors cursor-pointer"
-        :style="selectedType === opt.value
-          ? { backgroundColor: '#E53935', borderColor: '#E53935', color: '#ffffff' }
-          : { backgroundColor: 'var(--color-surface-elevated)', borderColor: 'var(--color-border-primary)', color: 'var(--color-text-secondary)' }"
-      >
-        {{ opt.label }}
-      </button>
+      <div class="flex items-center gap-1.5 overflow-x-auto">
+        <button
+          v-for="opt in typeFilters"
+          :key="opt.value"
+          type="button"
+          @click="selectedType = opt.value"
+          class="px-3 py-1 rounded-full text-xs font-medium border whitespace-nowrap transition-colors cursor-pointer"
+          :style="selectedType === opt.value
+            ? { backgroundColor: '#E53935', borderColor: '#E53935', color: '#ffffff' }
+            : { backgroundColor: 'var(--color-surface-elevated)', borderColor: 'var(--color-border-primary)', color: 'var(--color-text-secondary)' }"
+        >
+          {{ opt.label }}
+        </button>
+      </div>
+
+      <div class="h-4 w-px hidden sm:block" :style="{ backgroundColor: 'var(--color-border-primary)' }" />
+
+      <div class="flex items-center gap-1.5 overflow-x-auto">
+        <button
+          v-for="g in ['ALL', 'A', 'B', 'C', 'D']"
+          :key="g"
+          type="button"
+          @click="selectedGudang = g"
+          class="px-2.5 py-1 rounded-full text-xs font-medium border whitespace-nowrap transition-colors cursor-pointer"
+          :style="selectedGudang === g
+            ? { backgroundColor: '#1D4ED8', borderColor: '#1D4ED8', color: '#ffffff' }
+            : { backgroundColor: 'var(--color-surface-elevated)', borderColor: 'var(--color-border-primary)', color: 'var(--color-text-secondary)' }"
+        >
+          {{ g === 'ALL' ? 'Semua Gudang' : `GD ${g}` }}
+        </button>
+      </div>
     </div>
 
     <!-- LOG CONTENT -->
@@ -260,10 +289,12 @@
 import { ref, computed, onMounted } from 'vue'
 import { useWarehouse } from '~/composables/useWarehouse'
 import type { StockTransaction } from '~/types/inventory'
+import { parseSikutaTimestamp, matchesSmartSearch, formatSikutaDateTime } from '~/utils/dateSort'
 
 const { transactions, items, initStore } = useWarehouse()
 const searchQuery = ref('')
 const selectedType = ref('ALL')
+const selectedGudang = ref('ALL')
 const selectedTrx = ref<StockTransaction | null>(null)
 
 const typeFilters = [
@@ -304,23 +335,11 @@ const formatPerubahanStok = (trx: StockTransaction) => {
 }
 
 const formatDateTime = (val?: string) => {
-  if (!val) return '-'
-  const d = new Date(val)
-  if (isNaN(d.getTime())) return val
-  return d.toLocaleString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-    second: '2-digit',
-    hour12: true
-  })
+  return formatSikutaDateTime(val, true)
 }
 
 const filteredHistory = computed(() => {
-  const q = searchQuery.value.trim().toLowerCase()
-  return transactions.value.filter(t => {
+  const list = transactions.value.filter(t => {
     if (selectedType.value !== 'ALL') {
       if (selectedType.value === 'TRANSFER') {
         if (t.transaction_type !== 'TRANSFER' && t.transaction_type !== 'ADJUSTMENT') return false
@@ -329,15 +348,28 @@ const filteredHistory = computed(() => {
       }
     }
 
-    if (!q) return true
-    return (
-      getMaterialLabel(t).toLowerCase().includes(q) ||
-      t.transaction_number.toLowerCase().includes(q) ||
-      (t.reference_number && t.reference_number.toLowerCase().includes(q)) ||
-      (t.notes && t.notes.toLowerCase().includes(q)) ||
-      (t.created_by && t.created_by.toLowerCase().includes(q)) ||
-      getSloc(t).toLowerCase().includes(q)
-    )
+    if (selectedGudang.value !== 'ALL') {
+      if (getGudang(t).toUpperCase() !== selectedGudang.value) return false
+    }
+
+    return matchesSmartSearch(searchQuery.value, [
+      getMaterialLabel(t),
+      t.transaction_number,
+      t.reference_number,
+      t.notes,
+      t.created_by,
+      `gudang ${getGudang(t)}`,
+      `blok ${getBlok(t)}`,
+      getSloc(t),
+      t.transaction_date,
+      t.created_at
+    ])
+  })
+
+  return [...list].sort((a, b) => {
+    const tb = parseSikutaTimestamp(b.transaction_date) || parseSikutaTimestamp(b.created_at)
+    const ta = parseSikutaTimestamp(a.transaction_date) || parseSikutaTimestamp(a.created_at)
+    return tb - ta
   })
 })
 

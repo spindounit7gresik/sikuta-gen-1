@@ -47,14 +47,24 @@
           <input
             v-model="searchQuery"
             type="text"
-            :placeholder="`Search Inventaris ${selectedGd.code}`"
-            class="w-full pl-8 pr-3 py-1.5 border rounded-full text-xs outline-none transition-colors"
+            :placeholder="`Cari material, blok, SLOC di ${selectedGd.code}...`"
+            class="w-full pl-8 pr-8 py-1.5 border rounded-full text-xs outline-none transition-colors"
             :style="{
               backgroundColor: 'var(--color-surface-secondary)',
               borderColor: 'var(--color-border-primary)',
               color: 'var(--color-text-primary)'
             }"
           />
+          <button
+            v-if="searchQuery"
+            type="button"
+            @click="searchQuery = ''"
+            class="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs cursor-pointer"
+            :style="{ color: 'var(--color-text-tertiary)' }"
+            aria-label="Hapus pencarian"
+          >
+            ✕
+          </button>
         </div>
 
         <button
@@ -69,6 +79,39 @@
           <span>Penerimaan</span>
         </button>
       </div>
+    </div>
+
+    <!-- FILTER BAR (STATE 2 & 3): STATUS STOK + BLOK -->
+    <div
+      v-if="selectedGd"
+      class="px-4 sm:px-6 py-2 border-b flex flex-wrap items-center gap-2 flex-shrink-0"
+      :style="{ backgroundColor: 'var(--color-surface-secondary)', borderColor: 'var(--color-border-secondary)' }"
+    >
+      <button
+        v-for="st in [{ v: 'IN_STOCK', l: 'Ada Stok (> 0)' }, { v: 'ALL', l: 'Semua' }, { v: 'EMPTY', l: 'Kosong (0)' }]"
+        :key="st.v"
+        type="button"
+        @click="stockStatusFilter = st.v"
+        class="px-3 py-1 rounded-full text-xs font-medium border whitespace-nowrap transition-colors cursor-pointer"
+        :style="stockStatusFilter === st.v
+          ? { backgroundColor: '#E53935', borderColor: '#E53935', color: '#ffffff' }
+          : { backgroundColor: 'var(--color-surface-elevated)', borderColor: 'var(--color-border-primary)', color: 'var(--color-text-secondary)' }"
+      >
+        {{ st.l }}
+      </button>
+
+      <select
+        v-model="selectedBlokFilter"
+        class="px-3 py-1 rounded-full text-xs font-medium border outline-none cursor-pointer"
+        :style="{
+          backgroundColor: 'var(--color-surface-elevated)',
+          borderColor: 'var(--color-border-primary)',
+          color: 'var(--color-text-primary)'
+        }"
+      >
+        <option value="ALL">Semua Blok</option>
+        <option v-for="b in availableBloksInGd" :key="b" :value="b">Blok {{ b }}</option>
+      </select>
     </div>
 
     <!-- TOAST -->
@@ -360,6 +403,7 @@ import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useWarehouse } from '~/composables/useWarehouse'
 import { useOperator } from '~/composables/useOperator'
 import type { InventoryItem } from '~/types/inventory'
+import { parseSikutaTimestamp, matchesSmartSearch, formatSikutaDateTime } from '~/utils/dateSort'
 
 interface GdOption {
   code: string
@@ -380,12 +424,15 @@ const { activeOperator } = useOperator()
 const selectedGd = ref<GdOption | null>(null)
 const selectedPipeId = ref<string | null>(null)
 const searchQuery = ref('')
+const stockStatusFilter = ref('IN_STOCK')
+const selectedBlokFilter = ref('ALL')
 const toastMessage = ref('')
 
 const selectGd = (gd: GdOption) => {
   selectedGd.value = gd
   selectedPipeId.value = null
   searchQuery.value = ''
+  selectedBlokFilter.value = 'ALL'
 }
 
 const backToGdSelector = () => {
@@ -393,21 +440,52 @@ const backToGdSelector = () => {
   selectedPipeId.value = null
 }
 
+const availableBloksInGd = computed(() => {
+  if (!selectedGd.value) return []
+  const letter = selectedGd.value.gudangLetter.toUpperCase()
+  const set = new Set<string>()
+  for (const item of items.value) {
+    if ((item.gudang || 'A').toUpperCase() === letter && item.blok) {
+      set.add(item.blok.toUpperCase())
+    }
+  }
+  return Array.from(set).sort()
+})
+
 const filteredGdItems = computed(() => {
   if (!selectedGd.value) return []
   const letter = selectedGd.value.gudangLetter.toUpperCase()
-  const q = searchQuery.value.trim().toLowerCase()
 
-  return items.value.filter(item => {
+  const list = items.value.filter(item => {
     const matchGd = (item.gudang || 'A').toUpperCase() === letter
     if (!matchGd) return false
-    if (!q) return true
-    return (
-      item.sku.toLowerCase().includes(q) ||
-      item.name.toLowerCase().includes(q) ||
-      (item.blok && item.blok.toLowerCase().includes(q)) ||
-      (item.sloc && item.sloc.toLowerCase().includes(q))
-    )
+
+    const stok = Number(item.current_stock || 0)
+    if (stockStatusFilter.value === 'IN_STOCK' && stok <= 0) return false
+    if (stockStatusFilter.value === 'EMPTY' && stok > 0) return false
+
+    if (selectedBlokFilter.value !== 'ALL' && (item.blok || '').toUpperCase() !== selectedBlokFilter.value) {
+      return false
+    }
+
+    return matchesSmartSearch(searchQuery.value, [
+      item.sku,
+      item.name,
+      item.jenis_pipa,
+      item.deskripsi,
+      item.ukuran,
+      item.kelas,
+      `blok ${item.blok || ''}`,
+      item.sloc,
+      item.tanggal_masuk_tumpukan
+    ])
+  })
+
+  return [...list].sort((a, b) => {
+    const tb = parseSikutaTimestamp(b.tanggal_masuk_tumpukan) || parseSikutaTimestamp(b.updated_at)
+    const ta = parseSikutaTimestamp(a.tanggal_masuk_tumpukan) || parseSikutaTimestamp(a.updated_at)
+    if (tb !== ta) return tb - ta
+    return Number(b.current_stock || 0) - Number(a.current_stock || 0)
   })
 })
 
@@ -439,10 +517,7 @@ const formatBendel = (stock: number) => {
 }
 
 const formatShortDate = (dateStr?: string) => {
-  if (!dateStr) return 'Apr 27, 2026'
-  const d = new Date(dateStr)
-  if (isNaN(d.getTime())) return dateStr
-  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+  return formatSikutaDateTime(dateStr, false)
 }
 
 const stockGapDisplay = computed(() => {

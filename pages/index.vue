@@ -97,14 +97,24 @@
           <input
             v-model="stockFilterQuery"
             type="text"
-            :placeholder="`Search Gudang ${selectedGudang} Blok ${selectedBlok}`"
-            class="w-full pl-8 pr-3 py-1.5 border rounded-full text-xs outline-none transition-colors"
+            :placeholder="`Cari pipa di Gudang ${selectedGudang} Blok ${selectedBlok}...`"
+            class="w-full pl-8 pr-8 py-1.5 border rounded-full text-xs outline-none transition-colors"
             :style="{
               backgroundColor: 'var(--color-surface-secondary)',
               borderColor: 'var(--color-border-primary)',
               color: 'var(--color-text-primary)'
             }"
           />
+          <button
+            v-if="stockFilterQuery"
+            type="button"
+            @click="stockFilterQuery = ''"
+            class="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs cursor-pointer"
+            :style="{ color: 'var(--color-text-tertiary)' }"
+            aria-label="Hapus pencarian"
+          >
+            ✕
+          </button>
         </div>
 
         <button
@@ -551,6 +561,7 @@ import { useWarehouse } from '~/composables/useWarehouse'
 import { useOperator } from '~/composables/useOperator'
 import { ALL_BLOKS, useMasterData } from '~/composables/useMasterData'
 import type { InventoryItem } from '~/types/inventory'
+import { parseSikutaTimestamp, matchesSmartSearch } from '~/utils/dateSort'
 
 const {
   items,
@@ -694,13 +705,24 @@ const matchingItems = computed(() => {
 })
 
 const filteredMatchingItems = computed(() => {
-  const q = stockFilterQuery.value.trim().toLowerCase()
-  if (!q) return matchingItems.value
-  return matchingItems.value.filter(item =>
-    item.sku.toLowerCase().includes(q) ||
-    item.name.toLowerCase().includes(q) ||
-    (item.sloc && item.sloc.toLowerCase().includes(q))
+  const list = matchingItems.value.filter(item =>
+    matchesSmartSearch(stockFilterQuery.value, [
+      item.sku,
+      item.name,
+      item.jenis_pipa,
+      item.deskripsi,
+      item.ukuran,
+      item.kelas,
+      item.sloc,
+      item.tanggal_masuk_tumpukan
+    ])
   )
+  return [...list].sort((a, b) => {
+    const tb = parseSikutaTimestamp(b.tanggal_masuk_tumpukan) || parseSikutaTimestamp(b.updated_at)
+    const ta = parseSikutaTimestamp(a.tanggal_masuk_tumpukan) || parseSikutaTimestamp(a.updated_at)
+    if (tb !== ta) return tb - ta
+    return Number(b.current_stock || 0) - Number(a.current_stock || 0)
+  })
 })
 
 const selectedPipe = computed(() => {

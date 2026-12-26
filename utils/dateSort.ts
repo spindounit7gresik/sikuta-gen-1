@@ -1,0 +1,85 @@
+/**
+ * Parse various SIKUTA date formats into Unix milliseconds for accurate newest-first sorting.
+ * Supports:
+ * - DD/MM/YYYY HH.MM.SS or DD/MM/YYYY HH:MM:SS (Rekap Muatan / Rekap Opname)
+ * - DD/MM/YYYY (Rekap Status Stok)
+ * - YYYY-MM-DD or ISO-8601 (New SIKUTA Gen 1 entries)
+ * - MM/DD/YYYY HH:MM:SS AM/PM (AppSheet US locale)
+ */
+export function parseSikutaTimestamp(raw?: string | number | Date | null): number {
+  if (!raw) return 0
+  if (raw instanceof Date) return Number.isNaN(raw.getTime()) ? 0 : raw.getTime()
+  if (typeof raw === 'number') return Number.isFinite(raw) ? raw : 0
+
+  const s = String(raw).trim()
+  if (!s || /kosong|invalid/i.test(s)) return 0
+
+  // 1. ISO YYYY-MM-DD[T| ]HH:mm[:ss]
+  const isoMatch = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[T\s](\d{1,2})[:.](\d{1,2})(?:[:.](\d{1,2}))?)?/)
+  if (isoMatch) {
+    const [, y, m, d, hh = '0', mm = '0', ss = '0'] = isoMatch
+    return new Date(Number(y), Number(m) - 1, Number(d), Number(hh), Number(mm), Number(ss)).getTime()
+  }
+
+  // 2. DD/MM/YYYY [HH.MM.SS | HH:MM:SS [AM|PM]]
+  const slashMatch = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:[,\s]+(\d{1,2})[:.](\d{1,2})(?:[:.](\d{1,2}))?\s*(AM|PM)?)?/i)
+  if (slashMatch) {
+    const [, p1, p2, y, rawH = '0', mm = '0', ss = '0', ampm] = slashMatch
+    let day = Number(p1)
+    let month = Number(p2)
+    // If AM/PM is present or second part > 12, it's MM/DD/YYYY
+    if (ampm || month > 12) {
+      day = Number(p2)
+      month = Number(p1)
+    }
+    let hour = Number(rawH)
+    if (ampm) {
+      const upper = ampm.toUpperCase()
+      if (upper === 'PM' && hour < 12) hour += 12
+      if (upper === 'AM' && hour === 12) hour = 0
+    }
+    return new Date(Number(y), month - 1, day, hour, Number(mm), Number(ss)).getTime()
+  }
+
+  const parsed = Date.parse(s)
+  return Number.isNaN(parsed) ? 0 : parsed
+}
+
+/**
+ * Multi-word smart search: every space-separated word in `query` must appear somewhere in `fields`.
+ * Example: query "galva 4 b" matches ["PIPA GALVA DRAT 4\" MEDIUM", "G2B10JAZ0410", "Gudang B", "Blok G1"].
+ */
+export function matchesSmartSearch(query: string, fields: Array<string | number | null | undefined>): boolean {
+  const q = query.trim().toLowerCase()
+  if (!q) return true
+  const haystack = fields
+    .filter(f => f !== null && f !== undefined && String(f).trim() !== '')
+    .map(f => String(f).toLowerCase())
+    .join(' ')
+  const tokens = q.split(/\s+/).filter(Boolean)
+  return tokens.every(tok => haystack.includes(tok))
+}
+
+/**
+ * Format any SIKUTA date string cleanly in Indonesian format (e.g. "26 Des 2026, 19:12").
+ */
+export function formatSikutaDateTime(raw?: string | null, includeTime = true): string {
+  if (!raw) return '-'
+  const ts = parseSikutaTimestamp(raw)
+  if (!ts) return String(raw)
+  const d = new Date(ts)
+  if (includeTime) {
+    return d.toLocaleString('id-ID', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit'
+    })
+  }
+  return d.toLocaleDateString('id-ID', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric'
+  })
+}

@@ -32,14 +32,24 @@
           <input
             v-model="searchQuery"
             type="text"
-            placeholder="Search List Pipa"
-            class="w-full pl-8 pr-3 py-1.5 border rounded-full text-xs outline-none transition-colors"
+            placeholder="Cari pipa, ukuran, kode, gudang, blok, SLOC..."
+            class="w-full pl-8 pr-8 py-1.5 border rounded-full text-xs outline-none transition-colors"
             :style="{
               backgroundColor: 'var(--color-surface-secondary)',
               borderColor: 'var(--color-border-primary)',
               color: 'var(--color-text-primary)'
             }"
           />
+          <button
+            v-if="searchQuery"
+            type="button"
+            @click="searchQuery = ''"
+            class="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs cursor-pointer"
+            :style="{ color: 'var(--color-text-tertiary)' }"
+            aria-label="Hapus pencarian"
+          >
+            ✕
+          </button>
         </div>
 
         <button
@@ -56,23 +66,53 @@
       </div>
     </div>
 
-    <!-- FILTER CHIPS JENIS PIPA -->
+    <!-- FILTER CHIPS: JENIS PIPA + GUDANG + STATUS STOK -->
     <div
-      class="px-4 sm:px-6 py-2.5 border-b flex items-center gap-2 overflow-x-auto flex-shrink-0"
+      class="px-4 sm:px-6 py-2.5 border-b flex flex-wrap items-center gap-2 flex-shrink-0"
       :style="{ backgroundColor: 'var(--color-surface-secondary)', borderColor: 'var(--color-border-secondary)' }"
     >
-      <button
-        v-for="typeOpt in pipeTypeFilters"
-        :key="typeOpt"
-        type="button"
-        @click="selectedType = typeOpt"
-        class="px-3 py-1 rounded-full text-xs font-medium border whitespace-nowrap transition-colors cursor-pointer"
-        :style="selectedType === typeOpt
-          ? { backgroundColor: '#E53935', borderColor: '#E53935', color: '#ffffff' }
-          : { backgroundColor: 'var(--color-surface-elevated)', borderColor: 'var(--color-border-primary)', color: 'var(--color-text-secondary)' }"
-      >
-        {{ typeOpt }}
-      </button>
+      <div class="flex items-center gap-1.5 overflow-x-auto">
+        <button
+          v-for="typeOpt in pipeTypeFilters"
+          :key="typeOpt"
+          type="button"
+          @click="selectedType = typeOpt"
+          class="px-3 py-1 rounded-full text-xs font-medium border whitespace-nowrap transition-colors cursor-pointer"
+          :style="selectedType === typeOpt
+            ? { backgroundColor: '#E53935', borderColor: '#E53935', color: '#ffffff' }
+            : { backgroundColor: 'var(--color-surface-elevated)', borderColor: 'var(--color-border-primary)', color: 'var(--color-text-secondary)' }"
+        >
+          {{ typeOpt }}
+        </button>
+      </div>
+
+      <div class="h-4 w-px hidden sm:block" :style="{ backgroundColor: 'var(--color-border-primary)' }" />
+
+      <div class="flex items-center gap-1.5 overflow-x-auto">
+        <button
+          v-for="g in ['ALL', 'A', 'B', 'C', 'D']"
+          :key="g"
+          type="button"
+          @click="selectedGudang = g"
+          class="px-2.5 py-1 rounded-full text-xs font-medium border whitespace-nowrap transition-colors cursor-pointer"
+          :style="selectedGudang === g
+            ? { backgroundColor: '#1D4ED8', borderColor: '#1D4ED8', color: '#ffffff' }
+            : { backgroundColor: 'var(--color-surface-elevated)', borderColor: 'var(--color-border-primary)', color: 'var(--color-text-secondary)' }"
+        >
+          {{ g === 'ALL' ? 'Semua GD' : `GD ${g}` }}
+        </button>
+
+        <button
+          type="button"
+          @click="onlyInStock = !onlyInStock"
+          class="px-2.5 py-1 rounded-full text-xs font-medium border whitespace-nowrap transition-colors cursor-pointer"
+          :style="onlyInStock
+            ? { backgroundColor: '#15803d', borderColor: '#15803d', color: '#ffffff' }
+            : { backgroundColor: 'var(--color-surface-elevated)', borderColor: 'var(--color-border-primary)', color: 'var(--color-text-secondary)' }"
+        >
+          {{ onlyInStock ? 'Stok > 0' : 'Semua Stok' }}
+        </button>
+      </div>
     </div>
 
     <!-- TOAST -->
@@ -292,22 +332,27 @@ import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useWarehouse } from '~/composables/useWarehouse'
 import { useOperator } from '~/composables/useOperator'
 import type { InventoryItem } from '~/types/inventory'
+import { parseSikutaTimestamp, matchesSmartSearch, formatSikutaDateTime } from '~/utils/dateSort'
 
 const { items, warehouses, categories, transactions, initStore, addItem, updateItem, addTransaction } = useWarehouse()
 const { activeOperator } = useOperator()
 
 const searchQuery = ref('')
 const selectedType = ref('Semua')
+const selectedGudang = ref('ALL')
+const onlyInStock = ref(true)
 const selectedPipeId = ref<string | null>(null)
 const toastMessage = ref('')
 
 const pipeTypeFilters = ['Semua', 'PIPA HITAM', 'PIPA GALVA', 'PIPA SPIRAL', 'TIANG LISTRIK']
 
 const filteredPipes = computed(() => {
-  const q = searchQuery.value.trim().toLowerCase()
-  return items.value.filter(p => {
-    // Match AppSheet List Pipa slice: show active pipe stacks with stock > 0
-    if (Number(p.current_stock || 0) <= 0) return false
+  const list = items.value.filter(p => {
+    if (onlyInStock.value && Number(p.current_stock || 0) <= 0) return false
+
+    if (selectedGudang.value !== 'ALL' && (p.gudang || 'A').toUpperCase() !== selectedGudang.value) {
+      return false
+    }
 
     const matchType =
       selectedType.value === 'Semua' ||
@@ -315,15 +360,26 @@ const filteredPipes = computed(() => {
       p.name.toUpperCase().includes(selectedType.value)
 
     if (!matchType) return false
-    if (!q) return true
 
-    return (
-      p.sku.toLowerCase().includes(q) ||
-      p.name.toLowerCase().includes(q) ||
-      (p.gudang && `gudang ${p.gudang}`.toLowerCase().includes(q)) ||
-      (p.blok && `blok ${p.blok}`.toLowerCase().includes(q)) ||
-      (p.sloc && p.sloc.toLowerCase().includes(q))
-    )
+    return matchesSmartSearch(searchQuery.value, [
+      p.sku,
+      p.name,
+      p.jenis_pipa,
+      p.deskripsi,
+      p.ukuran,
+      p.kelas,
+      `gudang ${p.gudang || 'A'}`,
+      `blok ${p.blok || 'A1'}`,
+      p.sloc,
+      p.tanggal_masuk_tumpukan
+    ])
+  })
+
+  return [...list].sort((a, b) => {
+    const tb = parseSikutaTimestamp(b.tanggal_masuk_tumpukan) || parseSikutaTimestamp(b.updated_at)
+    const ta = parseSikutaTimestamp(a.tanggal_masuk_tumpukan) || parseSikutaTimestamp(a.updated_at)
+    if (tb !== ta) return tb - ta
+    return Number(b.current_stock || 0) - Number(a.current_stock || 0)
   })
 })
 
@@ -340,10 +396,7 @@ const formatTonase = (item: InventoryItem) => {
 }
 
 const formatShortDate = (dateStr?: string) => {
-  if (!dateStr) return 'Nov 27, 2026'
-  const d = new Date(dateStr)
-  if (isNaN(d.getTime())) return dateStr
-  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+  return formatSikutaDateTime(dateStr, false)
 }
 
 const stockGapDisplay = computed(() => {

@@ -32,14 +32,24 @@
           <input
             v-model="searchQuery"
             type="text"
-            placeholder="Search Data Kode Material"
-            class="w-full pl-8 pr-3 py-1.5 border rounded-full text-xs outline-none transition-colors"
+            placeholder="Cari kode produk, jenis, ukuran, class, deskripsi..."
+            class="w-full pl-8 pr-8 py-1.5 border rounded-full text-xs outline-none transition-colors"
             :style="{
               backgroundColor: 'var(--color-surface-secondary)',
               borderColor: 'var(--color-border-primary)',
               color: 'var(--color-text-primary)'
             }"
           />
+          <button
+            v-if="searchQuery"
+            type="button"
+            @click="searchQuery = ''"
+            class="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs cursor-pointer"
+            :style="{ color: 'var(--color-text-tertiary)' }"
+            aria-label="Hapus pencarian"
+          >
+            ✕
+          </button>
         </div>
 
         <button
@@ -51,6 +61,40 @@
           <span>+ Tambah</span>
         </button>
       </div>
+    </div>
+
+    <!-- FILTER BAR: JENIS PIPA + CLASS -->
+    <div
+      class="px-4 sm:px-6 py-2.5 border-b flex flex-wrap items-center gap-2 flex-shrink-0"
+      :style="{ backgroundColor: 'var(--color-surface-secondary)', borderColor: 'var(--color-border-secondary)' }"
+    >
+      <div class="flex items-center gap-1.5 overflow-x-auto">
+        <button
+          v-for="j in jenisFilterOptions"
+          :key="j"
+          type="button"
+          @click="selectedJenis = j"
+          class="px-3 py-1 rounded-full text-xs font-medium border whitespace-nowrap transition-colors cursor-pointer"
+          :style="selectedJenis === j
+            ? { backgroundColor: '#E53935', borderColor: '#E53935', color: '#ffffff' }
+            : { backgroundColor: 'var(--color-surface-elevated)', borderColor: 'var(--color-border-primary)', color: 'var(--color-text-secondary)' }"
+        >
+          {{ j }}
+        </button>
+      </div>
+
+      <select
+        v-model="selectedClass"
+        class="px-3 py-1 rounded-full text-xs font-medium border outline-none cursor-pointer"
+        :style="{
+          backgroundColor: 'var(--color-surface-elevated)',
+          borderColor: 'var(--color-border-primary)',
+          color: 'var(--color-text-primary)'
+        }"
+      >
+        <option value="Semua">Semua Class</option>
+        <option v-for="c in classFilterOptions" :key="c" :value="c">{{ c }}</option>
+      </select>
     </div>
 
     <!-- TOAST -->
@@ -481,12 +525,15 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useMasterData, type MasterProduct } from '~/composables/useMasterData'
+import { matchesSmartSearch } from '~/utils/dateSort'
 
 type MaterialMaster = MasterProduct
 
 const { masterProducts, loadMasterData, addCustomProduct } = useMasterData()
 
 const searchQuery = ref('')
+const selectedJenis = ref('Semua')
+const selectedClass = ref('Semua')
 const selectedKode = ref<string | null>(null)
 const showEditDrawer = ref(false)
 const isCreating = ref(false)
@@ -494,17 +541,40 @@ const toastMessage = ref('')
 
 const materials = masterProducts
 
+const jenisFilterOptions = computed(() => {
+  const set = new Set<string>(['Semua'])
+  for (const m of materials.value) {
+    if (m.jenis) set.add(m.jenis.trim().toUpperCase())
+  }
+  return Array.from(set).slice(0, 8)
+})
+
+const classFilterOptions = computed(() => {
+  const set = new Set<string>()
+  for (const m of materials.value) {
+    if (m.kelas) set.add(m.kelas.trim().toUpperCase())
+  }
+  return Array.from(set).sort()
+})
+
 const filteredMaterials = computed(() => {
-  const q = searchQuery.value.trim().toLowerCase()
-  if (!q) return materials.value
-  return materials.value.filter(m =>
-    m.kodeProduk.toLowerCase().includes(q) ||
-    m.namaMudah.toLowerCase().includes(q) ||
-    m.jenis.toLowerCase().includes(q) ||
-    m.deskripsi.toLowerCase().includes(q) ||
-    m.ukuran.toLowerCase().includes(q) ||
-    m.kelas.toLowerCase().includes(q)
-  )
+  return materials.value.filter(m => {
+    if (selectedJenis.value !== 'Semua' && (m.jenis || '').trim().toUpperCase() !== selectedJenis.value) {
+      return false
+    }
+    if (selectedClass.value !== 'Semua' && (m.kelas || '').trim().toUpperCase() !== selectedClass.value) {
+      return false
+    }
+    return matchesSmartSearch(searchQuery.value, [
+      m.kodeProduk,
+      m.namaMudah,
+      m.jenis,
+      m.deskripsi,
+      m.ukuran,
+      m.kelas,
+      m.diameter
+    ])
+  })
 })
 
 const selectedMaterial = computed(() => {

@@ -1,5 +1,6 @@
 import { getNeonClient } from '~/server/utils/db'
 import { ensureSikutaSchema, fullResetAndSyncFromSikutaSheets } from '~/server/utils/sikutaSync'
+import { parseSikutaTimestamp } from '~/utils/dateSort'
 
 export default defineEventHandler(async (event) => {
   const sql = getNeonClient(event)
@@ -8,7 +9,6 @@ export default defineEventHandler(async (event) => {
   }
 
   try {
-    // Check if legacy `public.items` table still exists or `public.rekap_status_stok` is missing/empty
     const checkRows = await sql`
       SELECT
         to_regclass('public.items') IS NOT NULL AS has_legacy_items,
@@ -33,9 +33,24 @@ export default defineEventHandler(async (event) => {
 
     const [gudangRows, stokRows, muatanRows, opnameRows] = await Promise.all([
       sql`SELECT id, gudang FROM public.data_gudang ORDER BY id ASC`,
-      sql`SELECT * FROM public.rekap_status_stok ORDER BY total_stok DESC, kode_material ASC`,
-      sql`SELECT * FROM public.rekap_muatan ORDER BY created_at DESC, id DESC LIMIT 400`,
-      sql`SELECT * FROM public.rekap_opname ORDER BY gudang ASC, blok ASC, kode_material ASC`
+      sql`SELECT * FROM public.rekap_status_stok`,
+      sql`
+        SELECT * FROM public.rekap_muatan
+        ORDER BY
+          CASE
+            WHEN tanggal ~ '^[0-9]{4}-[0-9]{1,2}-[0-9]{1,2}' THEN substring(tanggal from 1 for 19)
+            WHEN tanggal ~ '^[0-9]{1,2}/[0-9]{1,2}/[0-9]{4}' THEN
+              substring(split_part(tanggal, '/', 3) from 1 for 4)
+              || '-' || lpad(split_part(tanggal, '/', 2), 2, '0')
+              || '-' || lpad(split_part(tanggal, '/', 1), 2, '0')
+              || ' ' || COALESCE(NULLIF(replace(substring(tanggal from '[0-9]{1,2}[.:][0-9]{2}[.:][0-9]{2}'), '.', ':'), ''), '00:00:00')
+            ELSE '0000-00-00 00:00:00'
+          END DESC,
+          created_at DESC,
+          id DESC
+        LIMIT 600
+      `,
+      sql`SELECT * FROM public.rekap_opname`
     ])
 
     const warehouses = gudangRows.map((g: any) => ({
@@ -47,7 +62,6 @@ export default defineEventHandler(async (event) => {
       is_active: true
     }))
 
-    // Map rekap_status_stok -> InventoryItem for seamless UI compatibility
     const items = stokRows.map((r: any) => {
       const namaPipa = [r.jenis_pipa, r.ukuran, r.kelas].filter(Boolean).join(' ').trim() || r.deskripsi || r.kode_material
       return {
@@ -81,7 +95,6 @@ export default defineEventHandler(async (event) => {
       }
     })
 
-    // Map rekap_muatan -> StockTransaction for History Stok & History Pipa
     const transactions = muatanRows.map((m: any) => {
       const masuk = Number(m.masuk || 0)
       const keluar = Number(m.keluar || 0)
@@ -116,7 +129,6 @@ export default defineEventHandler(async (event) => {
       }
     })
 
-    // Map rekap_opname rows
     const opnames = opnameRows.map((o: any) => ({
       id: o.id,
       sku: o.kode_material,
@@ -133,6 +145,26 @@ export default defineEventHandler(async (event) => {
       selisih: o.selisih !== null && o.selisih !== undefined ? Number(o.selisih) : null,
       operator: o.operator || ''
     }))
+
+    // Sort all collections strictly newest date at the top
+    items.sort((a: any, b: any) => {
+      const tb = parseSikutaTimestamp(b.tanggal_masuk_tumpukan) || parseSikutaTimestamp(b.updated_at)
+      const ta = parseSikutaTimestamp(a.tanggal_masuk_tumpukan) || parseSikutaTimestamp(a.updated_at)
+      if (tb !== ta) return tb - ta
+      return Number(b.current_stock || 0) - Number(a.current_stock || 0)
+    })
+
+    transactions.sort((a: any, b: any) => {
+      const tb = parseSikutaTimestamp(b.transaction_date) || parseSikutaTimestamp(b.created_at)
+      const ta = parseSikutaTimestamp(a.transaction_date) || parseSikutaTimestamp(a.created_at)
+      return tb - ta
+    })
+
+    opnames.sort((a: any, b: any) => {
+      const tb = parseSikutaTimestamp(b.tanggalOpname) || parseSikutaTimestamp(b.tanggalUpdate)
+      const ta = parseSikutaTimestamp(a.tanggalOpname) || parseSikutaTimestamp(a.tanggalUpdate)
+      return tb - ta
+    })
 
     return {
       configured: true,
