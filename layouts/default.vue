@@ -85,14 +85,6 @@
               {{ themeMode === 'light' ? 'Terang' : themeMode === 'dark' ? 'Gelap' : 'Sistem' }}
             </span>
           </button>
-          <NuxtLink
-            to="/settings"
-            @click="showMobileMoreMenu = false"
-            class="block px-3.5 py-2.5 active:bg-black/5"
-            :style="{ color: 'var(--color-text-primary)' }"
-          >
-            Pengaturan Database &amp; Deploy
-          </NuxtLink>
         </div>
       </div>
     </header>
@@ -186,18 +178,10 @@
           class="absolute right-12 top-12 mt-1 w-56 border rounded-lg shadow-lg py-1.5 text-xs z-50"
           :style="{ backgroundColor: 'var(--color-surface-elevated)', borderColor: 'var(--color-border-primary)' }"
         >
-          <div class="px-3 py-2 border-b" :style="{ borderColor: 'var(--color-border-secondary)' }">
+          <div class="px-3 py-2">
             <p class="font-semibold" :style="{ color: 'var(--color-text-primary)' }">Status Sinkronisasi</p>
             <p class="text-[11px] mt-0.5" :style="{ color: 'var(--color-text-tertiary)' }">{{ isConnected ? 'Terhubung Neon (Cloud)' : 'Mode Lokal (Offline)' }}</p>
           </div>
-          <NuxtLink
-            to="/settings"
-            @click="showSyncMenu = false"
-            class="block px-3 py-2 transition-colors hover:bg-black/5"
-            :style="{ color: 'var(--color-text-secondary)' }"
-          >
-            ⚙️ Pengaturan Database &amp; Deploy
-          </NuxtLink>
         </div>
 
         <div
@@ -370,14 +354,6 @@
               <div class="text-[11px]" :style="{ color: 'var(--color-text-tertiary)' }">Operator Aktif</div>
               <div class="font-semibold" :style="{ color: 'var(--color-text-primary)' }">{{ activeOperator || 'Dendi Setiawan' }}</div>
             </div>
-            <NuxtLink
-              to="/settings"
-              @click="isMobileDrawerOpen = false; showAccountMenu = false"
-              class="block px-2 py-1.5 rounded hover:bg-black/5"
-              :style="{ color: 'var(--color-text-primary)' }"
-            >
-              ⚙️ Pengaturan Database
-            </NuxtLink>
           </div>
 
           <button
@@ -880,7 +856,6 @@ const mobileBottomTabs = menuItems.slice(0, 6)
 const currentPageTitle = computed(() => {
   const matched = menuItems.find(item => isActiveRoute(item.route))
   if (matched) return matched.label
-  if (route.path.startsWith('/settings')) return 'Pengaturan'
   return 'SIKUTA Inventaris'
 })
 
