@@ -1,8 +1,9 @@
 <template>
   <div class="flex-1 flex flex-col min-h-0" :style="{ backgroundColor: 'var(--color-surface-primary)' }">
-    <!-- SUB-HEADER -->
+    <!-- SUB-HEADER (hidden on mobile when viewing detail) -->
     <div
-      class="min-h-14 px-4 sm:px-6 py-2 border-b flex flex-wrap items-center justify-between flex-shrink-0 gap-3"
+      class="min-h-14 px-4 sm:px-6 py-2 border-b flex-wrap items-center justify-between flex-shrink-0 gap-3"
+      :class="selectedTrx ? 'hidden lg:flex' : 'flex'"
       :style="{ backgroundColor: 'var(--color-header-bg)', borderColor: 'var(--color-header-border)' }"
     >
       <div class="hidden md:flex items-center gap-2">
@@ -71,9 +72,10 @@
       </div>
     </div>
 
-    <!-- FILTER CHIPS: TIPE + GUDANG -->
+    <!-- FILTER CHIPS: TIPE + GUDANG (hidden on mobile when viewing detail) -->
     <div
-      class="px-4 sm:px-6 py-2.5 border-b flex flex-wrap items-center gap-2 flex-shrink-0"
+      class="px-4 sm:px-6 py-2.5 border-b flex-wrap items-center gap-2 flex-shrink-0"
+      :class="selectedTrx ? 'hidden lg:flex' : 'flex'"
       :style="{ backgroundColor: 'var(--color-surface-secondary)', borderColor: 'var(--color-border-secondary)' }"
     >
       <div class="flex items-center gap-1.5 overflow-x-auto">

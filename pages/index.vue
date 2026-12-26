@@ -63,7 +63,8 @@
     <!-- SUB-HEADER: STEP 2 & 3 (BREADCRUMB + SEARCH + PENERIMAAN) -->
     <div
       v-else
-      class="min-h-14 px-4 sm:px-6 py-2 border-b flex flex-wrap items-center justify-between flex-shrink-0 gap-3"
+      class="min-h-14 px-4 sm:px-6 py-2 border-b flex-wrap items-center justify-between flex-shrink-0 gap-3"
+      :class="selectedPipe ? 'hidden lg:flex' : 'flex'"
       :style="{ backgroundColor: 'var(--color-header-bg)', borderColor: 'var(--color-header-border)' }"
     >
       <!-- BREADCRUMB -->

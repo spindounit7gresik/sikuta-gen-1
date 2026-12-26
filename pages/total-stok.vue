@@ -1,8 +1,9 @@
 <template>
   <div class="flex-1 flex flex-col min-h-0" :style="{ backgroundColor: 'var(--color-surface-primary)' }">
-    <!-- SUB-HEADER -->
+    <!-- SUB-HEADER (hidden on mobile when viewing detail) -->
     <div
-      class="min-h-14 px-4 sm:px-6 py-2 border-b flex flex-wrap items-center justify-between flex-shrink-0 gap-3"
+      class="min-h-14 px-4 sm:px-6 py-2 border-b flex-wrap items-center justify-between flex-shrink-0 gap-3"
+      :class="selectedItem ? 'hidden lg:flex' : 'flex'"
       :style="{ backgroundColor: 'var(--color-header-bg)', borderColor: 'var(--color-header-border)' }"
     >
       <div class="hidden md:flex items-center gap-2">
@@ -83,9 +84,10 @@
       </div>
     </div>
 
-    <!-- FILTER CHIPS: GUDANG + STATUS STOK -->
+    <!-- FILTER CHIPS: GUDANG + STATUS STOK (hidden on mobile when viewing detail) -->
     <div
-      class="px-4 sm:px-6 py-2.5 border-b flex flex-wrap items-center gap-2 flex-shrink-0"
+      class="px-4 sm:px-6 py-2.5 border-b flex-wrap items-center gap-2 flex-shrink-0"
+      :class="selectedItem ? 'hidden lg:flex' : 'flex'"
       :style="{ backgroundColor: 'var(--color-surface-secondary)', borderColor: 'var(--color-border-secondary)' }"
     >
       <div class="flex items-center gap-1.5 overflow-x-auto">
@@ -134,8 +136,11 @@
     <!-- MAIN CONTENT: GROUPED TABLE (GAMBAR 1) + SPLIT VIEW DETAIL (GAMBAR 2) -->
     <div
       ref="splitContainerRef"
-      class="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden p-4 sm:p-6"
-      :class="{ 'select-none': isResizing, 'gap-5': !selectedItem }"
+      class="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden"
+      :class="[
+        { 'select-none': isResizing, 'gap-5': !selectedItem },
+        selectedItem ? 'p-0 lg:p-6' : 'p-4 sm:p-6'
+      ]"
     >
       <!-- LEFT: GROUPED LIST -->
       <div
