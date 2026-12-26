@@ -45,6 +45,19 @@ export default defineEventHandler(async (event) => {
   }
 
   try {
+    const srcWh = body.source_warehouse_id ? String(body.source_warehouse_id).trim() : null
+    const tgtWh = body.target_warehouse_id ? String(body.target_warehouse_id).trim() : null
+
+    for (const whId of [srcWh, tgtWh]) {
+      if (whId) {
+        await sql`
+          INSERT INTO public.warehouses (id, code, name, location)
+          VALUES (${whId}, ${whId.toUpperCase()}, ${`Gudang ${body.gudang || whId}`}, ${'Spindo Unit 7 Gresik'})
+          ON CONFLICT (id) DO NOTHING
+        `
+      }
+    }
+
     const rows = await sql`
       INSERT INTO public.stock_transactions (
         id, transaction_number, transaction_type,
@@ -54,9 +67,9 @@ export default defineEventHandler(async (event) => {
         ${id},
         ${body.transaction_number},
         ${body.transaction_type},
-        ${body.source_warehouse_id || null},
-        ${body.target_warehouse_id || null},
-        ${body.supplier_id || null},
+        ${srcWh},
+        ${tgtWh},
+        ${null},
         ${body.reference_number || null},
         ${body.transaction_date || new Date().toISOString().slice(0, 10)},
         ${body.status || 'completed'},
