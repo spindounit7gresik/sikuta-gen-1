@@ -1,4 +1,5 @@
 import { getNeonClient } from '~/server/utils/db'
+import { computeNewSlocServer } from '~/server/utils/sikutaSync'
 
 export default defineEventHandler(async (event) => {
   const sql = getNeonClient(event)
@@ -7,58 +8,67 @@ export default defineEventHandler(async (event) => {
   }
 
   const body = await readBody(event)
-  const id = body.id || `item-${Date.now()}`
-  const warehouseId = body.warehouse_id ? String(body.warehouse_id).trim() : null
-  const categoryId = body.category_id ? String(body.category_id).trim() : null
+  const sku = String(body.sku || '').trim()
+  const gudang = String(body.gudang || 'A').trim().toUpperCase()
+  const blok = String(body.blok || 'A1').trim().toUpperCase()
+  const computedKey = `${sku}:${gudang}:${blok}`
+  const sloc = String(body.sloc || '').trim() || computeNewSlocServer(gudang, blok)
+
   // Only store external image links (e.g. Google Drive URL); never store raw Base64 image data in Neon
   const rawImageUrl = typeof body.image_url === 'string' ? body.image_url.trim() : ''
   const safeImageUrl = /^https?:\/\//i.test(rawImageUrl) ? rawImageUrl : null
 
   try {
-    if (warehouseId) {
-      await sql`
-        INSERT INTO public.warehouses (id, code, name, location)
-        VALUES (${warehouseId}, ${warehouseId.toUpperCase()}, ${`Gudang ${body.gudang || warehouseId}`}, ${'Spindo Unit 7 Gresik'})
-        ON CONFLICT (id) DO NOTHING
-      `
-    }
+    // Ensure Kode Produk exists in data_produk
+    await sql`
+      INSERT INTO public.data_produk (kode_produk, jenis, deskripsi, ukuran, class, pengerjaan, nama_mudah, diameter)
+      VALUES (
+        ${sku},
+        ${body.jenis_pipa || body.name || 'PIPA'},
+        ${body.deskripsi || body.name || sku},
+        ${body.ukuran || ''},
+        ${body.kelas || ''},
+        ${'FG'},
+        ${`${body.name || ''} ${sku}`.trim()},
+        ${body.ukuran || ''}
+      )
+      ON CONFLICT (kode_produk) DO NOTHING
+    `
 
-    if (categoryId) {
-      await sql`
-        INSERT INTO public.categories (id, code, name)
-        VALUES (${categoryId}, ${categoryId.toUpperCase()}, ${body.jenis_pipa || 'Material Pipa'})
-        ON CONFLICT (id) DO NOTHING
-      `
-    }
+    const prodRows = await sql`SELECT * FROM public.data_produk WHERE kode_produk = ${sku} LIMIT 1`
+    const prod = prodRows[0] || {}
 
     const rows = await sql`
-      INSERT INTO public.items (
-        id, sku, barcode, name, category_id, warehouse_id,
-        rack_location, unit, min_stock, max_stock, current_stock,
-        unit_cost, status, image_url
+      INSERT INTO public.rekap_status_stok (
+        computed_key, kode_material, gudang, blok, sloc_sap,
+        jenis_pipa, ukuran, kelas, status, deskripsi,
+        total_stok, tonase_kg, max_stock_pc, max_stock_kg,
+        tanggal_masuk_tumpukan, gambar_terakhir, gudangblok
       ) VALUES (
-        ${id},
-        ${body.sku},
-        ${body.barcode || null},
-        ${body.name},
-        ${categoryId},
-        ${warehouseId},
-        ${body.rack_location || (body.gudang && body.blok ? `Gudang ${body.gudang} Blok ${body.blok}` : null)},
-        ${body.unit || 'PC'},
-        ${Number(body.min_stock ?? 5)},
-        ${Number(body.max_stock ?? 500)},
+        ${computedKey},
+        ${sku},
+        ${gudang},
+        ${blok},
+        ${sloc},
+        ${prod.jenis || body.jenis_pipa || body.name || ''},
+        ${prod.ukuran || body.ukuran || ''},
+        ${prod.class || body.kelas || ''},
+        ${'FG'},
+        ${prod.deskripsi || body.deskripsi || body.name || ''},
         ${Number(body.current_stock ?? 0)},
-        ${Number(body.unit_cost ?? 0)},
-        ${body.status || 'active'},
-        ${safeImageUrl}
+        ${Number(body.tonase_kg ?? 0)},
+        ${Number(body.max_stock ?? 0)},
+        ${Number(body.max_stock_kg ?? 0)},
+        ${body.tanggal_masuk_tumpukan || new Date().toISOString().slice(0, 10)},
+        ${safeImageUrl},
+        ${`${gudang}-${blok}`}
       )
-      ON CONFLICT (sku) DO UPDATE SET
-        name = EXCLUDED.name,
-        category_id = COALESCE(EXCLUDED.category_id, public.items.category_id),
-        warehouse_id = COALESCE(EXCLUDED.warehouse_id, public.items.warehouse_id),
-        rack_location = COALESCE(EXCLUDED.rack_location, public.items.rack_location),
-        unit = EXCLUDED.unit,
-        current_stock = EXCLUDED.current_stock,
+      ON CONFLICT (computed_key) DO UPDATE SET
+        total_stok = EXCLUDED.total_stok,
+        tonase_kg = EXCLUDED.tonase_kg,
+        sloc_sap = COALESCE(EXCLUDED.sloc_sap, public.rekap_status_stok.sloc_sap),
+        tanggal_masuk_tumpukan = COALESCE(EXCLUDED.tanggal_masuk_tumpukan, public.rekap_status_stok.tanggal_masuk_tumpukan),
+        gambar_terakhir = COALESCE(EXCLUDED.gambar_terakhir, public.rekap_status_stok.gambar_terakhir),
         updated_at = timezone('utc'::text, now())
       RETURNING *
     `
@@ -66,7 +76,7 @@ export default defineEventHandler(async (event) => {
   } catch (err: any) {
     throw createError({
       statusCode: 500,
-      statusMessage: err?.message || 'Gagal menambah item ke Neon PostgreSQL'
+      statusMessage: err?.message || 'Gagal menyimpan ke rekap_status_stok di Neon'
     })
   }
 })

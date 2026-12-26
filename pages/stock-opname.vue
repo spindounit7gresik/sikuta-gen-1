@@ -447,9 +447,10 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, watch, onMounted } from 'vue'
 import { useWarehouse } from '~/composables/useWarehouse'
 import { useOperator } from '~/composables/useOperator'
+import { useToast } from '~/composables/useToast'
 
 interface OpnameRow {
   id: string
@@ -464,8 +465,9 @@ interface OpnameRow {
   operator: string
 }
 
-const { items, initStore, updateItem, addTransaction } = useWarehouse()
+const { items, opnames, initStore, updateItem, addTransaction } = useWarehouse()
 const { activeOperator } = useOperator()
+const { showSuccess, showError } = useToast()
 
 const searchQuery = ref('')
 const selectedGudangFilter = ref('All')
@@ -479,6 +481,16 @@ const selectMobileGudang = (g: string) => {
 }
 
 const opnameRows = ref<OpnameRow[]>([])
+
+watch(
+  () => opnames.value,
+  (val) => {
+    if (Array.isArray(val) && val.length > 0) {
+      opnameRows.value = val as unknown as OpnameRow[]
+    }
+  },
+  { immediate: true }
+)
 
 const filteredRows = computed(() => {
   const q = searchQuery.value.trim().toLowerCase()
@@ -550,21 +562,32 @@ const showToast = (msg: string) => {
   }, 3500)
 }
 
-const saveSelectedOpname = () => {
+const saveSelectedOpname = async () => {
   if (!selectedRow.value) return
   const formattedDate = formTanggalOpname.value
-    ? new Date(formTanggalOpname.value).toLocaleString('en-US')
-    : new Date().toLocaleString('en-US')
+    ? new Date(formTanggalOpname.value).toLocaleString('id-ID')
+    : new Date().toLocaleString('id-ID')
 
   selectedRow.value.totalOpname = Number(formTotalOpname.value || 0)
   selectedRow.value.tanggalOpname = formattedDate
   selectedRow.value.operator = activeOperator.value || formOperator.value || 'Dendi Setiawan'
 
-  if (import.meta.client) {
-    localStorage.setItem('sikuta_opname_rows', JSON.stringify(opnameRows.value))
+  try {
+    await $fetch('/api/opname/save', {
+      method: 'POST',
+      body: {
+        id: selectedRow.value.id,
+        totalStok: selectedRow.value.totalStok,
+        totalOpname: selectedRow.value.totalOpname,
+        tanggalOpname: selectedRow.value.tanggalOpname,
+        operator: selectedRow.value.operator
+      }
+    })
+    showSuccess(`Data opname ${selectedRow.value.sku} sudah tersimpan ke Neon! (Selisih: ${liveSelisih.value})`)
+  } catch (err: any) {
+    showError(`Gagal menyimpan opname: ${err?.data?.statusMessage || err?.message || 'Error server'}`)
   }
 
-  showToast(`Data opname ${selectedRow.value.sku} disimpan (Selisih: ${liveSelisih.value})`)
   selectedRowId.value = null
 }
 
@@ -604,20 +627,7 @@ const applyCorrectionAll = async () => {
   showToast(`Berhasil melakukan Correction pada ${toAdjust.length} item!`)
 }
 
-onMounted(() => {
-  initStore()
-  if (import.meta.client) {
-    const saved = localStorage.getItem('sikuta_opname_rows')
-    if (saved) {
-      try {
-        const parsed = JSON.parse(saved)
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          opnameRows.value = parsed
-        }
-      } catch (e) {
-        console.error(e)
-      }
-    }
-  }
+onMounted(async () => {
+  await initStore()
 })
 </script>

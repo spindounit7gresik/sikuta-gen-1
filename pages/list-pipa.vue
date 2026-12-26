@@ -306,6 +306,9 @@ const pipeTypeFilters = ['Semua', 'PIPA HITAM', 'PIPA GALVA', 'PIPA SPIRAL', 'TI
 const filteredPipes = computed(() => {
   const q = searchQuery.value.trim().toLowerCase()
   return items.value.filter(p => {
+    // Match AppSheet List Pipa slice: show active pipe stacks with stock > 0
+    if (Number(p.current_stock || 0) <= 0) return false
+
     const matchType =
       selectedType.value === 'Semua' ||
       (p.jenis_pipa && p.jenis_pipa.toUpperCase().includes(selectedType.value)) ||

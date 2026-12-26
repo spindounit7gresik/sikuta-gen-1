@@ -170,9 +170,9 @@
               :style="{ backgroundColor: 'var(--color-surface-secondary)', borderColor: 'var(--color-border-primary)' }"
             >
               <div class="text-base sm:text-lg font-extrabold tabular-nums" :style="{ color: 'var(--color-text-primary)' }">
-                {{ items.length }}
+                {{ activeStacksCount }}
               </div>
-              <div class="text-[10px] font-medium" :style="{ color: 'var(--color-text-tertiary)' }">Material</div>
+              <div class="text-[10px] font-medium" :style="{ color: 'var(--color-text-tertiary)' }">Tumpukan Aktif</div>
             </NuxtLink>
 
             <NuxtLink
@@ -624,13 +624,17 @@ const resetSplitWidth = () => {
 const bloks = ALL_BLOKS
 const { loadMasterData } = useMasterData()
 
+const activeStacksCount = computed(() => {
+  return items.value.filter(i => Number(i.current_stock || 0) > 0).length
+})
+
 const totalAllStock = computed(() => {
-  return items.value.reduce((sum, item) => sum + Number(item.current_stock || 0), 0)
+  return items.value.reduce((sum, item) => sum + Math.max(0, Number(item.current_stock || 0)), 0)
 })
 
 const countByGudang = (g: string) => {
   const target = g.trim().toUpperCase()
-  return items.value.filter(i => (i.gudang || '').trim().toUpperCase() === target).length
+  return items.value.filter(i => (i.gudang || '').trim().toUpperCase() === target && Number(i.current_stock || 0) > 0).length
 }
 
 const selectGudang = (g: string) => {

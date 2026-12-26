@@ -34,9 +34,26 @@ export const useWarehouse = () => {
   const { isConnected, checkConnection } = useDatabase()
   const { showSuccess, showError, showInfo } = useToast()
 
+const SCHEMA_STORAGE_KEY = 'sikuta_schema_version'
+const CURRENT_SCHEMA_VERSION = 'v2-sikuta-real'
+
   // Initialize and load (pass force=true for Pull-to-Refresh or manual Sync button)
   const initStore = async (force = false) => {
     if (isLoaded.value && !force) return
+
+    // Purge any legacy v1 dummy/test localStorage cache automatically
+    if (import.meta.client) {
+      const savedVer = localStorage.getItem(SCHEMA_STORAGE_KEY)
+      if (savedVer !== CURRENT_SCHEMA_VERSION) {
+        localStorage.removeItem('sikuta_items')
+        localStorage.removeItem('sikuta_transactions')
+        localStorage.removeItem('sikuta_opname_rows')
+        localStorage.setItem(SCHEMA_STORAGE_KEY, CURRENT_SCHEMA_VERSION)
+        items.value = []
+        transactions.value = []
+        opnames.value = []
+      }
+    }
 
     // Load localStorage fallback on initial boot
     if (import.meta.client && !isLoaded.value) {
@@ -70,6 +87,7 @@ export const useWarehouse = () => {
           suppliers: Supplier[]
           items: InventoryItem[]
           transactions: StockTransaction[]
+          opnames?: any[]
         }>('/api/warehouse/init')
 
         if (res?.items) items.value = res.items
@@ -77,6 +95,7 @@ export const useWarehouse = () => {
         if (res?.categories) categories.value = res.categories
         if (res?.suppliers) suppliers.value = res.suppliers
         if (res?.transactions) transactions.value = res.transactions
+        if (res?.opnames) opnames.value = res.opnames as any
         persistLocal()
 
         if (force) {
@@ -107,9 +126,10 @@ export const useWarehouse = () => {
 
   // --- ITEM ACTIONS ---
   const addItem = async (newItem: Omit<InventoryItem, 'id'>) => {
+    const computedKey = `${newItem.sku}:${(newItem.gudang || 'A').toUpperCase()}:${(newItem.blok || 'A1').toUpperCase()}`
     const item: InventoryItem = {
       ...newItem,
-      id: 'item-' + Date.now(),
+      id: computedKey,
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString()
     }

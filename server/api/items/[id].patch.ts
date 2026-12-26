@@ -6,7 +6,7 @@ export default defineEventHandler(async (event) => {
     return { skipped: true }
   }
 
-  const id = getRouterParam(event, 'id')
+  const id = decodeURIComponent(getRouterParam(event, 'id') || '')
   const body = await readBody(event)
 
   if (!id) {
@@ -19,30 +19,22 @@ export default defineEventHandler(async (event) => {
 
   try {
     const rows = await sql`
-      UPDATE public.items
+      UPDATE public.rekap_status_stok
       SET
-        sku = COALESCE(${body.sku ?? null}, sku),
-        barcode = COALESCE(${body.barcode ?? null}, barcode),
-        name = COALESCE(${body.name ?? null}, name),
-        category_id = COALESCE(${body.category_id ?? null}, category_id),
-        warehouse_id = COALESCE(${body.warehouse_id ?? null}, warehouse_id),
-        rack_location = COALESCE(${body.rack_location ?? null}, rack_location),
-        unit = COALESCE(${body.unit ?? null}, unit),
-        min_stock = COALESCE(${body.min_stock !== undefined ? Number(body.min_stock) : null}, min_stock),
-        max_stock = COALESCE(${body.max_stock !== undefined ? Number(body.max_stock) : null}, max_stock),
-        current_stock = COALESCE(${body.current_stock !== undefined ? Number(body.current_stock) : null}, current_stock),
-        unit_cost = COALESCE(${body.unit_cost !== undefined ? Number(body.unit_cost) : null}, unit_cost),
-        status = COALESCE(${body.status ?? null}, status),
-        image_url = COALESCE(${safeImageUrl}, image_url),
+        total_stok = COALESCE(${body.current_stock !== undefined ? Number(body.current_stock) : null}, total_stok),
+        tonase_kg = COALESCE(${body.tonase_kg !== undefined ? Number(body.tonase_kg) : null}, tonase_kg),
+        sloc_sap = COALESCE(${body.sloc ?? null}, sloc_sap),
+        tanggal_masuk_tumpukan = COALESCE(${body.tanggal_masuk_tumpukan ?? null}, tanggal_masuk_tumpukan),
+        gambar_terakhir = COALESCE(${safeImageUrl}, gambar_terakhir),
         updated_at = timezone('utc'::text, now())
-      WHERE id = ${id}
+      WHERE computed_key = ${id}
       RETURNING *
     `
     return { item: rows[0] || null }
   } catch (err: any) {
     throw createError({
       statusCode: 500,
-      statusMessage: err?.message || 'Gagal memperbarui item di Neon PostgreSQL'
+      statusMessage: err?.message || 'Gagal memperbarui rekap_status_stok di Neon'
     })
   }
 })

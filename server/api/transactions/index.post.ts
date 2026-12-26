@@ -1,12 +1,24 @@
 import { getNeonClient } from '~/server/utils/db'
+import { computeNewSlocServer } from '~/server/utils/sikutaSync'
 
 export default defineEventHandler(async (event) => {
   const sql = getNeonClient(event)
   const config = useRuntimeConfig(event)
   const body = await readBody(event)
-  const id = body.id || `trx-${Date.now()}`
+  const id = body.id || `${new Date().toISOString().replace(/\D/g, '').slice(0, 14)}-${Math.random().toString(16).slice(2, 10)}`
 
-  // Helper to sync new transaction row to legacy Google Sheets via Apps Script Web App
+  const qty = Array.isArray(body.items) ? Number(body.items[0]?.quantity || 0) : Number(body.quantity || 0)
+  const gudang = String(body.gudang || 'A').trim().toUpperCase()
+  const blok = String(body.blok || 'A1').trim().toUpperCase()
+  const sloc = String(body.sloc || '').trim() || computeNewSlocServer(gudang, blok)
+
+  // Extract clean SKU from kode_material (e.g. "PIPA HITAM 1\" MEDIUM H1B08CAY0290-06000" -> "H1B08CAY0290-06000")
+  const rawKode = String(body.sku || body.kode_material || '').trim()
+  const tokens = rawKode.split(/\s+/)
+  const sku = tokens[tokens.length - 1] || rawKode
+  const nowStr = new Date().toLocaleString('id-ID')
+
+  // Forward transaction to legacy Google Sheets via Apps Script Web App (dual-write)
   const forwardToGoogleSheets = () => {
     const webhookUrl = (config.gsheetWebhookUrl || process.env.GSHEET_WEBHOOK_URL || '').trim()
     if (!webhookUrl) return
@@ -16,11 +28,11 @@ export default defineEventHandler(async (event) => {
       id,
       transaction_number: body.transaction_number,
       transaction_type: body.transaction_type,
-      kode_material: body.kode_material || '',
-      gudang: body.gudang || '',
-      blok: body.blok || '',
-      sloc: body.sloc || '',
-      quantity: Array.isArray(body.items) ? Number(body.items[0]?.quantity || 0) : 0,
+      kode_material: sku,
+      gudang,
+      blok,
+      sloc,
+      quantity: qty,
       reference_number: body.reference_number || '',
       transaction_date: body.transaction_date || new Date().toISOString().slice(0, 10),
       notes: body.notes || '',
@@ -45,70 +57,94 @@ export default defineEventHandler(async (event) => {
   }
 
   try {
-    const srcWh = body.source_warehouse_id ? String(body.source_warehouse_id).trim() : null
-    const tgtWh = body.target_warehouse_id ? String(body.target_warehouse_id).trim() : null
+    const isIn = body.transaction_type === 'IN'
+    const isOut = body.transaction_type === 'OUT'
+    const isTransfer = body.transaction_type === 'TRANSFER'
+    const masuk = isIn ? qty : 0
+    const keluar = isOut || isTransfer ? qty : 0
+    const perubahan = masuk - keluar
 
-    for (const whId of [srcWh, tgtWh]) {
-      if (whId) {
+    // Auto-save new customer into data_customer if not exists
+    const custName = String(body.notes || '').trim()
+    if (custName && (isIn || isOut)) {
+      const existingCust = await sql`SELECT id FROM public.data_customer WHERE LOWER(customer) = LOWER(${custName}) LIMIT 1`
+      if (existingCust.length === 0) {
         await sql`
-          INSERT INTO public.warehouses (id, code, name, location)
-          VALUES (${whId}, ${whId.toUpperCase()}, ${`Gudang ${body.gudang || whId}`}, ${'Spindo Unit 7 Gresik'})
+          INSERT INTO public.data_customer (id, customer)
+          VALUES (${`cust-${Date.now().toString(16)}`}, ${custName})
           ON CONFLICT (id) DO NOTHING
         `
       }
     }
 
+    // Record in rekap_muatan
     const rows = await sql`
-      INSERT INTO public.stock_transactions (
-        id, transaction_number, transaction_type,
-        source_warehouse_id, target_warehouse_id, supplier_id,
-        reference_number, transaction_date, status, notes, created_by
+      INSERT INTO public.rekap_muatan (
+        id, tanggal, timestamp_auto, keterangan, masuk, keluar,
+        petugas, kode_material, gudang, blok, nomor_dokumen,
+        status, perubahan_stok, sloc
       ) VALUES (
         ${id},
-        ${body.transaction_number},
-        ${body.transaction_type},
-        ${srcWh},
-        ${tgtWh},
-        ${null},
-        ${body.reference_number || null},
-        ${body.transaction_date || new Date().toISOString().slice(0, 10)},
+        ${body.transaction_date || nowStr},
+        ${nowStr},
+        ${body.notes || ''},
+        ${masuk},
+        ${keluar},
+        ${body.created_by || ''},
+        ${sku},
+        ${gudang},
+        ${blok},
+        ${body.reference_number || '-'},
         ${body.status || 'completed'},
-        ${body.notes || null},
-        ${body.created_by || null}
+        ${perubahan},
+        ${sloc}
       )
       RETURNING *
     `
 
-    if (Array.isArray(body.items) && body.items.length > 0) {
-      for (const line of body.items) {
-        const lineId = `trxi-${Date.now()}-${Math.floor(Math.random() * 1000)}`
-        const qty = Number(line.quantity || 0)
+    // If TRANSFER, also record in helper_pindahblok
+    if (isTransfer) {
+      await sql`
+        INSERT INTO public.helper_pindahblok (
+          id, tanggal, timestamp_auto, gudang_asal, blok_asal,
+          gudang_penerima, blok_penerima, jumlah, kode_material, petugas, nomor_dokumen
+        ) VALUES (
+          ${id},
+          ${body.transaction_date || nowStr},
+          ${nowStr},
+          ${body.gudang_asal || gudang},
+          ${body.blok_asal || blok},
+          ${gudang},
+          ${blok},
+          ${qty},
+          ${sku},
+          ${body.created_by || ''},
+          ${body.reference_number || '-'}
+        )
+        ON CONFLICT (id) DO NOTHING
+      `
+    }
 
-        await sql`
-          INSERT INTO public.stock_transaction_items (id, transaction_id, item_id, quantity, unit_cost, notes)
-          VALUES (${lineId}, ${id}, ${line.item_id}, ${qty}, ${Number(line.unit_cost || 0)}, ${line.notes || null})
-        `
-
-        if (body.transaction_type === 'IN') {
-          await sql`
-            UPDATE public.items
-            SET current_stock = current_stock + ${qty}, updated_at = timezone('utc'::text, now())
-            WHERE id = ${line.item_id}
-          `
-        } else if (body.transaction_type === 'OUT') {
-          await sql`
-            UPDATE public.items
-            SET current_stock = GREATEST(0, current_stock - ${qty}), updated_at = timezone('utc'::text, now())
-            WHERE id = ${line.item_id}
-          `
-        } else if (body.transaction_type === 'ADJUSTMENT') {
-          await sql`
-            UPDATE public.items
-            SET current_stock = ${qty}, updated_at = timezone('utc'::text, now())
-            WHERE id = ${line.item_id}
-          `
-        }
-      }
+    // Update rekap_status_stok
+    const computedKey = `${sku}:${gudang}:${blok}`
+    if (isIn) {
+      await sql`
+        UPDATE public.rekap_status_stok
+        SET total_stok = total_stok + ${qty}, updated_at = timezone('utc'::text, now())
+        WHERE computed_key = ${computedKey}
+      `
+    } else if (isOut) {
+      await sql`
+        UPDATE public.rekap_status_stok
+        SET total_stok = total_stok - ${qty}, updated_at = timezone('utc'::text, now())
+        WHERE computed_key = ${computedKey}
+      `
+    } else if (body.transaction_type === 'ADJUSTMENT') {
+      await sql`
+        UPDATE public.rekap_status_stok
+        SET total_stok = ${qty}, updated_at = timezone('utc'::text, now())
+        WHERE computed_key = ${computedKey}
+      `
     }
 
     forwardToGoogleSheets()
@@ -116,7 +152,7 @@ export default defineEventHandler(async (event) => {
   } catch (err: any) {
     throw createError({
       statusCode: 500,
-      statusMessage: err?.message || 'Gagal mencatat transaksi ke Neon PostgreSQL'
+      statusMessage: err?.message || 'Gagal mencatat ke rekap_muatan di Neon PostgreSQL'
     })
   }
 })

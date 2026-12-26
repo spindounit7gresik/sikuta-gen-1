@@ -1,0 +1,27 @@
+import { getNeonClient } from '~/server/utils/db'
+
+export default defineEventHandler(async (event) => {
+  const sql = getNeonClient(event)
+  if (!sql) return { skipped: true }
+
+  const body = await readBody(event)
+  if (!body?.id) {
+    throw createError({ statusCode: 400, statusMessage: 'ID opname wajib diisi' })
+  }
+
+  const totalStok = Number(body.totalStok ?? 0)
+  const totalOpname = body.totalOpname !== null && body.totalOpname !== undefined ? Number(body.totalOpname) : null
+  const selisih = totalOpname !== null ? totalOpname - totalStok : null
+
+  const rows = await sql`
+    UPDATE public.rekap_opname
+    SET
+      total_opname = ${totalOpname},
+      tanggal_opname = ${body.tanggalOpname || new Date().toLocaleString('id-ID')},
+      selisih = ${selisih},
+      operator = ${body.operator || ''}
+    WHERE id = ${body.id}
+    RETURNING *
+  `
+  return { opname: rows[0] || null }
+})
