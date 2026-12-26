@@ -90,7 +90,7 @@
           <svg
             v-if="opt.value === 'IN'"
             class="w-3.5 h-3.5"
-            :class="selectedType === opt.value ? 'text-white' : 'text-emerald-500'"
+            :class="selectedType === opt.value ? 'text-white' : 'text-emerald-600'"
             fill="none"
             stroke="currentColor"
             stroke-width="2.5"
@@ -101,7 +101,7 @@
           <svg
             v-else-if="opt.value === 'OUT'"
             class="w-3.5 h-3.5"
-            :class="selectedType === opt.value ? 'text-white' : 'text-rose-500'"
+            :class="selectedType === opt.value ? 'text-white' : 'text-rose-600'"
             fill="none"
             stroke="currentColor"
             stroke-width="2.5"
@@ -112,7 +112,7 @@
           <svg
             v-else-if="opt.value === 'TRANSFER'"
             class="w-3.5 h-3.5"
-            :class="selectedType === opt.value ? 'text-white' : 'text-sky-500'"
+            :class="selectedType === opt.value ? 'text-white' : 'text-sky-600'"
             fill="none"
             stroke="currentColor"
             stroke-width="2.3"
@@ -142,207 +142,775 @@
       </div>
     </div>
 
-    <!-- LOG CONTENT -->
-    <div class="flex-1 overflow-y-auto p-0 md:p-6">
-      <!-- RESPONSIVE APPSHEET TABLE (DESKTOP & MOBILE MATCHING SCREENSHOT 4) -->
-      <div class="md:border md:rounded-lg overflow-hidden surface-card">
-        <div class="overflow-x-auto">
-          <table class="w-full text-left text-xs whitespace-nowrap">
-            <thead>
-              <tr
-                class="border-b font-medium"
-                :style="{ backgroundColor: 'var(--color-table-header-bg)', borderColor: 'var(--color-border-primary)', color: 'var(--color-text-secondary)' }"
-              >
-                <th class="py-3 px-4">Kode Material</th>
-                <th class="py-3 px-4">Perubahan Stok</th>
-                <th class="py-3 px-4">Tanggal ↓</th>
-                <th class="py-3 px-4">Keterangan</th>
-                <th class="py-3 px-4 text-center">Gudang</th>
-                <th class="py-3 px-4 text-center">Blok</th>
-                <th class="py-3 px-4">SLOC</th>
-                <th class="py-3 px-4">Nomor Dokumen</th>
-                <th class="py-3 px-4">Petugas</th>
-                <th class="py-3 px-4 text-center">Gambar</th>
-                <th class="py-3 px-2"></th>
-              </tr>
-            </thead>
-            <tbody :style="{ color: 'var(--color-text-secondary)' }">
-              <tr
-                v-for="trx in filteredHistory"
-                :key="trx.id"
-                @click="selectedTrx = trx"
-                class="transition-colors border-b cursor-pointer"
-                :style="{ borderColor: 'var(--color-table-divider)' }"
-                @mouseenter="($event.currentTarget as HTMLElement).style.backgroundColor = 'var(--color-table-row-hover)'"
-                @mouseleave="($event.currentTarget as HTMLElement).style.backgroundColor = 'transparent'"
-              >
-                <td class="py-3 px-4 font-mono font-medium max-w-[240px] truncate" :style="{ color: 'var(--color-text-primary)' }" :title="getMaterialLabel(trx)">
-                  {{ getMaterialLabel(trx) }}
-                </td>
-                <td class="py-3 px-4">
-                  <StockDeltaBadge :type="trx.transaction_type" :value="getQtyValue(trx)" />
-                </td>
-                <td class="py-3 px-4" :style="{ color: 'var(--color-text-secondary)' }">
-                  {{ formatDateTime(trx.created_at || trx.transaction_date) }}
-                </td>
-                <td class="py-3 px-4 max-w-[200px] truncate" :style="{ color: 'var(--color-text-primary)' }">
-                  {{ trx.notes || '-' }}
-                </td>
-                <td class="py-3 px-4 text-center font-medium" :style="{ color: 'var(--color-text-primary)' }">
-                  {{ getGudang(trx) }}
-                </td>
-                <td class="py-3 px-4 text-center font-medium" :style="{ color: 'var(--color-text-primary)' }">
-                  {{ getBlok(trx) }}
-                </td>
-                <td class="py-3 px-4 font-mono" :style="{ color: 'var(--color-text-secondary)' }">
-                  {{ getSloc(trx) }}
-                </td>
-                <td class="py-3 px-4 font-mono" :style="{ color: 'var(--color-text-secondary)' }">
-                  {{ trx.reference_number || '-' }}
-                </td>
-                <td class="py-3 px-4" :style="{ color: 'var(--color-text-primary)' }">
-                  {{ trx.created_by || 'Dendi Setiawan' }}
-                </td>
-                <td class="py-3 px-4 text-center" :style="{ color: 'var(--color-text-tertiary)' }">
-                  -
-                </td>
-                <td class="py-3 px-2 text-right" :style="{ color: 'var(--color-text-tertiary)' }">
-                  &gt;
-                </td>
-              </tr>
+    <!-- MAIN SPLIT-VIEW BODY (LEFT TABLE + RIGHT DETAIL/EDIT PANEL) -->
+    <div
+      ref="splitContainerRef"
+      class="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden p-0 md:p-5"
+      :class="{ 'select-none': isResizing }"
+    >
+      <!-- LEFT PANE: TABLE -->
+      <div
+        class="min-h-0 flex flex-col overflow-hidden"
+        :class="selectedTrx ? 'hidden lg:flex lg:flex-shrink-0' : 'flex-1'"
+        :style="selectedTrx ? { width: `${leftPaneWidth}%` } : undefined"
+      >
+        <div class="flex-1 min-h-0 md:border md:rounded-xl overflow-hidden surface-card flex flex-col">
+          <div class="flex-1 overflow-auto">
+            <table class="w-full text-left text-xs whitespace-nowrap">
+              <thead class="sticky top-0 z-10">
+                <tr
+                  class="border-b font-semibold"
+                  :style="{ backgroundColor: 'var(--color-table-header-bg)', borderColor: 'var(--color-border-primary)', color: 'var(--color-text-secondary)' }"
+                >
+                  <th class="py-3 px-4">Kode Material</th>
+                  <th class="py-3 px-4">Perubahan Stok</th>
+                  <th class="py-3 px-4">Tanggal ↓</th>
+                  <th class="py-3 px-4">Keterangan</th>
+                  <th class="py-3 px-4 text-center">Gudang</th>
+                  <th class="py-3 px-4 text-center">Blok</th>
+                  <th class="py-3 px-4">SLOC</th>
+                  <th class="py-3 px-4">Nomor Dokumen</th>
+                  <th class="py-3 px-4">Petugas</th>
+                  <th class="py-3 px-2"></th>
+                </tr>
+              </thead>
+              <tbody :style="{ color: 'var(--color-text-secondary)' }">
+                <tr
+                  v-for="trx in filteredHistory"
+                  :key="trx.id"
+                  @click="selectTransaction(trx)"
+                  class="transition-colors border-b cursor-pointer"
+                  :style="selectedTrx?.id === trx.id
+                    ? { borderColor: 'var(--color-table-divider)', backgroundColor: 'var(--color-accent-light)' }
+                    : { borderColor: 'var(--color-table-divider)' }"
+                  @mouseenter="onRowHover($event, trx.id, true)"
+                  @mouseleave="onRowHover($event, trx.id, false)"
+                >
+                  <td class="py-3 px-4 font-mono font-medium max-w-[220px] truncate" :style="{ color: 'var(--color-text-primary)' }" :title="getFullMaterialTitle(trx)">
+                    {{ getMaterialLabel(trx) }}
+                  </td>
+                  <td class="py-3 px-4">
+                    <StockDeltaBadge :type="trx.transaction_type" :value="getQtyValue(trx)" />
+                  </td>
+                  <td class="py-3 px-4" :style="{ color: 'var(--color-text-secondary)' }">
+                    {{ formatDateTime(trx.transaction_date || trx.created_at) }}
+                  </td>
+                  <td class="py-3 px-4 max-w-[200px] truncate" :style="{ color: 'var(--color-text-primary)' }">
+                    {{ trx.notes || '-' }}
+                  </td>
+                  <td class="py-3 px-4 text-center font-medium" :style="{ color: 'var(--color-text-primary)' }">
+                    {{ getGudang(trx) }}
+                  </td>
+                  <td class="py-3 px-4 text-center font-medium" :style="{ color: 'var(--color-text-primary)' }">
+                    {{ getBlok(trx) }}
+                  </td>
+                  <td class="py-3 px-4 font-mono" :style="{ color: 'var(--color-text-secondary)' }">
+                    {{ getSloc(trx) }}
+                  </td>
+                  <td class="py-3 px-4 font-mono" :style="{ color: 'var(--color-text-secondary)' }">
+                    {{ trx.reference_number || '-' }}
+                  </td>
+                  <td class="py-3 px-4" :style="{ color: 'var(--color-text-primary)' }">
+                    {{ trx.created_by || 'Dendi Setiawan' }}
+                  </td>
+                  <td class="py-3 px-2 text-right" :style="{ color: 'var(--color-text-tertiary)' }">
+                    &gt;
+                  </td>
+                </tr>
 
-              <tr v-if="filteredHistory.length === 0">
-                <td colspan="11" class="py-10 text-center text-xs" :style="{ color: 'var(--color-text-tertiary)' }">
-                  Tidak ada riwayat transaksi yang cocok.
-                </td>
-              </tr>
-            </tbody>
-          </table>
+                <tr v-if="filteredHistory.length === 0">
+                  <td colspan="10" class="py-10 text-center text-xs" :style="{ color: 'var(--color-text-tertiary)' }">
+                    Tidak ada riwayat transaksi yang cocok.
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </div>
       </div>
 
-      <!-- MOBILE CARD LIST (Hidden since compact table above matches AppSheet mobile) -->
-      <div class="hidden space-y-3">
+      <!-- VERTICAL RESIZER (DESKTOP ONLY) -->
+      <div
+        v-if="selectedTrx"
+        @mousedown.prevent="startResize"
+        @touchstart.prevent="startResize"
+        @dblclick="resetSplitWidth"
+        class="hidden lg:flex w-3 mx-1 flex-shrink-0 items-center justify-center cursor-col-resize group select-none"
+        title="Geser untuk mengatur lebar panel (klik 2x untuk reset)"
+      >
         <div
-          v-if="filteredHistory.length === 0"
-          class="border rounded-lg p-8 text-center text-xs surface-card"
-          :style="{ borderColor: 'var(--color-border-primary)', color: 'var(--color-text-tertiary)' }"
-        >
-          Tidak ada riwayat transaksi yang cocok.
-        </div>
-
-        <button
-          v-for="trx in filteredHistory"
-          :key="trx.id"
-          type="button"
-          @click="selectedTrx = trx"
-          class="w-full text-left border rounded-lg p-4 space-y-2 surface-card cursor-pointer"
-          :style="{ borderColor: 'var(--color-border-primary)', backgroundColor: 'var(--color-surface-elevated)' }"
-        >
-          <div class="flex items-start justify-between gap-2">
-            <div class="text-xs font-mono font-semibold uppercase leading-snug" :style="{ color: 'var(--color-text-primary)' }">
-              {{ getMaterialLabel(trx) }}
-            </div>
-            <StockDeltaBadge :type="trx.transaction_type" :value="getQtyValue(trx)" class="flex-shrink-0" />
-          </div>
-          <div class="text-xs" :style="{ color: 'var(--color-text-secondary)' }">
-            {{ trx.notes || '-' }}
-          </div>
-          <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t text-[11px]" :style="{ borderColor: 'var(--color-border-secondary)', color: 'var(--color-text-tertiary)' }">
-            <span>Gudang {{ getGudang(trx) }} Blok {{ getBlok(trx) }} • {{ getSloc(trx) }}</span>
-            <span>{{ trx.created_by || 'Dendi Setiawan' }}</span>
-          </div>
-        </button>
+          class="w-1 h-16 rounded-full transition-colors group-hover:bg-red-500"
+          :style="{ backgroundColor: isResizing ? '#E53935' : 'var(--color-border-primary)' }"
+        />
       </div>
-    </div>
 
-    <!-- DETAIL TRANSAKSI MODAL -->
-    <div v-if="selectedTrx" class="fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur-xs" :style="{ backgroundColor: 'var(--color-surface-overlay)' }">
-      <div class="border rounded-lg w-full max-w-lg overflow-hidden shadow-xl" :style="{ backgroundColor: 'var(--color-surface-elevated)', borderColor: 'var(--color-border-primary)' }">
-        <div class="px-5 py-3.5 border-b flex items-center justify-between" :style="{ borderColor: 'var(--color-border-primary)' }">
-          <h3 class="text-sm font-semibold" :style="{ color: 'var(--color-text-primary)' }">
-            Detail History Transaksi
-          </h3>
-          <button @click="selectedTrx = null" class="text-sm cursor-pointer" :style="{ color: 'var(--color-text-tertiary)' }">✕</button>
-        </div>
-
-        <div class="p-5 space-y-3 text-xs sm:text-sm">
-          <div>
-            <div class="text-xs" :style="{ color: 'var(--color-text-tertiary)' }">Kode Material</div>
-            <div class="flex items-center justify-between gap-2 mt-0.5">
-              <div class="font-mono font-semibold" :style="{ color: 'var(--color-text-primary)' }">{{ getMaterialLabel(selectedTrx) }}</div>
+      <!-- RIGHT PANE: DETAIL / EDIT FULL / VERIFIKASI KASIE / VERIFIKASI KADEP -->
+      <div
+        v-if="selectedTrx"
+        class="flex-1 min-w-0 lg:min-w-[320px] min-h-0 md:border md:rounded-xl flex flex-col overflow-hidden surface-card shadow-sm"
+        :style="{ borderColor: 'var(--color-border-primary)', backgroundColor: 'var(--color-surface-elevated)' }"
+      >
+        <!-- ====== MODE 1: DETAIL VIEW (APPSHEET STYLE) ====== -->
+        <template v-if="panelMode === 'DETAIL'">
+          <!-- HEADER -->
+          <div
+            class="px-4 sm:px-5 py-3 border-b flex items-center justify-between gap-2 flex-shrink-0"
+            :style="{ borderColor: 'var(--color-border-primary)' }"
+          >
+            <div class="flex items-center gap-2 min-w-0">
               <button
                 type="button"
-                @click="copyVal(getMaterialLabel(selectedTrx), 'Kode material')"
-                class="px-2 py-0.5 rounded-md border text-[11px] font-medium cursor-pointer hover:opacity-80 flex-shrink-0"
-                :style="{ backgroundColor: 'var(--color-surface-secondary)', borderColor: 'var(--color-border-primary)', color: 'var(--color-text-secondary)' }"
+                @click="selectedTrxId = null"
+                class="lg:hidden px-2.5 py-1 rounded-lg border text-xs font-medium cursor-pointer flex-shrink-0"
+                :style="{ borderColor: 'var(--color-border-primary)', color: 'var(--color-text-secondary)' }"
               >
-                Salin
+                ← Kembali
+              </button>
+              <span class="font-mono text-xs sm:text-sm font-semibold truncate" :style="{ color: 'var(--color-text-primary)' }">
+                {{ selectedTrx.transaction_date || selectedTrx.created_at || selectedTrx.id }}
+              </span>
+            </div>
+
+            <div class="flex items-center gap-1.5 flex-shrink-0">
+              <button
+                type="button"
+                @click="handleDeleteTransaction"
+                :disabled="isSaving"
+                class="w-8 h-8 rounded-lg border flex items-center justify-center cursor-pointer transition-colors hover:bg-rose-500/10"
+                style="border-color: rgba(229,57,53,0.45); color: #E53935;"
+                title="Hapus Transaksi"
+              >
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                </svg>
+              </button>
+
+              <button
+                type="button"
+                @click="startEditFull"
+                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-white cursor-pointer hover:opacity-90 active:scale-95 transition-all"
+                style="background-color: #E53935;"
+              >
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                </svg>
+                <span>Edit Full</span>
+              </button>
+
+              <button
+                type="button"
+                @click="stepSelected(-1)"
+                :disabled="selectedIndex <= 0"
+                class="w-7 h-7 rounded-lg flex items-center justify-center cursor-pointer hover:bg-black/5 disabled:opacity-30 disabled:cursor-not-allowed"
+                :style="{ color: 'var(--color-text-secondary)' }"
+                title="Transaksi sebelumnya"
+              >
+                ‹
+              </button>
+              <button
+                type="button"
+                @click="stepSelected(1)"
+                :disabled="selectedIndex < 0 || selectedIndex >= filteredHistory.length - 1"
+                class="w-7 h-7 rounded-lg flex items-center justify-center cursor-pointer hover:bg-black/5 disabled:opacity-30 disabled:cursor-not-allowed"
+                :style="{ color: 'var(--color-text-secondary)' }"
+                title="Transaksi berikutnya"
+              >
+                ›
+              </button>
+              <button
+                type="button"
+                @click="selectedTrxId = null"
+                class="hidden lg:flex w-7 h-7 rounded-lg items-center justify-center cursor-pointer hover:bg-black/5"
+                :style="{ color: 'var(--color-text-tertiary)' }"
+                title="Tutup panel"
+              >
+                ✕
               </button>
             </div>
           </div>
-          <div class="grid grid-cols-2 gap-3">
+
+          <!-- DETAIL BODY -->
+          <div class="flex-1 overflow-y-auto p-5 space-y-4 text-sm">
+            <!-- VERIFIKASI ACTION CIRCLES -->
+            <div class="flex items-start gap-6 pb-3.5 border-b" :style="{ borderColor: 'var(--color-border-secondary)' }">
+              <button
+                type="button"
+                @click="startEditKasie"
+                class="flex flex-col items-center gap-1.5 group cursor-pointer"
+              >
+                <span
+                  class="w-9 h-9 rounded-full text-white flex items-center justify-center shadow-sm group-hover:scale-105 transition-transform"
+                  style="background-color: #E53935;"
+                >
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                  </svg>
+                </span>
+                <span class="text-[11px] font-medium text-center leading-tight" :style="{ color: 'var(--color-text-secondary)' }">
+                  Edit Verifikasi<br>Kasie
+                </span>
+              </button>
+
+              <button
+                type="button"
+                @click="startEditKadep"
+                class="flex flex-col items-center gap-1.5 group cursor-pointer"
+              >
+                <span
+                  class="w-9 h-9 rounded-full text-white flex items-center justify-center shadow-sm group-hover:scale-105 transition-transform"
+                  style="background-color: #E53935;"
+                >
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+                  </svg>
+                </span>
+                <span class="text-[11px] font-medium text-center leading-tight" :style="{ color: 'var(--color-text-secondary)' }">
+                  Edit Verifikasi<br>Kadep
+                </span>
+              </button>
+            </div>
+
+            <div>
+              <div class="text-xs" :style="{ color: 'var(--color-text-tertiary)' }">Tanggal</div>
+              <div class="font-medium mt-0.5" :style="{ color: 'var(--color-text-primary)' }">
+                {{ formatDateTime(selectedTrx.transaction_date || selectedTrx.created_at) }}
+              </div>
+            </div>
+
+            <div>
+              <div class="text-xs" :style="{ color: 'var(--color-text-tertiary)' }">Keterangan</div>
+              <div class="font-medium mt-0.5" :style="{ color: 'var(--color-text-primary)' }">
+                {{ selectedTrx.notes || '-' }}
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-4">
+              <div>
+                <div class="text-xs" :style="{ color: 'var(--color-text-tertiary)' }">Masuk</div>
+                <div class="font-mono font-semibold mt-0.5" :style="{ color: 'var(--color-text-primary)' }">
+                  {{ getMasukVal(selectedTrx) }}
+                </div>
+              </div>
+              <div>
+                <div class="text-xs" :style="{ color: 'var(--color-text-tertiary)' }">Keluar</div>
+                <div class="font-mono font-semibold mt-0.5" :style="{ color: 'var(--color-text-primary)' }">
+                  {{ getKeluarVal(selectedTrx) }}
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <div class="text-xs" :style="{ color: 'var(--color-text-tertiary)' }">Petugas</div>
+              <div class="font-medium mt-0.5" :style="{ color: 'var(--color-text-primary)' }">
+                {{ selectedTrx.created_by || 'Dendi Setiawan' }}
+              </div>
+            </div>
+
+            <div>
+              <div class="text-xs" :style="{ color: 'var(--color-text-tertiary)' }">Kode Material</div>
+              <div class="flex items-center justify-between gap-2 mt-0.5">
+                <div class="font-mono text-xs sm:text-sm font-semibold uppercase" :style="{ color: 'var(--color-text-primary)' }">
+                  {{ getFullMaterialTitle(selectedTrx) }}
+                </div>
+                <button
+                  type="button"
+                  @click="copyVal(getMaterialLabel(selectedTrx), 'Kode material')"
+                  class="px-2 py-0.5 rounded-md border text-[11px] font-medium cursor-pointer hover:opacity-80 flex-shrink-0"
+                  :style="{ backgroundColor: 'var(--color-surface-secondary)', borderColor: 'var(--color-border-primary)', color: 'var(--color-text-secondary)' }"
+                >
+                  Salin
+                </button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-4">
+              <div>
+                <div class="text-xs" :style="{ color: 'var(--color-text-tertiary)' }">Gudang</div>
+                <div class="font-semibold mt-0.5" :style="{ color: 'var(--color-text-primary)' }">
+                  {{ getGudang(selectedTrx) }}
+                </div>
+              </div>
+              <div>
+                <div class="text-xs" :style="{ color: 'var(--color-text-tertiary)' }">Blok</div>
+                <div class="font-semibold mt-0.5" :style="{ color: 'var(--color-text-primary)' }">
+                  {{ getBlok(selectedTrx) }}
+                </div>
+              </div>
+            </div>
+
             <div>
               <div class="text-xs mb-1" :style="{ color: 'var(--color-text-tertiary)' }">Perubahan Stok</div>
               <StockDeltaBadge :type="selectedTrx.transaction_type" :value="getQtyValue(selectedTrx)" size="md" />
             </div>
-            <div>
-              <div class="text-xs" :style="{ color: 'var(--color-text-tertiary)' }">Tanggal</div>
-              <div :style="{ color: 'var(--color-text-primary)' }">{{ formatDateTime(selectedTrx.created_at || selectedTrx.transaction_date) }}</div>
-            </div>
-          </div>
-          <div class="grid grid-cols-3 gap-3">
-            <div>
-              <div class="text-xs" :style="{ color: 'var(--color-text-tertiary)' }">Gudang</div>
-              <div :style="{ color: 'var(--color-text-primary)' }">{{ getGudang(selectedTrx) }}</div>
-            </div>
-            <div>
-              <div class="text-xs" :style="{ color: 'var(--color-text-tertiary)' }">Blok</div>
-              <div :style="{ color: 'var(--color-text-primary)' }">{{ getBlok(selectedTrx) }}</div>
-            </div>
-            <div>
-              <div class="text-xs" :style="{ color: 'var(--color-text-tertiary)' }">SLOC</div>
-              <div class="font-mono" :style="{ color: 'var(--color-text-primary)' }">{{ getSloc(selectedTrx) }}</div>
-            </div>
-          </div>
-          <div class="grid grid-cols-2 gap-3">
+
             <div>
               <div class="text-xs" :style="{ color: 'var(--color-text-tertiary)' }">Nomor Dokumen</div>
-              <div class="font-mono" :style="{ color: 'var(--color-text-primary)' }">{{ selectedTrx.reference_number || '-' }}</div>
+              <div class="font-mono font-medium mt-0.5" :style="{ color: 'var(--color-text-primary)' }">
+                {{ selectedTrx.reference_number || '-' }}
+              </div>
             </div>
-            <div>
-              <div class="text-xs" :style="{ color: 'var(--color-text-tertiary)' }">Petugas</div>
-              <div :style="{ color: 'var(--color-text-primary)' }">{{ selectedTrx.created_by || 'Dendi Setiawan' }}</div>
-            </div>
-          </div>
-          <div>
-            <div class="text-xs" :style="{ color: 'var(--color-text-tertiary)' }">Keterangan</div>
-            <div :style="{ color: 'var(--color-text-primary)' }">{{ selectedTrx.notes || '-' }}</div>
-          </div>
-        </div>
 
-        <div class="px-5 py-3 border-t flex justify-end" :style="{ borderColor: 'var(--color-border-secondary)' }">
-          <button type="button" @click="selectedTrx = null" class="btn-appsheet-cancel">Tutup</button>
-        </div>
+            <div>
+              <div class="text-xs" :style="{ color: 'var(--color-text-tertiary)' }">SLOC</div>
+              <div class="font-mono font-semibold mt-0.5" :style="{ color: 'var(--color-text-primary)' }">
+                {{ getSloc(selectedTrx) }}
+              </div>
+            </div>
+
+            <div v-if="selectedTrx.gambar">
+              <div class="text-xs" :style="{ color: 'var(--color-text-tertiary)' }">Gambar (Link Drive)</div>
+              <a
+                :href="selectedTrx.gambar"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline break-all"
+              >
+                {{ selectedTrx.gambar }}
+              </a>
+            </div>
+
+            <!-- VERIFIKASI KASIE & KADEP SUMMARY -->
+            <div class="pt-4 border-t grid grid-cols-1 sm:grid-cols-2 gap-3" :style="{ borderColor: 'var(--color-border-secondary)' }">
+              <div class="p-3 rounded-xl border space-y-1" :style="{ backgroundColor: 'var(--color-surface-secondary)', borderColor: 'var(--color-border-primary)' }">
+                <div class="text-[11px] font-semibold uppercase tracking-wider" :style="{ color: 'var(--color-text-tertiary)' }">
+                  Verifikasi Kasie
+                </div>
+                <div>
+                  <span
+                    v-if="selectedTrx.verifikasi_kasie"
+                    class="inline-block px-2 py-0.5 rounded-full text-xs font-semibold"
+                    :style="selectedTrx.verifikasi_kasie === 'SESUAI'
+                      ? { backgroundColor: 'var(--color-success-bg)', color: 'var(--color-success-text)' }
+                      : { backgroundColor: 'var(--color-danger-bg)', color: 'var(--color-danger-text)' }"
+                  >
+                    {{ selectedTrx.verifikasi_kasie }}
+                  </span>
+                  <span v-else class="text-xs" :style="{ color: 'var(--color-text-tertiary)' }">Belum diverifikasi</span>
+                </div>
+                <div v-if="selectedTrx.komentar_kasie" class="text-xs" :style="{ color: 'var(--color-text-primary)' }">
+                  "{{ selectedTrx.komentar_kasie }}"
+                </div>
+                <div v-if="selectedTrx.tanggal_verifikasi_kasie" class="text-[10px] font-mono" :style="{ color: 'var(--color-text-tertiary)' }">
+                  {{ selectedTrx.tanggal_verifikasi_kasie }}
+                </div>
+              </div>
+
+              <div class="p-3 rounded-xl border space-y-1" :style="{ backgroundColor: 'var(--color-surface-secondary)', borderColor: 'var(--color-border-primary)' }">
+                <div class="text-[11px] font-semibold uppercase tracking-wider" :style="{ color: 'var(--color-text-tertiary)' }">
+                  Verifikasi Kadep
+                </div>
+                <div>
+                  <span
+                    v-if="selectedTrx.verifikasi_kadep"
+                    class="inline-block px-2 py-0.5 rounded-full text-xs font-semibold"
+                    :style="selectedTrx.verifikasi_kadep === 'SESUAI'
+                      ? { backgroundColor: 'var(--color-success-bg)', color: 'var(--color-success-text)' }
+                      : { backgroundColor: 'var(--color-danger-bg)', color: 'var(--color-danger-text)' }"
+                  >
+                    {{ selectedTrx.verifikasi_kadep }}
+                  </span>
+                  <span v-else class="text-xs" :style="{ color: 'var(--color-text-tertiary)' }">Belum diverifikasi</span>
+                </div>
+                <div v-if="selectedTrx.komentar_kadep" class="text-xs" :style="{ color: 'var(--color-text-primary)' }">
+                  "{{ selectedTrx.komentar_kadep }}"
+                </div>
+                <div v-if="selectedTrx.tanggal_verifikasi_kadep" class="text-[10px] font-mono" :style="{ color: 'var(--color-text-tertiary)' }">
+                  {{ selectedTrx.tanggal_verifikasi_kadep }}
+                </div>
+              </div>
+            </div>
+          </div>
+        </template>
+
+        <!-- ====== MODE 2: EDIT FULL ====== -->
+        <template v-else-if="panelMode === 'EDIT_FULL'">
+          <div
+            class="px-4 sm:px-5 py-3 border-b flex items-center justify-between gap-2 flex-shrink-0"
+            :style="{ borderColor: 'var(--color-border-primary)' }"
+          >
+            <div class="flex items-center gap-2 min-w-0">
+              <button
+                type="button"
+                @click="panelMode = 'DETAIL'"
+                class="w-7 h-7 rounded-lg flex items-center justify-center cursor-pointer hover:bg-black/5"
+                :style="{ color: 'var(--color-text-secondary)' }"
+              >
+                ✕
+              </button>
+              <span class="font-mono text-xs sm:text-sm font-semibold truncate" :style="{ color: 'var(--color-text-primary)' }">
+                {{ fullForm.tanggal || selectedTrx.id }}
+              </span>
+            </div>
+            <div class="flex items-center gap-2 flex-shrink-0">
+              <button type="button" @click="panelMode = 'DETAIL'" class="btn-appsheet-cancel">Cancel</button>
+              <button
+                type="button"
+                @click="submitEditFull"
+                :disabled="isSaving"
+                class="btn-appsheet-save disabled:opacity-60"
+              >
+                {{ isSaving ? 'Menyimpan...' : 'Save' }}
+              </button>
+            </div>
+          </div>
+
+          <div class="flex-1 overflow-y-auto p-5 space-y-4 text-sm">
+            <div class="space-y-1">
+              <label class="block text-xs font-semibold" :style="{ color: 'var(--color-text-secondary)' }">
+                Tanggal <span class="text-red-500">*</span>
+              </label>
+              <input v-model="fullForm.tanggal" type="text" class="appsheet-input font-mono" placeholder="DD/MM/YYYY HH:mm:ss" />
+            </div>
+
+            <div class="space-y-1">
+              <label class="block text-xs font-semibold" :style="{ color: 'var(--color-text-secondary)' }">
+                Keterangan <span class="text-red-500">*</span>
+              </label>
+              <input
+                v-model="fullForm.keterangan"
+                type="text"
+                list="history-stok-customer-list"
+                class="appsheet-input"
+                placeholder="Pilih PT / Customer atau tulis keterangan..."
+              />
+              <datalist id="history-stok-customer-list">
+                <option v-for="c in customerNames" :key="c" :value="c" />
+              </datalist>
+            </div>
+
+            <div class="space-y-1">
+              <label class="block text-xs font-semibold" :style="{ color: 'var(--color-text-secondary)' }">
+                Masuk <span class="text-red-500">*</span>
+              </label>
+              <div class="flex items-center gap-2">
+                <input v-model.number="fullForm.masuk" type="number" min="0" class="appsheet-input font-mono flex-1" />
+                <button
+                  type="button"
+                  @click="fullForm.masuk = Math.max(0, Number(fullForm.masuk || 0) - 1)"
+                  class="w-10 h-10 rounded-xl border font-bold text-base cursor-pointer flex-shrink-0"
+                  :style="{ borderColor: 'var(--color-border-primary)', backgroundColor: 'var(--color-surface-secondary)', color: 'var(--color-text-primary)' }"
+                >
+                  −
+                </button>
+                <button
+                  type="button"
+                  @click="fullForm.masuk = Number(fullForm.masuk || 0) + 1"
+                  class="w-10 h-10 rounded-xl border font-bold text-base cursor-pointer flex-shrink-0"
+                  :style="{ borderColor: 'var(--color-border-primary)', backgroundColor: 'var(--color-surface-secondary)', color: 'var(--color-text-primary)' }"
+                >
+                  +
+                </button>
+              </div>
+            </div>
+
+            <div class="space-y-1">
+              <label class="block text-xs font-semibold" :style="{ color: 'var(--color-text-secondary)' }">
+                Keluar <span class="text-red-500">*</span>
+              </label>
+              <div class="flex items-center gap-2">
+                <input v-model.number="fullForm.keluar" type="number" min="0" class="appsheet-input font-mono flex-1" />
+                <button
+                  type="button"
+                  @click="fullForm.keluar = Math.max(0, Number(fullForm.keluar || 0) - 1)"
+                  class="w-10 h-10 rounded-xl border font-bold text-base cursor-pointer flex-shrink-0"
+                  :style="{ borderColor: 'var(--color-border-primary)', backgroundColor: 'var(--color-surface-secondary)', color: 'var(--color-text-primary)' }"
+                >
+                  −
+                </button>
+                <button
+                  type="button"
+                  @click="fullForm.keluar = Number(fullForm.keluar || 0) + 1"
+                  class="w-10 h-10 rounded-xl border font-bold text-base cursor-pointer flex-shrink-0"
+                  :style="{ borderColor: 'var(--color-border-primary)', backgroundColor: 'var(--color-surface-secondary)', color: 'var(--color-text-primary)' }"
+                >
+                  +
+                </button>
+              </div>
+            </div>
+
+            <div class="space-y-1">
+              <label class="block text-xs font-semibold" :style="{ color: 'var(--color-text-secondary)' }">
+                Nomor Dokumen <span class="text-red-500">*</span>
+              </label>
+              <input v-model="fullForm.nomor_dokumen" type="text" class="appsheet-input font-mono" />
+            </div>
+
+            <div class="space-y-1">
+              <label class="block text-xs font-semibold" :style="{ color: 'var(--color-text-secondary)' }">
+                Petugas <span class="text-red-500">*</span>
+              </label>
+              <select v-model="fullForm.petugas" class="appsheet-input">
+                <option v-if="fullForm.petugas && !operatorNames.includes(fullForm.petugas)" :value="fullForm.petugas">
+                  {{ fullForm.petugas }}
+                </option>
+                <option v-for="op in operatorNames" :key="op" :value="op">{{ op }}</option>
+              </select>
+            </div>
+
+            <div class="space-y-1">
+              <label class="block text-xs font-semibold" :style="{ color: 'var(--color-text-secondary)' }">
+                Gambar (Link Google Drive)
+              </label>
+              <input v-model="fullForm.gambar" type="url" class="appsheet-input text-xs" placeholder="https://drive.google.com/file/d/..." />
+            </div>
+
+            <div class="space-y-1">
+              <label class="block text-xs font-semibold" :style="{ color: 'var(--color-text-secondary)' }">
+                Kode Material <span class="text-red-500">*</span>
+              </label>
+              <select v-model="fullForm.kode_material" class="appsheet-input font-mono text-xs">
+                <option
+                  v-if="fullForm.kode_material && !masterProducts.some(p => p.kodeProduk === fullForm.kode_material)"
+                  :value="fullForm.kode_material"
+                >
+                  {{ fullForm.kode_material }}
+                </option>
+                <option v-for="p in masterProducts" :key="p.kodeProduk" :value="p.kodeProduk">
+                  {{ p.namaMudah || p.kodeProduk }}
+                </option>
+              </select>
+            </div>
+
+            <div class="space-y-1.5">
+              <label class="block text-xs font-semibold" :style="{ color: 'var(--color-text-secondary)' }">
+                Gudang <span class="text-red-500">*</span>
+              </label>
+              <div class="grid grid-cols-4 gap-2">
+                <button
+                  v-for="g in ['A', 'B', 'C', 'D']"
+                  :key="g"
+                  type="button"
+                  @click="fullForm.gudang = g"
+                  class="py-2.5 rounded-xl border text-sm font-bold cursor-pointer transition-all"
+                  :style="fullForm.gudang === g
+                    ? { backgroundColor: '#E53935', borderColor: '#E53935', color: '#ffffff' }
+                    : { backgroundColor: 'var(--color-surface-secondary)', borderColor: 'var(--color-border-primary)', color: 'var(--color-text-primary)' }"
+                >
+                  {{ g }}
+                </button>
+              </div>
+            </div>
+
+            <div class="space-y-1">
+              <label class="block text-xs font-semibold" :style="{ color: 'var(--color-text-secondary)' }">
+                Blok <span class="text-red-500">*</span>
+              </label>
+              <select v-model="fullForm.blok" class="appsheet-input font-mono">
+                <option v-for="b in ALL_BLOKS" :key="b" :value="b">{{ b }}</option>
+              </select>
+            </div>
+          </div>
+        </template>
+
+        <!-- ====== MODE 3: EDIT VERIFIKASI KASIE ====== -->
+        <template v-else-if="panelMode === 'EDIT_KASIE'">
+          <div
+            class="px-4 sm:px-5 py-3 border-b flex items-center justify-between gap-2 flex-shrink-0"
+            :style="{ borderColor: 'var(--color-border-primary)' }"
+          >
+            <div class="flex items-center gap-2 min-w-0">
+              <button
+                type="button"
+                @click="panelMode = 'DETAIL'"
+                class="w-7 h-7 rounded-lg flex items-center justify-center cursor-pointer hover:bg-black/5"
+                :style="{ color: 'var(--color-text-secondary)' }"
+              >
+                ✕
+              </button>
+              <span class="font-mono text-xs sm:text-sm font-semibold truncate" :style="{ color: 'var(--color-text-primary)' }">
+                {{ selectedTrx.transaction_date || selectedTrx.created_at }}
+              </span>
+            </div>
+            <div class="flex items-center gap-2 flex-shrink-0">
+              <button type="button" @click="panelMode = 'DETAIL'" class="btn-appsheet-cancel">Cancel</button>
+              <button
+                type="button"
+                @click="submitVerifikasi('KASIE')"
+                :disabled="isSaving"
+                class="btn-appsheet-save disabled:opacity-60"
+              >
+                {{ isSaving ? 'Menyimpan...' : 'Save' }}
+              </button>
+            </div>
+          </div>
+
+          <div class="flex-1 overflow-y-auto p-5 space-y-5 text-sm">
+            <div class="space-y-1.5">
+              <label class="block text-xs font-semibold" :style="{ color: 'var(--color-text-secondary)' }">
+                Verifikasi Kasie <span class="text-red-500">*</span>
+              </label>
+              <select
+                v-model="verifForm.status"
+                class="appsheet-input"
+                :style="verifError ? { borderColor: '#dc2626' } : {}"
+              >
+                <option value="">-- Pilih Status Verifikasi --</option>
+                <option value="SESUAI">SESUAI</option>
+                <option value="TIDAK SESUAI">TIDAK SESUAI</option>
+              </select>
+              <p v-if="verifError" class="text-xs text-red-500">{{ verifError }}</p>
+            </div>
+
+            <div class="space-y-1.5">
+              <label class="block text-xs font-semibold" :style="{ color: 'var(--color-text-secondary)' }">
+                Komentar Kasie
+              </label>
+              <textarea
+                v-model="verifForm.komentar"
+                rows="3"
+                class="appsheet-input resize-none"
+                placeholder="Tulis catatan atau komentar Kasie (opsional)..."
+              />
+            </div>
+          </div>
+        </template>
+
+        <!-- ====== MODE 4: EDIT VERIFIKASI KADEP ====== -->
+        <template v-else-if="panelMode === 'EDIT_KADEP'">
+          <div
+            class="px-4 sm:px-5 py-3 border-b flex items-center justify-between gap-2 flex-shrink-0"
+            :style="{ borderColor: 'var(--color-border-primary)' }"
+          >
+            <div class="flex items-center gap-2 min-w-0">
+              <button
+                type="button"
+                @click="panelMode = 'DETAIL'"
+                class="w-7 h-7 rounded-lg flex items-center justify-center cursor-pointer hover:bg-black/5"
+                :style="{ color: 'var(--color-text-secondary)' }"
+              >
+                ✕
+              </button>
+              <span class="font-mono text-xs sm:text-sm font-semibold truncate" :style="{ color: 'var(--color-text-primary)' }">
+                {{ selectedTrx.transaction_date || selectedTrx.created_at }}
+              </span>
+            </div>
+            <div class="flex items-center gap-2 flex-shrink-0">
+              <button type="button" @click="panelMode = 'DETAIL'" class="btn-appsheet-cancel">Cancel</button>
+              <button
+                type="button"
+                @click="submitVerifikasi('KADEP')"
+                :disabled="isSaving"
+                class="btn-appsheet-save disabled:opacity-60"
+              >
+                {{ isSaving ? 'Menyimpan...' : 'Save' }}
+              </button>
+            </div>
+          </div>
+
+          <div class="flex-1 overflow-y-auto p-5 space-y-5 text-sm">
+            <div class="space-y-1.5">
+              <label class="block text-xs font-semibold" :style="{ color: 'var(--color-text-secondary)' }">
+                Verifikasi Kadep <span class="text-red-500">*</span>
+              </label>
+              <select
+                v-model="verifForm.status"
+                class="appsheet-input"
+                :style="verifError ? { borderColor: '#dc2626' } : {}"
+              >
+                <option value="">-- Pilih Status Verifikasi --</option>
+                <option value="SESUAI">SESUAI</option>
+                <option value="TIDAK SESUAI">TIDAK SESUAI</option>
+              </select>
+              <p v-if="verifError" class="text-xs text-red-500">{{ verifError }}</p>
+            </div>
+
+            <div class="space-y-1.5">
+              <label class="block text-xs font-semibold" :style="{ color: 'var(--color-text-secondary)' }">
+                Komentar Kadep
+              </label>
+              <textarea
+                v-model="verifForm.komentar"
+                rows="3"
+                class="appsheet-input resize-none"
+                placeholder="Tulis catatan atau komentar Kadep (opsional)..."
+              />
+            </div>
+          </div>
+        </template>
       </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useWarehouse } from '~/composables/useWarehouse'
+import { ALL_BLOKS, useMasterData } from '~/composables/useMasterData'
+import { useOperator } from '~/composables/useOperator'
 import { useToast } from '~/composables/useToast'
 import type { StockTransaction } from '~/types/inventory'
 import { parseSikutaTimestamp, matchesSmartSearch, formatSikutaDateTime } from '~/utils/dateSort'
 import { downloadCsv, formatExportDateStamp } from '~/utils/exportCsv'
 
-const { transactions, items, initStore } = useWarehouse()
+const { transactions, items, initStore, scheduleSilentSync } = useWarehouse()
+const { masterProducts, masterCustomers, loadMasterData } = useMasterData()
+const { operators } = useOperator()
 const { showSuccess, showError } = useToast()
+
 const searchQuery = ref('')
 const selectedType = ref('ALL')
 const selectedGudang = ref('ALL')
-const selectedTrx = ref<StockTransaction | null>(null)
+const selectedTrxId = ref<string | null>(null)
+const panelMode = ref<'DETAIL' | 'EDIT_FULL' | 'EDIT_KASIE' | 'EDIT_KADEP'>('DETAIL')
+const isSaving = ref(false)
+const verifError = ref('')
+
+// SPLIT RESIZER STATE
+const splitContainerRef = ref<HTMLElement | null>(null)
+const leftPaneWidth = ref(60)
+const isResizing = ref(false)
+
+const onPointerMove = (e: MouseEvent | TouchEvent) => {
+  if (!isResizing.value || !splitContainerRef.value) return
+  const rect = splitContainerRef.value.getBoundingClientRect()
+  const clientX = 'touches' in e ? e.touches[0]?.clientX : e.clientX
+  if (typeof clientX === 'number' && rect.width > 0) {
+    const pct = ((clientX - rect.left) / rect.width) * 100
+    leftPaneWidth.value = Math.min(75, Math.max(35, Math.round(pct * 10) / 10))
+  }
+}
+
+const stopResize = () => {
+  if (!isResizing.value) return
+  isResizing.value = false
+  window.removeEventListener('mousemove', onPointerMove)
+  window.removeEventListener('mouseup', stopResize)
+  window.removeEventListener('touchmove', onPointerMove)
+  window.removeEventListener('touchend', stopResize)
+}
+
+const startResize = () => {
+  isResizing.value = true
+  window.addEventListener('mousemove', onPointerMove)
+  window.addEventListener('mouseup', stopResize)
+  window.addEventListener('touchmove', onPointerMove, { passive: true })
+  window.addEventListener('touchend', stopResize)
+}
+
+const resetSplitWidth = () => {
+  leftPaneWidth.value = 60
+}
+
+const fullForm = ref({
+  tanggal: '',
+  keterangan: '',
+  masuk: 0,
+  keluar: 0,
+  nomor_dokumen: '',
+  petugas: '',
+  gambar: '',
+  kode_material: '',
+  gudang: 'A',
+  blok: 'A1'
+})
+
+const verifForm = ref({
+  status: '',
+  komentar: ''
+})
+
+const customerNames = computed(() => masterCustomers.value.filter(Boolean))
+const operatorNames = computed(() => operators.map(o => o.name).filter(Boolean))
 
 const typeFilters = [
   { label: 'Semua', value: 'ALL' },
@@ -353,13 +921,29 @@ const typeFilters = [
 
 const findRelatedItem = (trx: StockTransaction) => {
   const firstId = trx.items?.[0]?.item_id
-  return firstId ? items.value.find(i => i.id === firstId) : undefined
+  if (firstId) {
+    const byId = items.value.find(i => i.id === firstId)
+    if (byId) return byId
+  }
+  if (trx.kode_material) {
+    return items.value.find(i => i.sku.toUpperCase() === trx.kode_material?.toUpperCase())
+  }
+  return undefined
 }
 
 const getMaterialLabel = (trx: StockTransaction) => {
   if (trx.kode_material) return trx.kode_material
   const item = findRelatedItem(trx)
-  return item ? `${item.name} ${item.sku}` : trx.transaction_number
+  return item ? item.sku : trx.transaction_number
+}
+
+const getFullMaterialTitle = (trx: StockTransaction) => {
+  const sku = trx.kode_material || ''
+  const prod = masterProducts.value.find(p => p.kodeProduk.toUpperCase() === sku.toUpperCase())
+  if (prod?.namaMudah) return prod.namaMudah
+  const item = findRelatedItem(trx)
+  if (item) return `${item.name} ${item.sku}`
+  return sku || trx.transaction_number
 }
 
 const getGudang = (trx: StockTransaction) => {
@@ -376,6 +960,16 @@ const getSloc = (trx: StockTransaction) => {
 
 const getQtyValue = (trx: StockTransaction) => {
   return trx.items?.reduce((sum, l) => sum + Number(l.quantity || 0), 0) || 0
+}
+
+const getMasukVal = (trx: StockTransaction) => {
+  if (trx.masuk !== undefined && trx.masuk !== null) return Number(trx.masuk)
+  return trx.transaction_type === 'IN' ? getQtyValue(trx) : 0
+}
+
+const getKeluarVal = (trx: StockTransaction) => {
+  if (trx.keluar !== undefined && trx.keluar !== null) return Number(trx.keluar)
+  return trx.transaction_type === 'OUT' ? getQtyValue(trx) : 0
 }
 
 const formatDateTime = (val?: string) => {
@@ -398,6 +992,7 @@ const filteredHistory = computed(() => {
 
     return matchesSmartSearch(searchQuery.value, [
       getMaterialLabel(t),
+      getFullMaterialTitle(t),
       t.transaction_number,
       t.reference_number,
       t.notes,
@@ -416,6 +1011,151 @@ const filteredHistory = computed(() => {
     return tb - ta
   })
 })
+
+const selectedIndex = computed(() => {
+  if (!selectedTrxId.value) return -1
+  return filteredHistory.value.findIndex(t => t.id === selectedTrxId.value)
+})
+
+const selectedTrx = computed(() => {
+  if (selectedIndex.value < 0) return null
+  return filteredHistory.value[selectedIndex.value] || null
+})
+
+const selectTransaction = (trx: StockTransaction) => {
+  selectedTrxId.value = trx.id
+  panelMode.value = 'DETAIL'
+  verifError.value = ''
+}
+
+const onRowHover = (e: MouseEvent, id: string, entering: boolean) => {
+  if (selectedTrx.value?.id === id) return
+  const el = e.currentTarget as HTMLElement | null
+  if (el) {
+    el.style.backgroundColor = entering ? 'var(--color-table-row-hover)' : 'transparent'
+  }
+}
+
+const stepSelected = (dir: -1 | 1) => {
+  const nextIdx = selectedIndex.value + dir
+  if (nextIdx >= 0 && nextIdx < filteredHistory.value.length) {
+    selectTransaction(filteredHistory.value[nextIdx])
+  }
+}
+
+const startEditFull = () => {
+  if (!selectedTrx.value) return
+  const t = selectedTrx.value
+  fullForm.value = {
+    tanggal: t.transaction_date || t.created_at || '',
+    keterangan: t.notes || '',
+    masuk: getMasukVal(t),
+    keluar: getKeluarVal(t),
+    nomor_dokumen: t.reference_number && t.reference_number !== '-' ? t.reference_number : '',
+    petugas: t.created_by || '',
+    gambar: t.gambar || '',
+    kode_material: getMaterialLabel(t),
+    gudang: getGudang(t).toUpperCase() === '-' ? 'A' : getGudang(t).toUpperCase(),
+    blok: getBlok(t).toUpperCase() === '-' ? 'A1' : getBlok(t).toUpperCase()
+  }
+  panelMode.value = 'EDIT_FULL'
+}
+
+const startEditKasie = () => {
+  if (!selectedTrx.value) return
+  verifError.value = ''
+  verifForm.value = {
+    status: selectedTrx.value.verifikasi_kasie || '',
+    komentar: selectedTrx.value.komentar_kasie || ''
+  }
+  panelMode.value = 'EDIT_KASIE'
+}
+
+const startEditKadep = () => {
+  if (!selectedTrx.value) return
+  verifError.value = ''
+  verifForm.value = {
+    status: selectedTrx.value.verifikasi_kadep || '',
+    komentar: selectedTrx.value.komentar_kadep || ''
+  }
+  panelMode.value = 'EDIT_KADEP'
+}
+
+const submitEditFull = async () => {
+  if (!selectedTrx.value) return
+  isSaving.value = true
+  try {
+    await $fetch(`/api/transactions/${encodeURIComponent(selectedTrx.value.id)}`, {
+      method: 'PATCH',
+      body: {
+        mode: 'FULL',
+        ...fullForm.value
+      }
+    })
+    showSuccess('Perubahan transaksi berhasil disimpan!')
+    panelMode.value = 'DETAIL'
+    await initStore(true)
+  } catch (err: any) {
+    showError(err?.data?.statusMessage || err?.message || 'Gagal menyimpan perubahan transaksi.')
+  } finally {
+    isSaving.value = false
+  }
+}
+
+const submitVerifikasi = async (role: 'KASIE' | 'KADEP') => {
+  if (!selectedTrx.value) return
+  if (!verifForm.value.status) {
+    verifError.value = 'Status verifikasi wajib dipilih (SESUAI / TIDAK SESUAI).'
+    return
+  }
+  verifError.value = ''
+  isSaving.value = true
+  try {
+    await $fetch(`/api/transactions/${encodeURIComponent(selectedTrx.value.id)}`, {
+      method: 'PATCH',
+      body: role === 'KASIE'
+        ? {
+            mode: 'KASIE',
+            verifikasi_kasie: verifForm.value.status,
+            komentar_kasie: verifForm.value.komentar
+          }
+        : {
+            mode: 'KADEP',
+            verifikasi_kadep: verifForm.value.status,
+            komentar_kadep: verifForm.value.komentar
+          }
+    })
+    showSuccess(`Verifikasi ${role === 'KASIE' ? 'Kasie' : 'Kadep'} (${verifForm.value.status}) tersimpan!`)
+    panelMode.value = 'DETAIL'
+    await initStore(true)
+  } catch (err: any) {
+    showError(err?.data?.statusMessage || err?.message || 'Gagal menyimpan verifikasi.')
+  } finally {
+    isSaving.value = false
+  }
+}
+
+const handleDeleteTransaction = async () => {
+  if (!selectedTrx.value) return
+  if (import.meta.client && !window.confirm(`Hapus transaksi "${selectedTrx.value.notes || selectedTrx.value.id}"? Stok gudang akan ikut disesuaikan.`)) {
+    return
+  }
+  isSaving.value = true
+  try {
+    const idToDelete = selectedTrx.value.id
+    await $fetch(`/api/transactions/${encodeURIComponent(idToDelete)}`, {
+      method: 'DELETE'
+    })
+    selectedTrxId.value = null
+    panelMode.value = 'DETAIL'
+    showSuccess('Transaksi berhasil dihapus & stok disesuaikan!')
+    scheduleSilentSync(200)
+  } catch (err: any) {
+    showError(err?.data?.statusMessage || err?.message || 'Gagal menghapus transaksi.')
+  } finally {
+    isSaving.value = false
+  }
+}
 
 const copyVal = async (val: string, label: string) => {
   if (!import.meta.client || !val) return
@@ -440,7 +1180,7 @@ const exportHistoryCsv = () => {
       getMaterialLabel(t),
       t.transaction_type,
       signed,
-      formatDateTime(t.created_at || t.transaction_date),
+      formatDateTime(t.transaction_date || t.created_at),
       t.notes || '-',
       getGudang(t),
       getBlok(t),
@@ -454,6 +1194,11 @@ const exportHistoryCsv = () => {
 }
 
 onMounted(() => {
+  loadMasterData()
   initStore()
+})
+
+onUnmounted(() => {
+  stopResize()
 })
 </script>
