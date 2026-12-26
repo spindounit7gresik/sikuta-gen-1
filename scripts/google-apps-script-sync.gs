@@ -357,9 +357,121 @@ function updateRekapStatusStok_(txSs, rowObj) {
  * ============================================================================
  * 2. AUTO-UPDATE KARTU STOK DI GOOGLE DRIVE FOLDER (1pdheFoTU5cmhc9eOkcDcP4FgTguJCU3e)
  * ============================================================================
- * Mencari file Spreadsheet yang namanya diawali kode SLOC 4-huruf (mis. "AABI (BLOK K3)")
- * lalu menulis baris mutasi ke tab sheet yang cocok dengan kode materialnya.
+ * Mencari file Spreadsheet yang namanya diawali kode SLOC 4-huruf (mis. "AAAE (BLOK B2)")
+ * lalu menulis baris mutasi ke dalam format resmi Kartu Stok SPINDO (WHS / S-I,II / 06):
+ *   - Jika tab material sudah ada -> langsung tulis ke baris kosong pertama di tabel (mulai baris 19)
+ *     tanpa merusak border, merge cell, maupun rumus kolom SISA!
+ *   - Jika tab material belum ada -> duplikat dari tab template SPINDO yang sudah ada di file tersebut,
+ *     isi header (JENIS PRODUCT, KODE MATERIAL, DESCRIPTION, UKURAN, GUDANG NO, BLOK, CLASS),
+ *     kosongkan isi baris lama, lalu masukkan transaksi baru!
  */
+function formatTanggalKartuStok_(rawVal) {
+  const s = String(rawVal || '').trim();
+  // Jika format YYYY-MM-DD -> ubah ke DD/MM/YYYY
+  const iso = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (iso) {
+    return ('0' + iso[3]).slice(-2) + '/' + ('0' + iso[2]).slice(-2) + '/' + iso[1];
+  }
+  // Jika format DD/MM/YYYY ... -> ambil bagian tanggal saja
+  const dmy = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+  if (dmy) {
+    return ('0' + dmy[1]).slice(-2) + '/' + ('0' + dmy[2]).slice(-2) + '/' + dmy[3];
+  }
+  return formatDateOnlyWib_();
+}
+
+function detectKartuStokLayout_(sheet) {
+  const maxScanRows = Math.min(25, Math.max(20, sheet.getLastRow()));
+  const maxScanCols = Math.min(30, Math.max(26, sheet.getLastColumn()));
+  const grid = sheet.getRange(1, 1, maxScanRows, maxScanCols).getDisplayValues();
+
+  let colTanggal = -1;
+  let colKeterangan = -1;
+  let colMasuk = -1;
+  let colKeluar = -1;
+  let colSisa = -1;
+  let colPetugas = -1;
+  let dataStartRow = 19;
+
+  for (let r = 0; r < grid.length; r++) {
+    for (let c = 0; c < grid[r].length; c++) {
+      const txt = String(grid[r][c] || '').replace(/\s+/g, ' ').trim().toUpperCase();
+      if (txt === 'TANGGAL' && colTanggal === -1) {
+        colTanggal = c + 1;
+        dataStartRow = Math.max(dataStartRow, r + 3); // lompati baris sub-header MASUK/KELUAR/SISA
+      } else if (txt === 'KETERANGAN' && colKeterangan === -1) {
+        colKeterangan = c + 1;
+      } else if (txt === 'MASUK' && colMasuk === -1) {
+        colMasuk = c + 1;
+        dataStartRow = Math.max(dataStartRow, r + 2);
+      } else if (txt === 'KELUAR' && colKeluar === -1) {
+        colKeluar = c + 1;
+      } else if (txt === 'SISA' && colSisa === -1) {
+        colSisa = c + 1;
+      } else if (txt === 'PETUGAS' && colPetugas === -1) {
+        colPetugas = c + 1;
+      }
+    }
+  }
+
+  return {
+    isSpindoTemplate: colTanggal > 0 && colKeterangan > 0 && colMasuk > 0 && colKeluar > 0,
+    colTanggal: colTanggal > 0 ? colTanggal : 2,
+    colKeterangan: colKeterangan > 0 ? colKeterangan : 5,
+    colMasuk: colMasuk > 0 ? colMasuk : 15,
+    colKeluar: colKeluar > 0 ? colKeluar : 18,
+    colSisa: colSisa > 0 ? colSisa : 21,
+    colPetugas: colPetugas > 0 ? colPetugas : 24,
+    dataStartRow: dataStartRow
+  };
+}
+
+function fillSpindoHeader_(sheet, rowObj, prod) {
+  const maxRows = Math.min(18, sheet.getLastRow());
+  const maxCols = Math.min(30, sheet.getLastColumn());
+  const grid = sheet.getRange(1, 1, maxRows, maxCols).getDisplayValues();
+
+  const sloc = String(rowObj.sloc || computeSloc_(rowObj.gudang, rowObj.blok)).trim().toUpperCase();
+
+  for (let r = 0; r < grid.length; r++) {
+    for (let c = 0; c < grid[r].length; c++) {
+      const txt = String(grid[r][c] || '').replace(/\s+/g, ' ').trim().toUpperCase();
+      // Cari titik dua ":" di sebelah kanan label pada baris yang sama, lalu isi sel tepat di kanan ":"
+      const findValueCol = function(startColIdx) {
+        for (let k = startColIdx + 1; k < grid[r].length; k++) {
+          if (String(grid[r][k] || '').trim() === ':') {
+            return k + 2; // 1-based column right after ":"
+          }
+        }
+        return -1;
+      };
+
+      if (txt === 'JENIS PRODUCT') {
+        const vc = findValueCol(c);
+        if (vc > 0) sheet.getRange(r + 1, vc).setValue(prod.jenis || '');
+      } else if (txt === 'KODE MATERIAL') {
+        const vc = findValueCol(c);
+        if (vc > 0) sheet.getRange(r + 1, vc).setValue(rowObj.kode_material || '');
+      } else if (txt === 'DESCRIPTION') {
+        const vc = findValueCol(c);
+        if (vc > 0) sheet.getRange(r + 1, vc).setValue(prod.deskripsi || rowObj.kode_material || '');
+      } else if (txt === 'UKURAN') {
+        const vc = findValueCol(c);
+        if (vc > 0) sheet.getRange(r + 1, vc).setValue(prod.ukuran || '');
+      } else if (txt === 'GUDANG NO.' || txt === 'GUDANG NO') {
+        const vc = findValueCol(c);
+        if (vc > 0) sheet.getRange(r + 1, vc).setValue(sloc);
+      } else if (txt === 'BLOK') {
+        const vc = findValueCol(c);
+        if (vc > 0) sheet.getRange(r + 1, vc).setValue(String(rowObj.blok || '').toUpperCase());
+      } else if (txt === 'CLASS') {
+        const vc = findValueCol(c);
+        if (vc > 0) sheet.getRange(r + 1, vc).setValue(prod.kelas || '');
+      }
+    }
+  }
+}
+
 function updateKartuStokDrive_(rowObj, saldoAkhir) {
   if (!CONFIG.KARTU_STOK_FOLDER_ID) return 'SKIPPED_NO_FOLDER';
 
@@ -375,7 +487,6 @@ function updateKartuStokDrive_(rowObj, saldoAkhir) {
     while (files.hasNext()) {
       const f = files.next();
       const nameUpper = f.getName().toUpperCase();
-      // Cocokkan awalan SLOC (mis. "AABI" cocok dengan "AABI (BLOK K3)" atau "AABI")
       if (nameUpper === sloc || nameUpper.indexOf(sloc + ' ') === 0 || nameUpper.indexOf(sloc + '(') === 0 || nameUpper.indexOf(sloc + '-') === 0) {
         targetFile = f;
         break;
@@ -389,44 +500,115 @@ function updateKartuStokDrive_(rowObj, saldoAkhir) {
     const ksSs = SpreadsheetApp.openById(targetFile.getId());
     const sheets = ksSs.getSheets();
     let targetSheet = null;
+    let templateSheet = null;
 
-    // 1. Cari tab yang namanya sama persis atau mengandung kode material
+    // 1. Cari tab yang cocok dengan kode material (dan simpan tab template SPINDO yang valid)
     for (let i = 0; i < sheets.length; i++) {
-      const sName = sheets[i].getName().trim().toUpperCase();
-      if (sName === skuUpper || sName.indexOf(skuUpper) !== -1) {
-        targetSheet = sheets[i];
-        break;
+      const sh = sheets[i];
+      const sName = sh.getName().trim().toUpperCase();
+      const layoutCheck = detectKartuStokLayout_(sh);
+      if (!templateSheet && layoutCheck.isSpindoTemplate) {
+        templateSheet = sh;
+      }
+      if (!targetSheet && (sName === skuUpper || sName.indexOf(skuUpper) !== -1)) {
+        // Jika tab cocok TAPI bukan format SPINDO (tab lama yang sempat terbuat), abaikan & buat ulang dari template jika ada
+        if (layoutCheck.isSpindoTemplate) {
+          targetSheet = sh;
+        }
       }
     }
 
-    // 2. Jika belum ada tab untuk kode material ini, buat tab baru dengan header Kartu Stok standar
+    // 2. Jika belum ada tab format SPINDO untuk kode material ini -> duplikat dari template SPINDO
     if (!targetSheet) {
-      targetSheet = ksSs.insertSheet(sku);
-      targetSheet.appendRow([
-        'Tanggal',
-        'Nomor Dokumen',
-        'Keterangan',
-        'Masuk (PC)',
-        'Keluar (PC)',
-        'Saldo Akhir (PC)',
-        'Petugas',
-        'ID Transaksi'
-      ]);
-      targetSheet.getRange(1, 1, 1, 8).setFontWeight('bold');
+      const prod = lookupMasterProduk_(sku);
+      const tabPrefix = ((prod.ukuran || '') + (prod.kelas || '')).replace(/\s+/g, '');
+      const desiredTabName = (tabPrefix ? (tabPrefix + ' ' + sku) : sku).slice(0, 95);
+
+      // Hapus tab polos lama jika ada nama sama persis
+      const oldPlain = ksSs.getSheetByName(sku);
+      if (oldPlain && templateSheet && oldPlain.getSheetId() !== templateSheet.getSheetId()) {
+        const oldCheck = detectKartuStokLayout_(oldPlain);
+        if (!oldCheck.isSpindoTemplate) {
+          ksSs.deleteSheet(oldPlain);
+        }
+      }
+
+      if (templateSheet) {
+        targetSheet = templateSheet.copyTo(ksSs);
+        try {
+          targetSheet.setName(desiredTabName);
+        } catch (_) {
+          targetSheet.setName(sku + ' ' + Date.now().toString().slice(-4));
+        }
+
+        const tplLayout = detectKartuStokLayout_(targetSheet);
+        // Bersihkan data transaksi lama dari baris dataStartRow ke bawah (JANGAN hapus rumus kolom SISA!)
+        const lastR = targetSheet.getLastRow();
+        if (lastR >= tplLayout.dataStartRow) {
+          const numRows = lastR - tplLayout.dataStartRow + 1;
+          targetSheet.getRange(tplLayout.dataStartRow, tplLayout.colTanggal, numRows, 1).clearContent();
+          targetSheet.getRange(tplLayout.dataStartRow, tplLayout.colKeterangan, numRows, 1).clearContent();
+          targetSheet.getRange(tplLayout.dataStartRow, tplLayout.colMasuk, numRows, 1).clearContent();
+          targetSheet.getRange(tplLayout.dataStartRow, tplLayout.colKeluar, numRows, 1).clearContent();
+          targetSheet.getRange(tplLayout.dataStartRow, tplLayout.colPetugas, numRows, 1).clearContent();
+        }
+        fillSpindoHeader_(targetSheet, rowObj, prod);
+      } else {
+        // Fallback jika file SLOC benar-benar kosong tanpa template sama sekali
+        targetSheet = ksSs.insertSheet(desiredTabName);
+        targetSheet.appendRow(['TANGGAL', 'KETERANGAN', 'MASUK', 'KELUAR', 'SISA', 'PETUGAS']);
+        targetSheet.getRange(1, 1, 1, 6).setFontWeight('bold');
+      }
     }
 
+    const layout = detectKartuStokLayout_(targetSheet);
+    const tglStr = formatTanggalKartuStok_(rowObj.tanggal);
+    const dok = String(rowObj.nomor_dokumen || '').trim();
+    const ketBase = String(rowObj.keterangan || '-').trim();
+    const ketFormatted = (dok && dok !== '-' && ketBase.indexOf(dok) === -1)
+      ? (ketBase + ' (' + dok + ')')
+      : ketBase;
+
+    if (layout.isSpindoTemplate) {
+      // Cari baris kosong pertama mulai dari dataStartRow (mis. baris 19)
+      const lastR = Math.max(layout.dataStartRow, targetSheet.getLastRow());
+      const checkCount = Math.max(1, lastR - layout.dataStartRow + 1);
+      const tglVals = targetSheet.getRange(layout.dataStartRow, layout.colTanggal, checkCount, 1).getDisplayValues();
+      const ketVals = targetSheet.getRange(layout.dataStartRow, layout.colKeterangan, checkCount, 1).getDisplayValues();
+
+      let targetRow = lastR + 1;
+      for (let i = 0; i < checkCount; i++) {
+        if (!String(tglVals[i][0] || '').trim() && !String(ketVals[i][0] || '').trim()) {
+          targetRow = layout.dataStartRow + i;
+          break;
+        }
+      }
+
+      targetSheet.getRange(targetRow, layout.colTanggal).setValue(tglStr);
+      targetSheet.getRange(targetRow, layout.colKeterangan).setValue(ketFormatted);
+      targetSheet.getRange(targetRow, layout.colMasuk).setValue(Number(rowObj.masuk || 0));
+      targetSheet.getRange(targetRow, layout.colKeluar).setValue(Number(rowObj.keluar || 0));
+      targetSheet.getRange(targetRow, layout.colPetugas).setValue(rowObj.petugas || '-');
+
+      // Hanya isi SISA jika sel tersebut TIDAK punya rumus bawaan template
+      const sisaCell = targetSheet.getRange(targetRow, layout.colSisa);
+      if (!sisaCell.getFormula()) {
+        sisaCell.setValue(Number(saldoAkhir || 0));
+      }
+
+      return 'UPDATED_SPINDO_TPL:' + targetFile.getName() + ' -> ' + targetSheet.getName() + ' (row ' + targetRow + ')';
+    }
+
+    // Fallback untuk sheet polos
     targetSheet.appendRow([
-      rowObj.tanggal,
-      rowObj.nomor_dokumen || '-',
-      rowObj.keterangan || '-',
+      tglStr,
+      ketFormatted,
       Number(rowObj.masuk || 0),
       Number(rowObj.keluar || 0),
       Number(saldoAkhir || 0),
-      rowObj.petugas || '-',
-      rowObj.id || ''
+      rowObj.petugas || '-'
     ]);
-
-    return 'UPDATED:' + targetFile.getName() + ' -> ' + targetSheet.getName();
+    return 'UPDATED_PLAIN:' + targetFile.getName() + ' -> ' + targetSheet.getName();
   } catch (err) {
     Logger.log('updateKartuStokDrive_ error (' + sloc + '): ' + err);
     return 'ERROR:' + String(err);
