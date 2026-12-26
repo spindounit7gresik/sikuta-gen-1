@@ -856,19 +856,18 @@ const onPtrTouchEnd = async () => {
   }
 }
 
-// WELCOME TRANSITION OVERLAY AFTER GOOGLE LOGIN
-const showWelcomeOverlay = ref(false)
+// WELCOME TRANSITION OVERLAY AFTER GOOGLE LOGIN (initialized synchronously so dashboard never flashes first)
+const showWelcomeOverlay = ref(route.query.welcome === '1')
 
 onMounted(() => {
-  if (route.query.welcome === '1') {
-    showWelcomeOverlay.value = true
+  if (showWelcomeOverlay.value) {
     const cleanQuery = { ...route.query }
     delete cleanQuery.welcome
     router.replace({ path: route.path, query: cleanQuery })
 
     setTimeout(() => {
       showWelcomeOverlay.value = false
-    }, 1500)
+    }, 1450)
   }
 })
 
