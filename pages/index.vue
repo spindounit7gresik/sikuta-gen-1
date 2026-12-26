@@ -31,16 +31,17 @@
           </svg>
         </button>
 
-        <!-- SAVE / DOCUMENT BUTTON -->
+        <!-- DATA MASTER SPREADSHEET (BOOK) BUTTON -->
         <button
-          @click="handleSave"
+          @click="openDataMasterSheet"
           type="button"
           class="w-8 h-8 rounded border flex items-center justify-center transition-all cursor-pointer hover:bg-red-50/40"
           :style="{ borderColor: '#fca5a5', color: '#e53935', backgroundColor: 'var(--color-surface-elevated)' }"
-          title="Simpan Pilihan"
+          title="Buka Data Master (Google Sheets)"
+          aria-label="Buka Data Master (Google Sheets)"
         >
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
           </svg>
         </button>
 
@@ -516,11 +517,12 @@
       </button>
 
       <button
-        @click="handleSave"
+        @click="openDataMasterSheet"
         type="button"
         class="w-13 h-13 rounded-full text-white shadow-lg flex items-center justify-center active:scale-95 transition-transform cursor-pointer"
         style="background-color: #E53935;"
-        aria-label="Simpan Pilihan"
+        title="Buka Data Master (Google Sheets)"
+        aria-label="Buka Data Master (Google Sheets)"
       >
         <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24">
           <path d="M18 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zM6 4h5v8l-2.5-1.5L6 12V4z" />
@@ -663,10 +665,17 @@ const showToast = (msg: string) => {
 }
 
 const KARTU_STOK_DRIVE_URL = 'https://drive.google.com/drive/folders/1pdheFoTU5cmhc9eOkcDcP4FgTguJCU3e'
+const DATA_MASTER_SHEET_URL = 'https://docs.google.com/spreadsheets/d/1I3qUfC0nUgFfQ9Timv6Q4BR5YvR2HDCCINsL5oeddp8/edit?gid=1435857518#gid=1435857518'
 
 const openKartuStokDrive = () => {
   if (import.meta.client) {
     window.open(KARTU_STOK_DRIVE_URL, '_blank', 'noopener,noreferrer')
+  }
+}
+
+const openDataMasterSheet = () => {
+  if (import.meta.client) {
+    window.open(DATA_MASTER_SHEET_URL, '_blank', 'noopener,noreferrer')
   }
 }
 
