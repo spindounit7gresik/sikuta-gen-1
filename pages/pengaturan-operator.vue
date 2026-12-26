@@ -44,7 +44,7 @@
             </label>
             <input 
               v-model="inputPass"
-              type="text"
+              type="password"
               class="appsheet-input"
               placeholder="Masukkan password operator"
               @input="updateComputedOperator"
@@ -107,7 +107,7 @@
               :key="op.id"
               class="p-2.5 rounded border transition-colors cursor-pointer"
               :style="{ borderColor: 'var(--color-border-primary)', backgroundColor: 'var(--color-surface-secondary)' }"
-              @click="quickSelectOperator(op.name, op.pass)"
+              @click="selectedNameInput = op.name; updateComputedOperator()"
             >
               <div class="font-medium" :style="{ color: 'var(--color-text-primary)' }">{{ op.name }}</div>
               <div class="text-[11px]" :style="{ color: 'var(--color-text-tertiary)' }">{{ op.role }} • {{ op.plant }}</div>

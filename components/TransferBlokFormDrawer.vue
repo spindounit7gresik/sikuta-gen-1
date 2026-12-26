@@ -99,23 +99,38 @@
           </div>
         </div>
 
-        <!-- BLOK PENERIMA -->
-        <div>
-          <label class="block text-xs mb-1.5" :style="{ color: 'var(--color-text-tertiary)' }">
-            Blok Penerima<span style="color: #E53935;">*</span>
-          </label>
-          <input
-            v-model="form.targetBlok"
-            type="text"
-            required
-            placeholder="Contoh: B2, C3, H3, L2"
-            class="w-full px-3.5 py-2.5 border rounded text-sm outline-none uppercase"
-            :style="{
-              borderColor: 'var(--color-border-primary)',
-              backgroundColor: 'var(--color-surface-elevated)',
-              color: 'var(--color-text-primary)'
-            }"
-          />
+        <!-- BLOK PENERIMA & SLOC TUJUAN -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs mb-1.5" :style="{ color: 'var(--color-text-tertiary)' }">
+              Blok Penerima<span style="color: #E53935;">*</span>
+            </label>
+            <select
+              v-model="form.targetBlok"
+              class="appsheet-input cursor-pointer font-semibold"
+            >
+              <option v-for="b in bloks" :key="b" :value="b">{{ b }}</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-xs mb-1.5" :style="{ color: 'var(--color-text-tertiary)' }">
+              SLOC Kartu Stok Tujuan
+            </label>
+            <div
+              class="px-3.5 py-2.5 rounded-xl border font-mono text-sm font-bold flex items-center justify-between"
+              :style="{
+                backgroundColor: 'var(--color-surface-secondary)',
+                borderColor: 'var(--color-border-primary)',
+                color: 'var(--color-text-primary)'
+              }"
+            >
+              <span>{{ computeNewSloc(form.targetGudang, form.targetBlok) }}</span>
+              <span class="text-[10px] font-sans font-normal" :style="{ color: 'var(--color-text-tertiary)' }">
+                GD {{ form.targetGudang }} • {{ form.targetBlok }}
+              </span>
+            </div>
+          </div>
         </div>
 
         <!-- JUMLAH (STEPPER - / +) -->
@@ -233,6 +248,9 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import type { InventoryItem } from '~/types/inventory'
+import { ALL_BLOKS, computeNewSloc } from '~/composables/useMasterData'
+
+const bloks = ALL_BLOKS
 
 const props = defineProps<{
   item: InventoryItem

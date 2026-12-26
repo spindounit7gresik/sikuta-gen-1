@@ -18,10 +18,32 @@
  * ============================================================================
  */
 
-const SIKUTA_APP_URL = 'https://sikuta-gen-1.pages.dev'; // Ganti dengan URL Cloudflare Pages Anda
+const SIKUTA_APP_URL = 'https://sikuta-gen-1.pages.dev'; // URL Cloudflare Pages Anda
 const BACKUP_API_KEY = 'sikuta-backup-secret-2026';      // Samakan dengan BACKUP_API_KEY di Cloudflare Pages
-const NAMA_SHEET_REKAP_MUATAN = 'Rekap Muatan';        // Sesuaikan jika nama tab sheet berbeda
-const NAMA_SHEET_STATUS_STOK = 'Rekap Status Stok';    // Sesuaikan jika nama tab sheet berbeda
+const MASTER_SPREADSHEET_ID = '1OBb9aFpQz2cFvoI5D-yj5Mj92lFP0WBdVIgAAQ6QBiI'; // Spreadsheet DATA Produk & DATA Customer
+const NAMA_SHEET_REKAP_MUATAN = 'Rekap Muatan';
+const NAMA_SHEET_STATUS_STOK = 'Rekap Status Stok';
+const NAMA_SHEET_CUSTOMER = 'DATA Customer';
+
+function backupCustomerBaruJikaBelumAda(namaCustomer) {
+  if (!namaCustomer || !MASTER_SPREADSHEET_ID) return;
+  try {
+    const masterSs = SpreadsheetApp.openById(MASTER_SPREADSHEET_ID);
+    const custSheet = masterSs.getSheetByName(NAMA_SHEET_CUSTOMER);
+    if (!custSheet) return;
+    const vals = custSheet.getDataRange().getValues();
+    const target = String(namaCustomer).trim().toUpperCase();
+    for (let i = 1; i < vals.length; i++) {
+      if (String(vals[i][1] || '').trim().toUpperCase() === target) {
+        return; // Sudah ada
+      }
+    }
+    const newId = Utilities.getUuid().slice(0, 8);
+    custSheet.appendRow([newId, String(namaCustomer).trim()]);
+  } catch (err) {
+    Logger.log('Backup customer notice: ' + err);
+  }
+}
 
 /**
  * Menerima transaksi baru dari SIKUTA GEN 1 (Muat / Penerimaan / Transfer Blok / Opname)
@@ -64,6 +86,9 @@ function doPost(e) {
       perubahan,
       data.sloc || ''
     ]);
+
+    // Otomatis backup nama PT / Customer baru ke spreadsheet DATA Customer
+    backupCustomerBaruJikaBelumAda(data.notes);
 
     return ContentService.createTextOutput(JSON.stringify({ ok: true }))
       .setMimeType(ContentService.MimeType.JSON);

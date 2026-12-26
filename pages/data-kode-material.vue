@@ -480,17 +480,11 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { useMasterData, type MasterProduct } from '~/composables/useMasterData'
 
-interface MaterialMaster {
-  kodeProduk: string
-  namaMudah: string
-  jenis: string
-  deskripsi: string
-  ukuran: string
-  kelas: string
-  pengerjaan: string
-  diameter: string
-}
+type MaterialMaster = MasterProduct
+
+const { masterProducts, loadMasterData, addCustomProduct } = useMasterData()
 
 const searchQuery = ref('')
 const selectedKode = ref<string | null>(null)
@@ -498,7 +492,7 @@ const showEditDrawer = ref(false)
 const isCreating = ref(false)
 const toastMessage = ref('')
 
-const materials = ref<MaterialMaster[]>([])
+const materials = masterProducts
 
 const filteredMaterials = computed(() => {
   const q = searchQuery.value.trim().toLowerCase()
@@ -643,20 +637,8 @@ const resetSplitWidth = () => {
   leftPaneWidth.value = 58
 }
 
-onMounted(() => {
-  if (import.meta.client) {
-    const saved = localStorage.getItem('sikuta_kode_materials')
-    if (saved) {
-      try {
-        const parsed = JSON.parse(saved)
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          materials.value = parsed
-        }
-      } catch (e) {
-        console.error(e)
-      }
-    }
-  }
+onMounted(async () => {
+  await loadMasterData()
 })
 
 onUnmounted(() => {

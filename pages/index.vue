@@ -549,6 +549,7 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useWarehouse } from '~/composables/useWarehouse'
 import { useOperator } from '~/composables/useOperator'
+import { ALL_BLOKS, useMasterData } from '~/composables/useMasterData'
 import type { InventoryItem } from '~/types/inventory'
 
 const {
@@ -620,7 +621,8 @@ const resetSplitWidth = () => {
   }
 }
 
-const bloks = ['A1', 'A2', 'B1', 'B2', 'B3', 'B4', 'C1', 'C2', 'D1', 'D2']
+const bloks = ALL_BLOKS
+const { loadMasterData } = useMasterData()
 
 const totalAllStock = computed(() => {
   return items.value.reduce((sum, item) => sum + Number(item.current_stock || 0), 0)
