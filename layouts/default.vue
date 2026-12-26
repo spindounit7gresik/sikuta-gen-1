@@ -509,11 +509,46 @@
         </div>
       </aside>
 
-      <!-- MAIN CONTENT VIEW (adds bottom padding on mobile for fixed bottom nav) -->
+      <!-- MAIN CONTENT VIEW (adds bottom padding on mobile for fixed bottom nav + pull-to-refresh) -->
       <main
-        class="flex-1 flex flex-col min-w-0 min-h-0 overflow-y-auto transition-colors duration-300 pb-[64px] md:pb-0"
+        ref="mainScrollRef"
+        @touchstart.passive="onPtrTouchStart"
+        @touchmove.passive="onPtrTouchMove"
+        @touchend="onPtrTouchEnd"
+        class="relative flex-1 flex flex-col min-w-0 min-h-0 overflow-y-auto transition-colors duration-300 pb-[64px] md:pb-0"
         :style="{ backgroundColor: 'var(--color-surface-primary)' }"
       >
+        <!-- PULL-TO-REFRESH INDICATOR (MOBILE / ANDROID APP) -->
+        <div
+          v-if="ptrDistance > 8 || ptrRefreshing"
+          class="md:hidden pointer-events-none flex items-center justify-center overflow-hidden transition-all duration-150 flex-shrink-0"
+          :style="{ height: `${ptrRefreshing ? 52 : Math.min(ptrDistance, 76)}px` }"
+        >
+          <div
+            class="flex items-center gap-2 px-3.5 py-1.5 rounded-full shadow-md border text-xs font-medium"
+            :style="{
+              backgroundColor: 'var(--color-surface-elevated)',
+              borderColor: 'var(--color-border-primary)',
+              color: ptrDistance >= PTR_THRESHOLD || ptrRefreshing ? '#E53935' : 'var(--color-text-secondary)'
+            }"
+          >
+            <svg
+              class="w-4 h-4 transition-transform"
+              :class="{ 'animate-spin': ptrRefreshing }"
+              :style="!ptrRefreshing ? { transform: `rotate(${Math.min(ptrDistance * 3.5, 360)}deg)` } : undefined"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.2"
+              viewBox="0 0 24 24"
+            >
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 11-2.64-6.36L21 8m0-5v5h-5" />
+            </svg>
+            <span>
+              {{ ptrRefreshing ? 'Memperbarui data...' : ptrDistance >= PTR_THRESHOLD ? 'Lepaskan untuk refresh' : 'Tarik untuk refresh' }}
+            </span>
+          </div>
+        </div>
+
         <slot />
       </main>
     </div>
@@ -586,6 +621,44 @@
       </div>
     </nav>
 
+    <!-- ==================== GLOBAL SAVE / ERROR TOAST STACK (WEB & ANDROID) ==================== -->
+    <div class="fixed top-16 left-3 right-3 md:left-auto md:right-5 md:w-96 z-[9999] flex flex-col gap-2 pointer-events-none">
+      <transition-group
+        enter-active-class="transition duration-200 ease-out"
+        enter-from-class="opacity-0 -translate-y-2 scale-95"
+        enter-to-class="opacity-100 translate-y-0 scale-100"
+        leave-active-class="transition duration-150 ease-in"
+        leave-from-class="opacity-100 translate-y-0 scale-100"
+        leave-to-class="opacity-0 -translate-y-2 scale-95"
+      >
+        <div
+          v-for="t in toasts"
+          :key="t.id"
+          class="pointer-events-auto px-4 py-3 rounded-xl shadow-xl border text-xs sm:text-sm font-medium flex items-start justify-between gap-3"
+          :style="t.type === 'success'
+            ? { backgroundColor: '#15803d', borderColor: '#166534', color: '#ffffff' }
+            : t.type === 'error'
+              ? { backgroundColor: '#dc2626', borderColor: '#991b1b', color: '#ffffff' }
+              : { backgroundColor: '#1f2937', borderColor: '#374151', color: '#ffffff' }"
+        >
+          <div class="flex items-start gap-2.5 min-w-0">
+            <span class="font-bold flex-shrink-0 mt-0.5">
+              {{ t.type === 'success' ? '✓' : t.type === 'error' ? '⚠' : 'ℹ' }}
+            </span>
+            <span class="break-words leading-snug">{{ t.message }}</span>
+          </div>
+          <button
+            @click="removeToast(t.id)"
+            type="button"
+            class="text-white/80 hover:text-white flex-shrink-0 cursor-pointer"
+            aria-label="Tutup notifikasi"
+          >
+            ✕
+          </button>
+        </div>
+      </transition-group>
+    </div>
+
     <!-- ==================== MOBILE TOAST NOTIFICATION ==================== -->
     <transition
       enter-active-class="transition duration-200 ease-out"
@@ -655,6 +728,7 @@ import { useWarehouse } from '~/composables/useWarehouse'
 import { useDatabase } from '~/composables/useDatabase'
 import { useTheme } from '~/composables/useTheme'
 import { usePwa } from '~/composables/usePwa'
+import { useToast } from '~/composables/useToast'
 
 const route = useRoute()
 const { activeOperator } = useOperator()
@@ -662,6 +736,62 @@ const { isSyncing, initStore } = useWarehouse()
 const { isConnected } = useDatabase()
 const { themeMode, toggleTheme } = useTheme()
 const { promptInstall } = usePwa()
+const { toasts, removeToast } = useToast()
+
+// PULL-TO-REFRESH STATE (MOBILE & ANDROID APK)
+const PTR_THRESHOLD = 68
+const mainScrollRef = ref<HTMLElement | null>(null)
+const ptrStartY = ref<number | null>(null)
+const ptrDistance = ref(0)
+const ptrRefreshing = ref(false)
+
+const isAtScrollTop = (target: EventTarget | null): boolean => {
+  let el = target as HTMLElement | null
+  while (el && el !== mainScrollRef.value) {
+    if (el.scrollTop > 0) return false
+    el = el.parentElement
+  }
+  return (mainScrollRef.value?.scrollTop || 0) <= 0
+}
+
+const onPtrTouchStart = (e: TouchEvent) => {
+  if (ptrRefreshing.value || e.touches.length !== 1) return
+  if (isAtScrollTop(e.target)) {
+    ptrStartY.value = e.touches[0].clientY
+    ptrDistance.value = 0
+  } else {
+    ptrStartY.value = null
+  }
+}
+
+const onPtrTouchMove = (e: TouchEvent) => {
+  if (ptrStartY.value === null || ptrRefreshing.value || e.touches.length !== 1) return
+  const dy = e.touches[0].clientY - ptrStartY.value
+  if (dy > 0) {
+    ptrDistance.value = Math.min(90, Math.round(dy * 0.5))
+  } else {
+    ptrStartY.value = null
+    ptrDistance.value = 0
+  }
+}
+
+const onPtrTouchEnd = async () => {
+  if (ptrStartY.value === null) return
+  const shouldRefresh = ptrDistance.value >= PTR_THRESHOLD
+  ptrStartY.value = null
+
+  if (shouldRefresh && !ptrRefreshing.value) {
+    ptrRefreshing.value = true
+    try {
+      await initStore(true)
+    } finally {
+      ptrRefreshing.value = false
+      ptrDistance.value = 0
+    }
+  } else {
+    ptrDistance.value = 0
+  }
+}
 
 // DESKTOP SIDEBAR STATE
 const isSidebarExpanded = ref(true)
@@ -696,8 +826,7 @@ const cycleTheme = () => {
 }
 
 const triggerSync = async () => {
-  await initStore()
-  showToast('Data berhasil disinkronisasi')
+  await initStore(true)
 }
 
 const handleShareApp = async () => {

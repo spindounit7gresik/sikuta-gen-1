@@ -8,6 +8,7 @@ import type {
   StockOpname
 } from '~/types/inventory'
 import { useDatabase } from './useDatabase'
+import { useToast } from './useToast'
 
 // STATE STORAGE (Kosong secara default — diisi dari Neon PostgreSQL atau input/import pengguna)
 const warehouses = ref<Warehouse[]>([])
@@ -19,15 +20,26 @@ const opnames = ref<StockOpname[]>([])
 const isLoaded = ref(false)
 const isSyncing = ref(false)
 
+function extractErrorMessage(err: any, fallback: string): string {
+  return (
+    err?.data?.statusMessage ||
+    err?.data?.message ||
+    err?.statusMessage ||
+    err?.message ||
+    fallback
+  )
+}
+
 export const useWarehouse = () => {
   const { isConnected, checkConnection } = useDatabase()
+  const { showSuccess, showError, showInfo } = useToast()
 
-  // Initialize and load
-  const initStore = async () => {
-    if (isLoaded.value) return
+  // Initialize and load (pass force=true for Pull-to-Refresh or manual Sync button)
+  const initStore = async (force = false) => {
+    if (isLoaded.value && !force) return
 
-    // Try localStorage fallback first for offline state persistence
-    if (import.meta.client) {
+    // Load localStorage fallback on initial boot
+    if (import.meta.client && !isLoaded.value) {
       const localItems = localStorage.getItem('sikuta_items')
       if (localItems) {
         try {
@@ -65,9 +77,20 @@ export const useWarehouse = () => {
         if (res?.categories) categories.value = res.categories
         if (res?.suppliers) suppliers.value = res.suppliers
         if (res?.transactions) transactions.value = res.transactions
+        persistLocal()
+
+        if (force) {
+          showSuccess('Data berhasil diperbarui dari database Neon!')
+        }
+      } else if (force) {
+        showError(`Database Neon belum terhubung: ${health.message || 'Cek DATABASE_URL'}`)
       }
-    } catch (err) {
+    } catch (err: any) {
+      const msg = extractErrorMessage(err, 'Gagal mengambil data dari server')
       console.warn('Neon fetch notice, running in memory/localStorage fallback:', err)
+      if (force) {
+        showError(`Gagal sinkronisasi: ${msg}`)
+      }
     } finally {
       isSyncing.value = false
     }
@@ -97,9 +120,14 @@ export const useWarehouse = () => {
     if (isConnected.value) {
       try {
         await $fetch('/api/items', { method: 'POST', body: item })
-      } catch (e) {
+        showSuccess(`Barang "${item.name || item.sku}" sudah tersimpan ke Neon!`)
+      } catch (e: any) {
+        const msg = extractErrorMessage(e, 'Gagal menyimpan barang ke Neon PostgreSQL')
         console.error('Neon item insert error:', e)
+        showError(`Error simpan barang: ${msg}`)
       }
+    } else {
+      showInfo(`Barang "${item.name || item.sku}" sudah tersimpan (mode lokal)`)
     }
     return item
   }
@@ -120,9 +148,14 @@ export const useWarehouse = () => {
             method: 'PATCH',
             body: updatedData
           })
-        } catch (e) {
+          showSuccess('Perubahan barang sudah tersimpan!')
+        } catch (e: any) {
+          const msg = extractErrorMessage(e, 'Gagal memperbarui barang di Neon')
           console.error('Neon item update error:', e)
+          showError(`Error update barang: ${msg}`)
         }
+      } else {
+        showInfo('Perubahan barang sudah tersimpan (mode lokal)')
       }
     }
   }
@@ -134,9 +167,14 @@ export const useWarehouse = () => {
     if (isConnected.value) {
       try {
         await $fetch(`/api/items/${encodeURIComponent(id)}`, { method: 'DELETE' })
-      } catch (e) {
+        showSuccess('Data barang berhasil dihapus!')
+      } catch (e: any) {
+        const msg = extractErrorMessage(e, 'Gagal menghapus barang di Neon')
         console.error('Neon item delete error:', e)
+        showError(`Error hapus barang: ${msg}`)
       }
+    } else {
+      showInfo('Data barang berhasil dihapus (mode lokal)')
     }
   }
 
@@ -173,9 +211,14 @@ export const useWarehouse = () => {
     if (isConnected.value) {
       try {
         await $fetch('/api/transactions', { method: 'POST', body: trx })
-      } catch (e) {
+        showSuccess(`Transaksi ${trx.transaction_type} sudah tersimpan ke Neon!`)
+      } catch (e: any) {
+        const msg = extractErrorMessage(e, 'Gagal mencatat transaksi ke Neon')
         console.error('Neon trx insert error:', e)
+        showError(`Error transaksi: ${msg}`)
       }
+    } else {
+      showInfo(`Transaksi ${trx.transaction_type} sudah tersimpan (mode lokal)`)
     }
 
     return trx
