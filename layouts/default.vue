@@ -196,7 +196,7 @@
               : { backgroundColor: 'var(--color-surface-secondary)', color: 'var(--color-text-tertiary)', borderColor: 'var(--color-border-primary)' }"
           >
             <span class="w-1.5 h-1.5 rounded-full" :class="isSyncing ? 'bg-amber-500 animate-ping' : isConnected ? 'bg-emerald-500' : 'bg-gray-400'" />
-            <span>{{ isSyncing ? 'Menyinkronkan...' : isConnected ? 'Online • Neon' : 'Mode Lokal' }}</span>
+            <span>{{ isSyncing ? 'Menyinkronkan...' : isConnected ? (lastSyncedAt ? `Auto-Sync • ${lastSyncedAt}` : 'Auto-Sync • Neon') : 'Mode Lokal' }}</span>
           </span>
 
           <div
@@ -811,7 +811,7 @@ import { useAuth } from '~/composables/useAuth'
 const route = useRoute()
 const router = useRouter()
 const { activeOperator } = useOperator()
-const { isSyncing, initStore } = useWarehouse()
+const { isSyncing, lastSyncedAt, initStore, startAutoSync } = useWarehouse()
 const { isConnected } = useDatabase()
 const { themeMode, toggleTheme } = useTheme()
 const { promptInstall } = usePwa()
@@ -877,6 +877,9 @@ const onPtrTouchEnd = async () => {
 const showWelcomeOverlay = ref(route.query.welcome === '1')
 
 onMounted(() => {
+  // Aktifkan sinkronisasi otomatis secara global (langsung sync saat dibuka, saat ganti tab/HP, & tiap 25 detik)
+  startAutoSync()
+
   if (showWelcomeOverlay.value) {
     const cleanQuery = { ...route.query }
     delete cleanQuery.welcome

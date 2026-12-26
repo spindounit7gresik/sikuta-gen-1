@@ -465,7 +465,7 @@ interface OpnameRow {
   operator: string
 }
 
-const { items, opnames, initStore, updateItem, addTransaction } = useWarehouse()
+const { items, opnames, initStore, scheduleSilentSync, updateItem, addTransaction } = useWarehouse()
 const { activeOperator } = useOperator()
 const { showSuccess, showError } = useToast()
 
@@ -584,6 +584,7 @@ const saveSelectedOpname = async () => {
       }
     })
     showSuccess(`Data opname ${selectedRow.value.sku} sudah tersimpan ke Neon! (Selisih: ${liveSelisih.value})`)
+    scheduleSilentSync()
   } catch (err: any) {
     showError(`Gagal menyimpan opname: ${err?.data?.statusMessage || err?.message || 'Error server'}`)
   }

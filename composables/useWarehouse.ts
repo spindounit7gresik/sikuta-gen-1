@@ -10,7 +10,7 @@ import type {
 import { useDatabase } from './useDatabase'
 import { useToast } from './useToast'
 
-// STATE STORAGE (Kosong secara default — diisi dari Neon PostgreSQL atau input/import pengguna)
+// STATE STORAGE (Kosong secara default — diisi dari Neon PostgreSQL)
 const warehouses = ref<Warehouse[]>([])
 const categories = ref<Category[]>([])
 const suppliers = ref<Supplier[]>([])
@@ -19,6 +19,15 @@ const transactions = ref<StockTransaction[]>([])
 const opnames = ref<StockOpname[]>([])
 const isLoaded = ref(false)
 const isSyncing = ref(false)
+const lastSyncedAt = ref<string>('')
+
+let autoSyncStarted = false
+let syncDebounceTimer: ReturnType<typeof setTimeout> | null = null
+let activeSyncPromise: Promise<void> | null = null
+
+const SCHEMA_STORAGE_KEY = 'sikuta_schema_version'
+const CURRENT_SCHEMA_VERSION = 'v2-sikuta-real'
+const AUTO_SYNC_INTERVAL_MS = 25000 // 25 detik saat tab/aplikasi aktif (hemat kuota Neon saat ditutup)
 
 function extractErrorMessage(err: any, fallback: string): string {
   return (
@@ -34,94 +43,159 @@ export const useWarehouse = () => {
   const { isConnected, checkConnection } = useDatabase()
   const { showSuccess, showError, showInfo } = useToast()
 
-const SCHEMA_STORAGE_KEY = 'sikuta_schema_version'
-const CURRENT_SCHEMA_VERSION = 'v2-sikuta-real'
-
-  // Initialize and load (pass force=true for Pull-to-Refresh or manual Sync button)
-  const initStore = async (force = false) => {
-    if (isLoaded.value && !force) return
-
-    // Purge any legacy v1 dummy/test localStorage cache automatically
-    if (import.meta.client) {
-      const savedVer = localStorage.getItem(SCHEMA_STORAGE_KEY)
-      if (savedVer !== CURRENT_SCHEMA_VERSION) {
-        localStorage.removeItem('sikuta_items')
-        localStorage.removeItem('sikuta_transactions')
-        localStorage.removeItem('sikuta_opname_rows')
-        localStorage.setItem(SCHEMA_STORAGE_KEY, CURRENT_SCHEMA_VERSION)
-        items.value = []
-        transactions.value = []
-        opnames.value = []
-      }
-    }
-
-    // Load localStorage fallback on initial boot
-    if (import.meta.client && !isLoaded.value) {
-      const localItems = localStorage.getItem('sikuta_items')
-      if (localItems) {
-        try {
-          items.value = JSON.parse(localItems)
-        } catch (e) {
-          console.error(e)
-        }
-      }
-      const localTransactions = localStorage.getItem('sikuta_transactions')
-      if (localTransactions) {
-        try {
-          transactions.value = JSON.parse(localTransactions)
-        } catch (e) {
-          console.error(e)
-        }
-      }
-    }
-
-    // Check Neon PostgreSQL connection & fetch live data via Nuxt Server API
-    try {
-      isSyncing.value = true
-      const health = await checkConnection()
-      if (health.connected) {
-        const res = await $fetch<{
-          configured: boolean
-          warehouses: Warehouse[]
-          categories: Category[]
-          suppliers: Supplier[]
-          items: InventoryItem[]
-          transactions: StockTransaction[]
-          opnames?: any[]
-        }>('/api/warehouse/init')
-
-        if (res?.items) items.value = res.items
-        if (res?.warehouses) warehouses.value = res.warehouses
-        if (res?.categories) categories.value = res.categories
-        if (res?.suppliers) suppliers.value = res.suppliers
-        if (res?.transactions) transactions.value = res.transactions
-        if (res?.opnames) opnames.value = res.opnames as any
-        persistLocal()
-
-        if (force) {
-          showSuccess('Data berhasil diperbarui dari database Neon!')
-        }
-      } else if (force) {
-        showError(`Database Neon belum terhubung: ${health.message || 'Cek DATABASE_URL'}`)
-      }
-    } catch (err: any) {
-      const msg = extractErrorMessage(err, 'Gagal mengambil data dari server')
-      console.warn('Neon fetch notice, running in memory/localStorage fallback:', err)
-      if (force) {
-        showError(`Gagal sinkronisasi: ${msg}`)
-      }
-    } finally {
-      isSyncing.value = false
-    }
-
-    isLoaded.value = true
-  }
-
   const persistLocal = () => {
     if (import.meta.client) {
       localStorage.setItem('sikuta_items', JSON.stringify(items.value))
       localStorage.setItem('sikuta_transactions', JSON.stringify(transactions.value))
     }
+  }
+
+  // Initialize and load (force=true for manual refresh/auto-sync; silent=true suppresses toast)
+  const initStore = async (force = false, silent = false) => {
+    if (isLoaded.value && !force) return
+    if (activeSyncPromise) return activeSyncPromise
+
+    const run = async () => {
+      // Purge any legacy v1 dummy/test localStorage cache automatically
+      if (import.meta.client) {
+        const savedVer = localStorage.getItem(SCHEMA_STORAGE_KEY)
+        if (savedVer !== CURRENT_SCHEMA_VERSION) {
+          localStorage.removeItem('sikuta_items')
+          localStorage.removeItem('sikuta_transactions')
+          localStorage.removeItem('sikuta_opname_rows')
+          localStorage.setItem(SCHEMA_STORAGE_KEY, CURRENT_SCHEMA_VERSION)
+          items.value = []
+          transactions.value = []
+          opnames.value = []
+        }
+      }
+
+      // Load localStorage fallback on initial boot
+      if (import.meta.client && !isLoaded.value) {
+        const localItems = localStorage.getItem('sikuta_items')
+        if (localItems) {
+          try {
+            items.value = JSON.parse(localItems)
+          } catch (e) {
+            console.error(e)
+          }
+        }
+        const localTransactions = localStorage.getItem('sikuta_transactions')
+        if (localTransactions) {
+          try {
+            transactions.value = JSON.parse(localTransactions)
+          } catch (e) {
+            console.error(e)
+          }
+        }
+      }
+
+      // Check Neon PostgreSQL connection & fetch live data via Nuxt Server API
+      try {
+        isSyncing.value = true
+        const health = await checkConnection()
+        if (health.connected) {
+          const res = await $fetch<{
+            configured: boolean
+            warehouses: Warehouse[]
+            categories: Category[]
+            suppliers: Supplier[]
+            items: InventoryItem[]
+            transactions: StockTransaction[]
+            opnames?: any[]
+          }>('/api/warehouse/init')
+
+          if (res?.items) items.value = res.items
+          if (res?.warehouses) warehouses.value = res.warehouses
+          if (res?.categories) categories.value = res.categories
+          if (res?.suppliers) suppliers.value = res.suppliers
+          if (res?.transactions) transactions.value = res.transactions
+          if (res?.opnames) opnames.value = res.opnames as any
+          persistLocal()
+          lastSyncedAt.value = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+
+          if (force && !silent) {
+            showSuccess('Data berhasil diperbarui dari database Neon!')
+          }
+        } else if (force && !silent) {
+          showError(`Database Neon belum terhubung: ${health.message || 'Cek DATABASE_URL'}`)
+        }
+      } catch (err: any) {
+        const msg = extractErrorMessage(err, 'Gagal mengambil data dari server')
+        console.warn('Neon fetch notice, running in memory/localStorage fallback:', err)
+        if (force && !silent) {
+          showError(`Gagal sinkronisasi: ${msg}`)
+        }
+      } finally {
+        isSyncing.value = false
+        isLoaded.value = true
+      }
+    }
+
+    activeSyncPromise = run().finally(() => {
+      activeSyncPromise = null
+    })
+    return activeSyncPromise
+  }
+
+  // Debounced silent sync after any write so multiple chained writes trigger 1 clean Neon refresh
+  const scheduleSilentSync = (delayMs = 500) => {
+    if (!import.meta.client) return
+    if (syncDebounceTimer) clearTimeout(syncDebounceTimer)
+    syncDebounceTimer = setTimeout(() => {
+      syncDebounceTimer = null
+      initStore(true, true)
+    }, delayMs)
+  }
+
+  // Start automatic background sync (active-tab polling + window focus + visibility + online + cross-tab)
+  const startAutoSync = () => {
+    if (!import.meta.client || autoSyncStarted) return
+    autoSyncStarted = true
+
+    // Initial sync immediately
+    initStore(true, true)
+
+    // Auto-sync when user returns to app/tab or internet reconnects
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') {
+        initStore(true, true)
+      }
+    })
+    window.addEventListener('focus', () => {
+      initStore(true, true)
+    })
+    window.addEventListener('online', () => {
+      initStore(true, true)
+    })
+
+    // Sync across open browser tabs instantly
+    window.addEventListener('storage', (e) => {
+      if (e.key === 'sikuta_items' && e.newValue) {
+        try {
+          items.value = JSON.parse(e.newValue)
+        } catch {}
+      }
+      if (e.key === 'sikuta_transactions' && e.newValue) {
+        try {
+          transactions.value = JSON.parse(e.newValue)
+        } catch {}
+      }
+    })
+
+    // Periodic silent sync only while app is open & visible
+    setInterval(() => {
+      if (document.visibilityState === 'visible' && navigator.onLine && !isSyncing.value) {
+        initStore(true, true)
+      }
+    }, AUTO_SYNC_INTERVAL_MS)
+  }
+
+  // Ensure connection status is known before writing
+  const ensureConnectedForWrite = async () => {
+    if (isConnected.value) return true
+    const health = await checkConnection()
+    return Boolean(health.connected)
   }
 
   // --- ITEM ACTIONS ---
@@ -134,13 +208,20 @@ const CURRENT_SCHEMA_VERSION = 'v2-sikuta-real'
       updated_at: new Date().toISOString()
     }
 
-    items.value.unshift(item)
+    const existingIdx = items.value.findIndex(i => i.id === computedKey)
+    if (existingIdx !== -1) {
+      items.value[existingIdx] = item
+    } else {
+      items.value.unshift(item)
+    }
     persistLocal()
 
-    if (isConnected.value) {
+    const onlineDb = await ensureConnectedForWrite()
+    if (onlineDb) {
       try {
         await $fetch('/api/items', { method: 'POST', body: item })
         showSuccess(`Barang "${item.name || item.sku}" sudah tersimpan ke Neon!`)
+        scheduleSilentSync()
       } catch (e: any) {
         const msg = extractErrorMessage(e, 'Gagal menyimpan barang ke Neon PostgreSQL')
         console.error('Neon item insert error:', e)
@@ -162,13 +243,15 @@ const CURRENT_SCHEMA_VERSION = 'v2-sikuta-real'
       }
       persistLocal()
 
-      if (isConnected.value) {
+      const onlineDb = await ensureConnectedForWrite()
+      if (onlineDb) {
         try {
           await $fetch(`/api/items/${encodeURIComponent(id)}`, {
             method: 'PATCH',
             body: updatedData
           })
           showSuccess('Perubahan barang sudah tersimpan!')
+          scheduleSilentSync()
         } catch (e: any) {
           const msg = extractErrorMessage(e, 'Gagal memperbarui barang di Neon')
           console.error('Neon item update error:', e)
@@ -184,10 +267,12 @@ const CURRENT_SCHEMA_VERSION = 'v2-sikuta-real'
     items.value = items.value.filter(i => i.id !== id)
     persistLocal()
 
-    if (isConnected.value) {
+    const onlineDb = await ensureConnectedForWrite()
+    if (onlineDb) {
       try {
         await $fetch(`/api/items/${encodeURIComponent(id)}`, { method: 'DELETE' })
         showSuccess('Data barang berhasil dihapus!')
+        scheduleSilentSync()
       } catch (e: any) {
         const msg = extractErrorMessage(e, 'Gagal menghapus barang di Neon')
         console.error('Neon item delete error:', e)
@@ -209,7 +294,7 @@ const CURRENT_SCHEMA_VERSION = 'v2-sikuta-real'
       created_at: new Date().toISOString()
     }
 
-    // Apply stock adjustments
+    // Apply stock adjustments optimistically
     if (trx.items && trx.items.length > 0) {
       trx.items.forEach(line => {
         const item = items.value.find(i => i.id === line.item_id)
@@ -228,10 +313,12 @@ const CURRENT_SCHEMA_VERSION = 'v2-sikuta-real'
     transactions.value.unshift(trx)
     persistLocal()
 
-    if (isConnected.value) {
+    const onlineDb = await ensureConnectedForWrite()
+    if (onlineDb) {
       try {
         await $fetch('/api/transactions', { method: 'POST', body: trx })
         showSuccess(`Transaksi ${trx.transaction_type} sudah tersimpan ke Neon!`)
+        scheduleSilentSync()
       } catch (e: any) {
         const msg = extractErrorMessage(e, 'Gagal mencatat transaksi ke Neon')
         console.error('Neon trx insert error:', e)
@@ -270,7 +357,10 @@ const CURRENT_SCHEMA_VERSION = 'v2-sikuta-real'
     opnames,
     isLoaded,
     isSyncing,
+    lastSyncedAt,
     initStore,
+    startAutoSync,
+    scheduleSilentSync,
     addItem,
     updateItem,
     deleteItem,
