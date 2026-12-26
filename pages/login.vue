@@ -1,47 +1,43 @@
 <template>
   <div
     class="relative min-h-dvh w-full flex flex-col items-center justify-center p-4 sm:p-6 overflow-hidden font-sans transition-colors duration-300"
-    :style="{ backgroundColor: isDark ? '#090d16' : '#f4f6f9' }"
+    :style="{ backgroundColor: 'var(--color-surface-secondary)' }"
   >
     <!-- SUBTLE INDUSTRIAL GRID & RADIAL GLOW BACKGROUND -->
     <div
-      class="pointer-events-none absolute inset-0 opacity-60"
-      :style="{
-        backgroundImage: isDark
-          ? 'radial-gradient(circle at 18% 15%, rgba(229,57,53,0.18), transparent 42%), radial-gradient(circle at 85% 85%, rgba(59,130,246,0.12), transparent 45%), linear-gradient(to right, rgba(255,255,255,0.03) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.03) 1px, transparent 1px)'
-          : 'radial-gradient(circle at 18% 15%, rgba(229,57,53,0.10), transparent 45%), radial-gradient(circle at 85% 85%, rgba(17,24,39,0.06), transparent 45%), linear-gradient(to right, rgba(17,24,39,0.04) 1px, transparent 1px), linear-gradient(to bottom, rgba(17,24,39,0.04) 1px, transparent 1px)',
-        backgroundSize: '100% 100%, 100% 100%, 36px 36px, 36px 36px'
-      }"
+      class="pointer-events-none absolute inset-0 opacity-60 login-bg-pattern"
     />
 
     <!-- TOP-RIGHT THEME SWITCHER -->
-    <div class="absolute top-4 right-4 sm:top-6 sm:right-6 z-20">
-      <button
-        @click="toggleTheme"
-        type="button"
-        class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full border text-xs font-medium backdrop-blur-md transition-all cursor-pointer shadow-xs hover:scale-[1.02]"
-        :style="{
-          backgroundColor: isDark ? 'rgba(30,41,59,0.75)' : 'rgba(255,255,255,0.85)',
-          borderColor: 'var(--color-border-primary)',
-          color: 'var(--color-text-secondary)'
-        }"
-      >
-        <svg v-if="isDark" class="w-3.5 h-3.5 text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
-        </svg>
-        <svg v-else class="w-3.5 h-3.5 text-slate-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
-        </svg>
-        <span>{{ isDark ? 'Terang' : 'Gelap' }}</span>
-      </button>
-    </div>
+    <ClientOnly>
+      <div class="absolute top-4 right-4 sm:top-6 sm:right-6 z-20" style="padding-top: env(safe-area-inset-top, 0px);">
+        <button
+          @click="toggleTheme"
+          type="button"
+          class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full border text-xs font-medium backdrop-blur-md transition-all cursor-pointer shadow-xs hover:scale-[1.02]"
+          :style="{
+            backgroundColor: 'var(--color-surface-elevated)',
+            borderColor: 'var(--color-border-primary)',
+            color: 'var(--color-text-secondary)'
+          }"
+        >
+          <svg v-if="isDark" class="w-3.5 h-3.5 text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+          </svg>
+          <svg v-else class="w-3.5 h-3.5 text-slate-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+          </svg>
+          <span>{{ isDark ? 'Terang' : 'Gelap' }}</span>
+        </button>
+      </div>
+    </ClientOnly>
 
     <!-- MAIN FLOATING CARD (CENTERED SINGLE-COLUMN MODERN DESIGN) -->
     <div
       class="relative z-10 w-full max-w-[430px] rounded-3xl overflow-hidden border shadow-[0_24px_60px_-15px_rgba(0,0,0,0.16)] backdrop-blur-xl transition-all"
       :style="{
-        backgroundColor: isDark ? 'rgba(15,23,42,0.92)' : 'rgba(255,255,255,0.96)',
-        borderColor: isDark ? 'rgba(148,163,184,0.16)' : 'rgba(17,24,39,0.08)'
+        backgroundColor: 'var(--color-surface-elevated)',
+        borderColor: 'var(--color-border-primary)'
       }"
     >
       <!-- TOP SIGNATURE SPINDO RED-CHARCOAL ACCENT STRIP -->
@@ -52,7 +48,7 @@
         <div class="flex flex-col items-center text-center">
           <div
             class="w-20 h-20 rounded-2xl bg-white p-2.5 flex items-center justify-center shadow-lg border mb-4"
-            :style="{ borderColor: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(229,57,53,0.14)' }"
+            :style="{ borderColor: 'var(--color-border-primary)' }"
           >
             <img src="/icon-192.png" alt="SPINDO" class="w-full h-full object-contain" />
           </div>
@@ -60,9 +56,9 @@
           <div
             class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold tracking-wider uppercase mb-3 border"
             :style="{
-              backgroundColor: isDark ? 'rgba(229,57,53,0.12)' : '#fef2f2',
-              borderColor: isDark ? 'rgba(229,57,53,0.28)' : '#fecaca',
-              color: isDark ? '#fca5a5' : '#b91c1c'
+              backgroundColor: 'var(--color-danger-bg)',
+              borderColor: 'var(--color-danger-border)',
+              color: 'var(--color-danger-text)'
             }"
           >
             <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
@@ -141,15 +137,15 @@
         <div
           class="mt-6 p-3.5 rounded-2xl border flex items-center gap-3"
           :style="{
-            backgroundColor: isDark ? 'rgba(30,41,59,0.55)' : '#f8fafc',
+            backgroundColor: 'var(--color-surface-secondary)',
             borderColor: 'var(--color-border-primary)'
           }"
         >
           <div
             class="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0"
             :style="{
-              backgroundColor: isDark ? 'rgba(229,57,53,0.16)' : '#fee2e2',
-              color: '#E53935'
+              backgroundColor: 'var(--color-danger-bg)',
+              color: 'var(--color-accent-text)'
             }"
           >
             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
@@ -246,3 +242,14 @@ const errorMessage = computed(() => {
   return 'Terjadi kendala saat memverifikasi akun Google. Silakan coba lagi.'
 })
 </script>
+
+<style scoped>
+.login-bg-pattern {
+  background-image:
+    radial-gradient(circle at 18% 15%, rgba(229, 57, 53, 0.12), transparent 45%),
+    radial-gradient(circle at 85% 85%, rgba(17, 24, 39, 0.06), transparent 45%),
+    linear-gradient(to right, rgba(148, 163, 184, 0.08) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(148, 163, 184, 0.08) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 36px 36px, 36px 36px;
+}
+</style>
