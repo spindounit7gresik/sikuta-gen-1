@@ -93,6 +93,15 @@ export interface StockTransaction {
   gudang?: string
   blok?: string
   sloc?: string
+  masuk?: number
+  keluar?: number
+  gambar?: string
+  verifikasi_kasie?: string
+  tanggal_verifikasi_kasie?: string
+  komentar_kasie?: string
+  verifikasi_kadep?: string
+  tanggal_verifikasi_kadep?: string
+  komentar_kadep?: string
   items?: StockTransactionItem[]
   source_warehouse?: Warehouse
   target_warehouse?: Warehouse

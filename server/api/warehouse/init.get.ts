@@ -115,6 +115,15 @@ export default defineEventHandler(async (event) => {
         gudang: m.gudang,
         blok: m.blok,
         sloc: m.sloc || '',
+        masuk,
+        keluar,
+        gambar: m.gambar || '',
+        verifikasi_kasie: m.verifikasi_kasie || '',
+        tanggal_verifikasi_kasie: m.tanggal_verifikasi_kasie || '',
+        komentar_kasie: m.komentar_kasie || '',
+        verifikasi_kadep: m.verifikasi_kadep || '',
+        tanggal_verifikasi_kadep: m.tanggal_verifikasi_kadep || '',
+        komentar_kadep: m.komentar_kadep || '',
         items: [
           {
             id: `${m.id}-line`,
