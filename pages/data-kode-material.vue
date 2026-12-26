@@ -51,15 +51,6 @@
             ✕
           </button>
         </div>
-
-        <button
-          @click="openCreateForm"
-          type="button"
-          class="flex items-center gap-1.5 px-3.5 py-1.5 rounded font-medium text-xs text-white transition-all shadow-xs cursor-pointer hover:opacity-90 flex-shrink-0"
-          :style="{ backgroundColor: '#E53935' }"
-        >
-          <span>+ Tambah</span>
-        </button>
       </div>
     </div>
 
