@@ -30,10 +30,12 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:text="SIKUTA Inventaris Tahap 1"
-            android:textColor="@color/text_secondary"
-            android:textSize="14sp" />
+            android:layout_marginTop="8dp"
+            android:gravity="center"
+            android:text="Selamat Datang Di Aplikasi SIKUTA Gen 1"
+            android:textColor="@color/text_primary"
+            android:textSize="15sp"
+            android:textStyle="bold" />
 
         <ProgressBar
             android:layout_width="32dp"

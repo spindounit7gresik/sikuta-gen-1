@@ -141,7 +141,13 @@ public class MainActivity extends Activity {
 
     private String getServerUrl() {
         SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
-        return prefs.getString(KEY_SERVER_URL, getString(R.string.default_server_url));
+        String defaultUrl = getString(R.string.default_server_url);
+        String saved = prefs.getString(KEY_SERVER_URL, defaultUrl);
+        if (saved == null || saved.trim().isEmpty() || saved.startsWith("http://192.168.") || saved.startsWith("http://localhost")) {
+            prefs.edit().putString(KEY_SERVER_URL, defaultUrl).apply();
+            return defaultUrl;
+        }
+        return saved;
     }
 
     private void loadCurrentUrl() {
