@@ -29,6 +29,7 @@ export default defineNuxtConfig({
     }
   },
   app: {
+    pageTransition: { name: 'page-fade', mode: 'out-in' },
     head: {
       title: 'SIKUTA GEN 1 - Warehouse Management Spindo',
       meta: [

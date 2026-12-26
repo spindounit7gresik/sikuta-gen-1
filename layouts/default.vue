@@ -1,5 +1,53 @@
 <template>
   <div class="h-dvh w-full flex flex-col overflow-hidden font-sans surface-primary">
+    <!-- ==================== WELCOME LOGIN TRANSITION OVERLAY ==================== -->
+    <transition
+      enter-active-class="transition-all duration-300 ease-out"
+      enter-from-class="opacity-0"
+      enter-to-class="opacity-100"
+      leave-active-class="transition-all duration-500 ease-in-out"
+      leave-from-class="opacity-100 scale-100"
+      leave-to-class="opacity-0 scale-105"
+    >
+      <div
+        v-if="showWelcomeOverlay"
+        class="fixed inset-0 z-[10000] flex flex-col items-center justify-center p-6 select-none"
+        :style="{ backgroundColor: 'var(--color-surface-primary)' }"
+      >
+        <div class="relative mb-5">
+          <div
+            class="w-24 h-24 rounded-3xl bg-white p-3 flex items-center justify-center shadow-2xl border animate-welcome-pop"
+            style="border-color: rgba(229,57,53,0.18);"
+          >
+            <img src="/icon-192.png" alt="SPINDO" class="w-full h-full object-contain" />
+          </div>
+          <div
+            class="absolute -bottom-1.5 -right-1.5 w-8 h-8 rounded-full bg-emerald-500 text-white flex items-center justify-center shadow-lg border-2 border-white animate-welcome-check"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+            </svg>
+          </div>
+        </div>
+
+        <div class="text-center space-y-1.5 animate-welcome-text">
+          <div class="text-xs font-semibold uppercase tracking-widest text-emerald-600">
+            Login Berhasil
+          </div>
+          <h2 class="text-lg sm:text-xl font-bold tracking-tight" :style="{ color: 'var(--color-text-primary)' }">
+            Selamat Datang Di Aplikasi SIKUTA Gen 1
+          </h2>
+          <p class="text-xs font-mono" :style="{ color: 'var(--color-text-tertiary)' }">
+            {{ authUser?.email || 'spindounit7gresik@gmail.com' }}
+          </p>
+        </div>
+
+        <div class="mt-7 w-44 h-1.5 rounded-full overflow-hidden" :style="{ backgroundColor: 'var(--color-surface-tertiary)' }">
+          <div class="h-full rounded-full animate-welcome-bar" style="background: linear-gradient(90deg, #E53935, #B71C1C);" />
+        </div>
+      </div>
+    </transition>
+
     <!-- ==================== MOBILE TOP BAR (< md) ==================== -->
     <header
       class="md:hidden h-14 px-3 flex items-center justify-between flex-shrink-0 z-30 select-none border-b transition-colors"
@@ -733,8 +781,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { ref, computed, watch, onMounted } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { useOperator } from '~/composables/useOperator'
 import { useWarehouse } from '~/composables/useWarehouse'
 import { useDatabase } from '~/composables/useDatabase'
@@ -744,6 +792,7 @@ import { useToast } from '~/composables/useToast'
 import { useAuth } from '~/composables/useAuth'
 
 const route = useRoute()
+const router = useRouter()
 const { activeOperator } = useOperator()
 const { isSyncing, initStore } = useWarehouse()
 const { isConnected } = useDatabase()
@@ -806,6 +855,22 @@ const onPtrTouchEnd = async () => {
     ptrDistance.value = 0
   }
 }
+
+// WELCOME TRANSITION OVERLAY AFTER GOOGLE LOGIN
+const showWelcomeOverlay = ref(false)
+
+onMounted(() => {
+  if (route.query.welcome === '1') {
+    showWelcomeOverlay.value = true
+    const cleanQuery = { ...route.query }
+    delete cleanQuery.welcome
+    router.replace({ path: route.path, query: cleanQuery })
+
+    setTimeout(() => {
+      showWelcomeOverlay.value = false
+    }, 1500)
+  }
+})
 
 // DESKTOP SIDEBAR STATE
 const isSidebarExpanded = ref(true)
@@ -910,3 +975,42 @@ const isActiveRoute = (path: string) => {
   return route.path === path || route.path.startsWith(path + '/')
 }
 </script>
+
+<style scoped>
+@keyframes welcomePop {
+  0% { opacity: 0; transform: scale(0.75) translateY(10px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+@keyframes welcomeCheck {
+  0% { opacity: 0; transform: scale(0); }
+  60% { opacity: 1; transform: scale(1.18); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+@keyframes welcomeText {
+  0% { opacity: 0; transform: translateY(12px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes welcomeBar {
+  0% { width: 0%; }
+  100% { width: 100%; }
+}
+
+.animate-welcome-pop {
+  animation: welcomePop 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-welcome-check {
+  animation: welcomeCheck 0.45s cubic-bezier(0.22, 1, 0.36, 1) 0.25s both;
+}
+
+.animate-welcome-text {
+  animation: welcomeText 0.5s cubic-bezier(0.22, 1, 0.36, 1) 0.15s both;
+}
+
+.animate-welcome-bar {
+  animation: welcomeBar 1.35s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+</style>

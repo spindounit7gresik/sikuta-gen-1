@@ -68,7 +68,7 @@ export default defineEventHandler(async (event) => {
       picture: userInfo.picture || ''
     })
 
-    return sendRedirect(event, '/')
+    return sendRedirect(event, '/?welcome=1')
   } catch (err: any) {
     console.error('Google OAuth callback error:', err)
     return sendRedirect(event, '/login?error=oauth_failed')
