@@ -285,13 +285,16 @@
             <div>
               <div class="text-xs mb-0.5" :style="{ color: 'var(--color-text-tertiary)' }">MAX STOCK</div>
               <div :style="{ color: 'var(--color-text-primary)' }">
-                {{ selectedPipe.max_stock }} {{ selectedPipe.unit }} | {{ selectedPipe.max_stock_kg ?? 0 }} KG
+                {{ effectiveMaxStockPc }} {{ selectedPipe.unit }} | {{ effectiveMaxStockKg }} KG
               </div>
             </div>
             <div>
               <div class="text-xs mb-1" :style="{ color: 'var(--color-text-tertiary)' }">KEKURANGAN STOCK</div>
-              <div class="font-bold flex items-center gap-1.5" style="color: #E53935;">
-                <span>⚠️</span>
+              <div
+                class="font-bold flex items-center gap-1.5"
+                :style="{ color: stockGapPc > 0 ? '#E53935' : '#16a34a' }"
+              >
+                <span>{{ stockGapPc > 0 ? '⚠️' : '✓' }}</span>
                 <span>{{ stockGapDisplay }}</span>
               </div>
             </div>
@@ -399,10 +402,33 @@ const formatShortDate = (dateStr?: string) => {
   return formatSikutaDateTime(dateStr, false)
 }
 
+const effectiveMaxStockPc = computed(() => {
+  if (!selectedPipe.value) return 200
+  const m = Number(selectedPipe.value.max_stock || 0)
+  return m > 0 ? m : 200
+})
+
+const effectiveMaxStockKg = computed(() => {
+  if (!selectedPipe.value) return 0
+  const mKg = Number(selectedPipe.value.max_stock_kg || 0)
+  if (mKg > 0) return Number(mKg.toFixed(1))
+  const curPc = Number(selectedPipe.value.current_stock || 0)
+  const curKg = Number(formatTonase(selectedPipe.value))
+  if (curPc > 0 && curKg > 0) {
+    return Number(((curKg / curPc) * effectiveMaxStockPc.value).toFixed(1))
+  }
+  return 0
+})
+
+const stockGapPc = computed(() => {
+  if (!selectedPipe.value) return 0
+  return Math.max(0, effectiveMaxStockPc.value - Number(selectedPipe.value.current_stock || 0))
+})
+
 const stockGapDisplay = computed(() => {
   if (!selectedPipe.value) return '0 PC | 0 KG'
-  const diffPc = (selectedPipe.value.max_stock || 0) - (selectedPipe.value.current_stock || 0)
-  const diffKg = ((selectedPipe.value.max_stock_kg ?? 0) - Number(formatTonase(selectedPipe.value))).toFixed(1)
+  const diffPc = stockGapPc.value
+  const diffKg = Math.max(0, effectiveMaxStockKg.value - Number(formatTonase(selectedPipe.value))).toFixed(1)
   return `${diffPc} ${selectedPipe.value.unit} | ${diffKg} KG`
 })
 

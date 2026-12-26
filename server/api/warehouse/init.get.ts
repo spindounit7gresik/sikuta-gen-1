@@ -62,6 +62,15 @@ export default defineEventHandler(async (event) => {
 
     const items = stokRows.map((r: any) => {
       const namaPipa = [r.jenis_pipa, r.ukuran, r.kelas].filter(Boolean).join(' ').trim() || r.deskripsi || r.kode_material
+      const totalStok = Number(r.total_stok || 0)
+      const tonaseKg = Number(r.tonase_kg || 0)
+      const rawMaxPc = Number(r.max_stock_pc || 0)
+      const effectiveMaxPc = rawMaxPc > 0 ? rawMaxPc : 200
+      const rawMaxKg = Number(r.max_stock_kg || 0)
+      const effectiveMaxKg = rawMaxKg > 0
+        ? rawMaxKg
+        : (totalStok > 0 && tonaseKg > 0 ? Number(((tonaseKg / totalStok) * effectiveMaxPc).toFixed(1)) : 0)
+
       return {
         id: r.computed_key,
         sku: r.kode_material,
@@ -77,15 +86,15 @@ export default defineEventHandler(async (event) => {
         kelas: r.kelas || '',
         deskripsi: r.deskripsi || '',
         jumlah_bendel: r.jumlah_bendel || '',
-        tonase_kg: Number(r.tonase_kg || 0),
-        max_stock_kg: Number(r.max_stock_kg || 0),
+        tonase_kg: tonaseKg,
+        max_stock_kg: effectiveMaxKg,
         tanggal_masuk_tumpukan: r.tanggal_masuk_tumpukan || '',
         status_fifo: r.status_fifo || '',
         hari_penyimpanan: Number(r.hari_penyimpanan || 0) || 0,
         unit: 'PC',
         min_stock: 0,
-        max_stock: Number(r.max_stock_pc || 0),
-        current_stock: Number(r.total_stok || 0),
+        max_stock: effectiveMaxPc,
+        current_stock: totalStok,
         unit_cost: 0,
         status: 'active',
         image_url: r.gambar_terakhir || undefined,

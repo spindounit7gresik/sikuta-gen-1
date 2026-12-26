@@ -319,6 +319,15 @@ export async function fullResetAndSyncFromSikutaSheets(sql: any) {
     seenStok.add(computed_key)
 
     const rawImg = (r[19] || '').trim()
+    const totalStok = parseIndoNumber(r[9])
+    const tonaseKg = parseIndoNumber(r[10])
+    const rawMaxPc = parseIndoNumber(r[12])
+    const effectiveMaxPc = rawMaxPc > 0 ? rawMaxPc : 200
+    const rawMaxKg = parseIndoNumber(r[13])
+    const effectiveMaxKg = rawMaxKg > 0
+      ? rawMaxKg
+      : (totalStok > 0 && tonaseKg > 0 ? Number(((tonaseKg / totalStok) * effectiveMaxPc).toFixed(1)) : 0)
+
     stokList.push({
       computed_key,
       kode_material,
@@ -330,13 +339,13 @@ export async function fullResetAndSyncFromSikutaSheets(sql: any) {
       kelas: (r[6] || '').trim(),
       status: (r[7] || 'FG').trim(),
       deskripsi: (r[8] || '').trim(),
-      total_stok: parseIndoNumber(r[9]),
-      tonase_kg: parseIndoNumber(r[10]),
+      total_stok: totalStok,
+      tonase_kg: tonaseKg,
       jumlah_bendel: (r[11] || '').trim(),
-      max_stock_pc: parseIndoNumber(r[12]),
-      max_stock_kg: parseIndoNumber(r[13]),
-      kekurangan_stock_pc: parseIndoNumber(r[14]),
-      kekurangan_stock_kg: parseIndoNumber(r[15]),
+      max_stock_pc: effectiveMaxPc,
+      max_stock_kg: effectiveMaxKg,
+      kekurangan_stock_pc: Math.max(0, effectiveMaxPc - totalStok),
+      kekurangan_stock_kg: Math.max(0, Number((effectiveMaxKg - tonaseKg).toFixed(1))),
       tanggal_masuk_tumpukan: (r[16] || '').trim(),
       status_fifo: (r[17] || '').trim(),
       hari_penyimpanan: (r[18] || '').trim(),
