@@ -11,10 +11,10 @@
           History Stok
         </h2>
         <span
-          class="text-xs px-2 py-0.5 rounded-full font-normal"
+          class="text-xs px-2 py-0.5 rounded-full font-mono font-medium"
           :style="{ backgroundColor: 'var(--color-badge-bg)', color: 'var(--color-badge-text)' }"
         >
-          {{ filteredHistory.length }} transaksi
+          {{ new Intl.NumberFormat('id-ID').format(totalServerCount || filteredHistory.length) }} transaksi
         </span>
       </div>
 
@@ -220,13 +220,46 @@
                   </td>
                 </tr>
 
-                <tr v-if="filteredHistory.length === 0">
+                <tr v-if="isLoadingHistory && filteredHistory.length === 0">
+                  <td colspan="10" class="py-10 text-center text-xs" :style="{ color: 'var(--color-text-tertiary)' }">
+                    Memuat seluruh riwayat transaksi dari Neon...
+                  </td>
+                </tr>
+                <tr v-else-if="filteredHistory.length === 0">
                   <td colspan="10" class="py-10 text-center text-xs" :style="{ color: 'var(--color-text-tertiary)' }">
                     Tidak ada riwayat transaksi yang cocok.
                   </td>
                 </tr>
               </tbody>
             </table>
+          </div>
+
+          <!-- PAGINATION / LOAD MORE BAR -->
+          <div
+            v-if="totalServerCount > 0"
+            class="px-4 py-2.5 border-t flex flex-wrap items-center justify-between gap-2 text-xs flex-shrink-0"
+            :style="{ backgroundColor: 'var(--color-surface-secondary)', borderColor: 'var(--color-border-primary)', color: 'var(--color-text-secondary)' }"
+          >
+            <span>
+              Menampilkan <strong class="font-mono" :style="{ color: 'var(--color-text-primary)' }">{{ new Intl.NumberFormat('id-ID').format(filteredHistory.length) }}</strong>
+              dari <strong class="font-mono" :style="{ color: 'var(--color-text-primary)' }">{{ new Intl.NumberFormat('id-ID').format(totalServerCount) }}</strong> total transaksi
+            </span>
+
+            <div class="flex items-center gap-2">
+              <button
+                v-if="hasMoreHistory"
+                type="button"
+                @click="loadMoreHistory"
+                :disabled="isLoadingHistory"
+                class="px-3 py-1 rounded-full font-semibold text-xs text-white transition-all cursor-pointer hover:opacity-90 disabled:opacity-50"
+                style="background-color: #E53935;"
+              >
+                {{ isLoadingHistory ? 'Memuat...' : 'Muat +300 Lagi' }}
+              </button>
+              <span v-else class="text-[11px] font-medium text-emerald-600">
+                ✓ Semua data ditampilkan
+              </span>
+            </div>
           </div>
         </div>
       </div>
@@ -835,7 +868,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useWarehouse } from '~/composables/useWarehouse'
 import { ALL_BLOKS, useMasterData } from '~/composables/useMasterData'
 import { useOperator } from '~/composables/useOperator'
@@ -856,6 +889,70 @@ const selectedTrxId = ref<string | null>(null)
 const panelMode = ref<'DETAIL' | 'EDIT_FULL' | 'EDIT_KASIE' | 'EDIT_KADEP'>('DETAIL')
 const isSaving = ref(false)
 const verifError = ref('')
+
+// FULL NEON HISTORY STATE (16,000+ rows searchable & paginated)
+const serverHistory = ref<StockTransaction[]>([])
+const serverLoaded = ref(false)
+const totalServerCount = ref(0)
+const currentPage = ref(1)
+const hasMoreHistory = ref(false)
+const isLoadingHistory = ref(false)
+let searchDebounceTimer: ReturnType<typeof setTimeout> | null = null
+
+const fetchServerHistory = async (reset = true) => {
+  if (reset) {
+    currentPage.value = 1
+  }
+  isLoadingHistory.value = true
+  try {
+    const res = await $fetch<{
+      total: number
+      page: number
+      limit: number
+      hasMore: boolean
+      transactions: StockTransaction[]
+    }>('/api/transactions/history', {
+      query: {
+        page: currentPage.value,
+        limit: 300,
+        type: selectedType.value,
+        gudang: selectedGudang.value,
+        search: searchQuery.value.trim()
+      }
+    })
+    if (reset) {
+      serverHistory.value = res.transactions || []
+    } else {
+      const existingIds = new Set(serverHistory.value.map(t => t.id))
+      const fresh = (res.transactions || []).filter(t => !existingIds.has(t.id))
+      serverHistory.value = [...serverHistory.value, ...fresh]
+    }
+    totalServerCount.value = Number(res.total || 0)
+    hasMoreHistory.value = Boolean(res.hasMore)
+    serverLoaded.value = true
+  } catch {
+    // Fallback to in-memory transactions if offline
+  } finally {
+    isLoadingHistory.value = false
+  }
+}
+
+const loadMoreHistory = async () => {
+  if (!hasMoreHistory.value || isLoadingHistory.value) return
+  currentPage.value += 1
+  await fetchServerHistory(false)
+}
+
+watch([selectedType, selectedGudang], () => {
+  fetchServerHistory(true)
+})
+
+watch(searchQuery, () => {
+  if (searchDebounceTimer) clearTimeout(searchDebounceTimer)
+  searchDebounceTimer = setTimeout(() => {
+    fetchServerHistory(true)
+  }, 260)
+})
 
 // SPLIT RESIZER STATE
 const splitContainerRef = ref<HTMLElement | null>(null)
@@ -979,6 +1076,9 @@ const formatDateTime = (val?: string) => {
 }
 
 const filteredHistory = computed(() => {
+  if (serverLoaded.value) {
+    return serverHistory.value
+  }
   const list = transactions.value.filter(t => {
     if (selectedType.value !== 'ALL') {
       if (selectedType.value === 'TRANSFER') {
@@ -1096,7 +1196,7 @@ const submitEditFull = async () => {
     })
     showSuccess('Perubahan transaksi berhasil disimpan!')
     panelMode.value = 'DETAIL'
-    await initStore(true)
+    await Promise.all([fetchServerHistory(true), initStore(true)])
   } catch (err: any) {
     showError(err?.data?.statusMessage || err?.message || 'Gagal menyimpan perubahan transaksi.')
   } finally {
@@ -1129,7 +1229,7 @@ const submitVerifikasi = async (role: 'KASIE' | 'KADEP') => {
     })
     showSuccess(`Verifikasi ${role === 'KASIE' ? 'Kasie' : 'Kadep'} (${verifForm.value.status}) tersimpan!`)
     panelMode.value = 'DETAIL'
-    await initStore(true)
+    await Promise.all([fetchServerHistory(true), initStore(true)])
   } catch (err: any) {
     showError(err?.data?.statusMessage || err?.message || 'Gagal menyimpan verifikasi.')
   } finally {
@@ -1151,6 +1251,7 @@ const handleDeleteTransaction = async () => {
     selectedTrxId.value = null
     panelMode.value = 'DETAIL'
     showSuccess('Transaksi berhasil dihapus & stok disesuaikan!')
+    await fetchServerHistory(true)
     scheduleSilentSync(200)
   } catch (err: any) {
     showError(err?.data?.statusMessage || err?.message || 'Gagal menghapus transaksi.')
@@ -1198,9 +1299,11 @@ const exportHistoryCsv = () => {
 onMounted(() => {
   loadMasterData()
   initStore()
+  fetchServerHistory(true)
 })
 
 onUnmounted(() => {
+  if (searchDebounceTimer) clearTimeout(searchDebounceTimer)
   stopResize()
 })
 </script>
