@@ -184,12 +184,40 @@
           </div>
         </div>
 
-        <div
-          class="w-8 h-8 rounded-full flex items-center justify-center font-bold text-sm shadow-xs select-none cursor-pointer text-white flex-shrink-0"
-          :style="{ backgroundColor: 'var(--color-accent)' }"
-          :title="`Operator Aktif: ${activeOperator}`"
-        >
-          S
+        <!-- DESKTOP AVATAR 'S' WITH LOGOUT DROPDOWN -->
+        <div class="relative">
+          <button
+            @click="showDesktopAccountMenu = !showDesktopAccountMenu"
+            type="button"
+            class="w-8 h-8 rounded-full flex items-center justify-center font-bold text-sm shadow-xs select-none cursor-pointer text-white flex-shrink-0"
+            :style="{ backgroundColor: 'var(--color-accent)' }"
+            :title="`Akun: ${authUser?.email || 'spindounit7gresik@gmail.com'}`"
+          >
+            S
+          </button>
+
+          <div
+            v-if="showDesktopAccountMenu"
+            class="absolute right-0 top-10 w-60 border rounded-lg shadow-xl py-1.5 text-xs z-50"
+            :style="{ backgroundColor: 'var(--color-surface-elevated)', borderColor: 'var(--color-border-primary)' }"
+          >
+            <div class="px-3.5 py-2 border-b" :style="{ borderColor: 'var(--color-border-secondary)' }">
+              <p class="font-semibold truncate" :style="{ color: 'var(--color-text-primary)' }">
+                {{ activeOperator || 'Dendi Setiawan' }}
+              </p>
+              <p class="text-[11px] truncate mt-0.5" :style="{ color: 'var(--color-text-tertiary)' }">
+                {{ authUser?.email || 'spindounit7gresik@gmail.com' }}
+              </p>
+            </div>
+            <button
+              @click="handleLogout"
+              type="button"
+              class="w-full text-left px-3.5 py-2 font-medium transition-colors hover:bg-red-50/60 cursor-pointer flex items-center gap-2"
+              style="color: #dc2626;"
+            >
+              <span>Keluar (Logout)</span>
+            </button>
+          </div>
         </div>
       </div>
     </header>
@@ -354,6 +382,14 @@
               <div class="text-[11px]" :style="{ color: 'var(--color-text-tertiary)' }">Operator Aktif</div>
               <div class="font-semibold" :style="{ color: 'var(--color-text-primary)' }">{{ activeOperator || 'Dendi Setiawan' }}</div>
             </div>
+            <button
+              @click="handleLogout"
+              type="button"
+              class="w-full text-left px-2 py-1.5 rounded font-medium active:bg-red-50 cursor-pointer"
+              style="color: #dc2626;"
+            >
+              Keluar (Logout)
+            </button>
           </div>
 
           <button
@@ -705,6 +741,7 @@ import { useDatabase } from '~/composables/useDatabase'
 import { useTheme } from '~/composables/useTheme'
 import { usePwa } from '~/composables/usePwa'
 import { useToast } from '~/composables/useToast'
+import { useAuth } from '~/composables/useAuth'
 
 const route = useRoute()
 const { activeOperator } = useOperator()
@@ -713,6 +750,7 @@ const { isConnected } = useDatabase()
 const { themeMode, toggleTheme } = useTheme()
 const { promptInstall } = usePwa()
 const { toasts, removeToast } = useToast()
+const { user: authUser, logout } = useAuth()
 
 // PULL-TO-REFRESH STATE (MOBILE & ANDROID APK)
 const PTR_THRESHOLD = 68
@@ -772,6 +810,14 @@ const onPtrTouchEnd = async () => {
 // DESKTOP SIDEBAR STATE
 const isSidebarExpanded = ref(true)
 const showSyncMenu = ref(false)
+const showDesktopAccountMenu = ref(false)
+
+const handleLogout = async () => {
+  showDesktopAccountMenu.value = false
+  showAccountMenu.value = false
+  isMobileDrawerOpen.value = false
+  await logout()
+}
 
 // MOBILE DRAWER & POPUPS STATE
 const isMobileDrawerOpen = ref(false)

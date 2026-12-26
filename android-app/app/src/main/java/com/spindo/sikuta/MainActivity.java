@@ -60,6 +60,11 @@ public class MainActivity extends Activity {
         settings.setLoadWithOverviewMode(true);
         settings.setCacheMode(WebSettings.LOAD_DEFAULT);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
+        // Remove "; wv" marker so Google OAuth sign-in is allowed inside the app
+        String defaultUa = settings.getUserAgentString();
+        if (defaultUa != null) {
+            settings.setUserAgentString(defaultUa.replace("; wv", ""));
+        }
 
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true);
