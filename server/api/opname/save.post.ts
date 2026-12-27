@@ -13,17 +13,32 @@ export default defineEventHandler(async (event) => {
   const totalStok = Number(body.totalStok ?? 0)
   const totalOpname = body.totalOpname !== null && body.totalOpname !== undefined ? Number(body.totalOpname) : null
   const selisih = totalOpname !== null ? totalOpname - totalStok : null
+  const updateTotalStok = Boolean(body.updateTotalStok)
+  const nowStr = new Date().toLocaleString('id-ID')
 
-  const rows = await sql`
-    UPDATE public.rekap_opname
-    SET
-      total_opname = ${totalOpname},
-      tanggal_opname = ${body.tanggalOpname || new Date().toLocaleString('id-ID')},
-      selisih = ${selisih},
-      operator = ${body.operator || ''}
-    WHERE id = ${body.id}
-    RETURNING *
-  `
+  const rows = updateTotalStok
+    ? await sql`
+        UPDATE public.rekap_opname
+        SET
+          total_stok = ${totalStok},
+          tanggal_update = ${nowStr},
+          total_opname = ${totalOpname},
+          tanggal_opname = ${body.tanggalOpname || nowStr},
+          selisih = ${selisih},
+          operator = ${body.operator || ''}
+        WHERE id = ${body.id}
+        RETURNING *
+      `
+    : await sql`
+        UPDATE public.rekap_opname
+        SET
+          total_opname = ${totalOpname},
+          tanggal_opname = ${body.tanggalOpname || nowStr},
+          selisih = ${selisih},
+          operator = ${body.operator || ''}
+        WHERE id = ${body.id}
+        RETURNING *
+      `
   const opnameRow = rows[0] || null
   forwardToAppsScript(event, {
     action: 'OPNAME',

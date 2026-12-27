@@ -72,16 +72,18 @@
         </button>
 
         <button
-          @click="applyCorrectionAll"
+          @click="openCorrectionConfirm"
+          :disabled="isCorrecting || diffCount === 0"
           type="button"
-          class="hidden md:flex items-center gap-1.5 px-3.5 py-1.5 rounded font-medium text-xs text-white transition-all shadow-xs cursor-pointer hover:opacity-90 flex-shrink-0"
+          class="hidden md:flex items-center gap-1.5 px-3.5 py-1.5 rounded font-medium text-xs text-white transition-all shadow-xs cursor-pointer hover:opacity-90 flex-shrink-0 disabled:opacity-50 disabled:cursor-not-allowed"
           :style="{ backgroundColor: '#E53935' }"
           title="Sesuaikan stok sistem sesuai hasil opname"
         >
-          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <svg v-if="!isCorrecting" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M14 5l7 7m0 0l-7 7m7-7H3" />
           </svg>
-          <span>Correction</span>
+          <span v-else class="w-3.5 h-3.5 rounded-full border-2 border-white border-t-transparent animate-spin" />
+          <span>{{ isCorrecting ? 'Memproses...' : 'Correction' }}</span>
         </button>
       </div>
     </div>
@@ -459,19 +461,96 @@
       </div>
     </div>
 
-    <!-- MOBILE RED CORRECTION FAB (MATCHING SCREENSHOT 2) -->
+    <!-- MOBILE RED CORRECTION FAB -->
     <button
       v-if="!selectedRow"
-      @click="applyCorrectionAll"
+      @click="openCorrectionConfirm"
+      :disabled="isCorrecting || diffCount === 0"
       type="button"
-      class="md:hidden fixed right-4 bottom-20 z-20 w-13 h-13 rounded-full text-white shadow-lg flex items-center justify-center active:scale-95 transition-transform cursor-pointer"
+      class="md:hidden fixed right-4 bottom-20 z-20 w-13 h-13 rounded-full text-white shadow-lg flex items-center justify-center active:scale-95 transition-transform cursor-pointer disabled:opacity-50"
       style="background-color: #E53935;"
       aria-label="Correction Stok Opname"
     >
-      <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+      <svg v-if="!isCorrecting" class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
         <path stroke-linecap="round" stroke-linejoin="round" d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h7a3 3 0 013 3v1" />
       </svg>
+      <span v-else class="w-5 h-5 rounded-full border-2 border-white border-t-transparent animate-spin" />
     </button>
+
+    <!-- KONFIRMASI CORRECTION MODAL (MENCEGAH SPAM / TIDAK SENGAJA) -->
+    <div
+      v-if="showCorrectionModal"
+      class="fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur-xs"
+      :style="{ backgroundColor: 'var(--color-surface-overlay)' }"
+      @click.self="!isCorrecting && (showCorrectionModal = false)"
+    >
+      <div
+        class="w-full max-w-lg rounded-2xl border shadow-2xl overflow-hidden flex flex-col max-h-[82vh]"
+        :style="{ backgroundColor: 'var(--color-surface-elevated)', borderColor: 'var(--color-border-primary)' }"
+      >
+        <div class="px-5 py-3.5 border-b flex items-center justify-between" :style="{ borderColor: 'var(--color-border-primary)' }">
+          <h3 class="text-sm font-bold" :style="{ color: 'var(--color-text-primary)' }">
+            Konfirmasi Correction Stock Opname
+          </h3>
+          <button
+            type="button"
+            :disabled="isCorrecting"
+            @click="showCorrectionModal = false"
+            class="text-sm cursor-pointer disabled:opacity-40"
+            :style="{ color: 'var(--color-text-tertiary)' }"
+          >
+            ✕
+          </button>
+        </div>
+
+        <div class="p-5 overflow-y-auto space-y-3 text-xs">
+          <p :style="{ color: 'var(--color-text-secondary)' }">
+            Akan dilakukan penyesuaian stok untuk <strong :style="{ color: 'var(--color-text-primary)' }">{{ pendingCorrectionRows.length }} item</strong> yang memiliki selisih opname (hanya selisihnya saja yang dicatat, tidak dobel):
+          </p>
+
+          <div class="border rounded-xl divide-y max-h-60 overflow-y-auto" :style="{ borderColor: 'var(--color-border-primary)' }">
+            <div
+              v-for="r in pendingCorrectionRows"
+              :key="r.id"
+              class="px-3.5 py-2.5 flex items-center justify-between gap-2"
+              :style="{ borderColor: 'var(--color-border-secondary)' }"
+            >
+              <div class="min-w-0">
+                <div class="font-mono font-semibold truncate" :style="{ color: 'var(--color-text-primary)' }">{{ r.sku }}</div>
+                <div class="text-[11px]" :style="{ color: 'var(--color-text-tertiary)' }">
+                  GD {{ r.gudang }} • Blok {{ r.blok }} • Sistem {{ r.totalStok }} → Fisik {{ r.totalOpname }}
+                </div>
+              </div>
+              <StockDeltaBadge type="AUTO" :value="(r.totalOpname || 0) - r.totalStok" class="flex-shrink-0" />
+            </div>
+          </div>
+
+          <div v-if="isCorrecting" class="text-xs font-medium text-amber-600 flex items-center gap-2">
+            <span class="w-3.5 h-3.5 rounded-full border-2 border-amber-500 border-t-transparent animate-spin" />
+            <span>Memproses {{ correctionProgress }} / {{ pendingCorrectionRows.length }} item... Mohon tunggu.</span>
+          </div>
+        </div>
+
+        <div class="px-5 py-3 border-t flex items-center justify-end gap-2" :style="{ borderColor: 'var(--color-border-secondary)' }">
+          <button
+            type="button"
+            :disabled="isCorrecting"
+            @click="showCorrectionModal = false"
+            class="btn-appsheet-cancel disabled:opacity-40"
+          >
+            Batal
+          </button>
+          <button
+            type="button"
+            :disabled="isCorrecting"
+            @click="applyCorrectionAll"
+            class="btn-appsheet-save disabled:opacity-50"
+          >
+            {{ isCorrecting ? 'Menyimpan...' : `Ya, Koreksi (${pendingCorrectionRows.length} item)` }}
+          </button>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -639,40 +718,103 @@ const saveSelectedOpname = async () => {
   selectedRowId.value = null
 }
 
+const isCorrecting = ref(false)
+const showCorrectionModal = ref(false)
+const correctionProgress = ref(0)
+
+const pendingCorrectionRows = computed(() => {
+  return filteredRows.value.filter(r => r.totalOpname !== null && Number(r.totalOpname) !== Number(r.totalStok))
+})
+
+const openCorrectionConfirm = () => {
+  if (isCorrecting.value) return
+  if (pendingCorrectionRows.value.length === 0) {
+    showToast('Tidak ada selisih opname yang perlu dikoreksi.')
+    return
+  }
+  showCorrectionModal.value = true
+}
+
 const applyCorrectionAll = async () => {
-  const toAdjust = opnameRows.value.filter(r => r.totalOpname !== null && r.totalOpname !== r.totalStok)
+  if (isCorrecting.value) return
+  const toAdjust = [...pendingCorrectionRows.value]
   if (toAdjust.length === 0) {
+    showCorrectionModal.value = false
     showToast('Tidak ada selisih opname yang perlu dikoreksi.')
     return
   }
 
-  for (const row of toAdjust) {
-    const matchedItem = items.value.find(i => i.sku.toLowerCase() === row.sku.toLowerCase())
-    if (matchedItem && row.totalOpname !== null) {
+  isCorrecting.value = true
+  correctionProgress.value = 0
+
+  try {
+    const nowStr = new Date().toLocaleString('id-ID')
+    let successCount = 0
+
+    for (const row of toAdjust) {
+      const targetQty = Number(row.totalOpname ?? 0)
+      const prevStok = Number(row.totalStok ?? 0)
+      const delta = targetQty - prevStok
+      if (delta === 0) continue
+
+      const matchedItem = items.value.find(i =>
+        i.sku.toUpperCase() === row.sku.toUpperCase() &&
+        (i.gudang || '').toUpperCase() === row.gudang.toUpperCase() &&
+        (i.blok || '').toUpperCase() === row.blok.toUpperCase()
+      )
+
+      const trxType = delta > 0 ? 'IN' : 'OUT'
+      const absQty = Math.abs(delta)
+
       await addTransaction({
-        transaction_type: 'ADJUSTMENT',
-        source_warehouse_id: matchedItem.warehouse_id,
+        transaction_type: trxType,
+        source_warehouse_id: matchedItem?.warehouse_id || row.gudang,
         transaction_date: new Date().toISOString().slice(0, 10),
         status: 'completed',
-        notes: `Correction Stock Opname ${row.sku} (${row.totalStok} -> ${row.totalOpname})`,
-        created_by: activeOperator.value || row.operator,
-        kode_material: `${matchedItem.name} ${matchedItem.sku}`,
+        notes: `Correction Stock Opname (${prevStok} -> ${targetQty})`,
+        created_by: activeOperator.value || row.operator || 'Operator',
+        kode_material: row.sku,
         gudang: row.gudang,
         blok: row.blok,
-        sloc: matchedItem.sloc,
-        items: [{ item_id: matchedItem.id, quantity: row.totalOpname, unit_cost: matchedItem.unit_cost }]
+        sloc: matchedItem?.sloc || '',
+        items: [{ item_id: matchedItem?.id || `${row.sku}:${row.gudang}:${row.blok}`, quantity: absQty, unit_cost: matchedItem?.unit_cost || 0 }]
       })
-      await updateItem(matchedItem.id, { current_stock: row.totalOpname })
+
+      // Simpan juga totalStok terbaru ke rekap_opname di Neon agar selisih = 0 permanen & tidak terulang lagi
+      await $fetch('/api/opname/save', {
+        method: 'POST',
+        body: {
+          id: row.id,
+          sku: row.sku,
+          gudang: row.gudang,
+          blok: row.blok,
+          totalStok: targetQty,
+          totalOpname: targetQty,
+          tanggalOpname: row.tanggalOpname || nowStr,
+          operator: activeOperator.value || row.operator || 'Operator',
+          updateTotalStok: true
+        }
+      })
+
+      row.totalStok = targetQty
+      row.tanggalUpdate = nowStr
+      successCount++
+      correctionProgress.value = successCount
     }
-    row.totalStok = row.totalOpname as number
-    row.tanggalUpdate = new Date().toLocaleString('en-US')
-  }
 
-  if (import.meta.client) {
-    localStorage.setItem('sikuta_opname_rows', JSON.stringify(opnameRows.value))
-  }
+    if (import.meta.client) {
+      localStorage.setItem('sikuta_opname_rows', JSON.stringify(opnameRows.value))
+    }
 
-  showToast(`Berhasil melakukan Correction pada ${toAdjust.length} item!`)
+    showCorrectionModal.value = false
+    showSuccess(`Berhasil melakukan Correction pada ${successCount} item!`)
+    scheduleSilentSync(500)
+  } catch (err: any) {
+    showError(`Gagal melakukan Correction: ${err?.data?.statusMessage || err?.message || 'Error server'}`)
+  } finally {
+    isCorrecting.value = false
+    correctionProgress.value = 0
+  }
 }
 
 const exportOpnameCsv = () => {
