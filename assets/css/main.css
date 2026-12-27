@@ -481,3 +481,39 @@
   opacity: 0;
   transform: translateY(-4px);
 }
+
+/* ============================================
+   PRINT MEDIA (KARTU STOK FISIK A4)
+   ============================================ */
+@page {
+  size: A4 portrait;
+  margin: 10mm;
+}
+
+@media print {
+  html, body {
+    background: #ffffff !important;
+    color: #000000 !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+
+  header,
+  aside,
+  nav,
+  .no-print {
+    display: none !important;
+  }
+
+  main,
+  .h-dvh,
+  .overflow-hidden,
+  .overflow-y-auto,
+  .print-area-wrapper {
+    height: auto !important;
+    overflow: visible !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    background: #ffffff !important;
+  }
+}

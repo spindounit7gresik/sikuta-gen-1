@@ -45,7 +45,29 @@
           </div>
         </div>
 
-        <button type="button" @click="$emit('close')" class="btn-appsheet-cancel flex-shrink-0">Tutup</button>
+        <div class="flex items-center gap-2 flex-shrink-0">
+          <NuxtLink
+            :to="{
+              path: '/cetak-kartu-stok',
+              query: {
+                sku: item.sku,
+                gudang: item.gudang || 'A',
+                blok: item.blok || 'A1',
+                sloc: item.sloc || ''
+              }
+            }"
+            @click="$emit('close')"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-white cursor-pointer transition-all hover:opacity-95 active:scale-95"
+            style="background: linear-gradient(135deg, #0f172a 0%, #334155 100%);"
+            title="Cetak Kartu Stok Fisik untuk pipa ini"
+          >
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+            </svg>
+            <span class="hidden sm:inline">Cetak Kartu Stok</span>
+          </NuxtLink>
+          <button type="button" @click="$emit('close')" class="btn-appsheet-cancel">Tutup</button>
+        </div>
       </div>
 
       <!-- SPLIT VIEW BODY: LEFT LIST + RIGHT DETAIL / EDIT FORM -->

@@ -435,6 +435,20 @@
           </NuxtLink>
 
           <NuxtLink
+            to="/cetak-kartu-stok"
+            @click="isMobileDrawerOpen = false"
+            class="flex items-center gap-5 px-5 py-3.5 text-[15px] transition-colors active:bg-black/5"
+            :style="isActiveRoute('/cetak-kartu-stok')
+              ? { backgroundColor: 'var(--color-sidebar-active-bg)', color: 'var(--color-accent-text)', fontWeight: '600' }
+              : { color: 'var(--color-text-primary)' }"
+          >
+            <svg class="w-5 h-5 flex-shrink-0" :style="{ color: isActiveRoute('/cetak-kartu-stok') ? 'var(--color-accent-text)' : 'var(--color-sidebar-icon)' }" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+            </svg>
+            <span>Cetak Kartu Stok</span>
+          </NuxtLink>
+
+          <NuxtLink
             to="/pengaturan-operator"
             @click="isMobileDrawerOpen = false"
             class="flex items-center gap-5 px-5 py-3.5 text-[15px] transition-colors active:bg-black/5"
@@ -602,9 +616,9 @@
             Navigasi Gudang
           </div>
           <template v-for="(item, index) in menuItems" :key="item.route">
-            <div v-if="index === 8" class="my-2.5 mx-3 border-t border-slate-800"></div>
+            <div v-if="index === 9" class="my-2.5 mx-3 border-t border-slate-800"></div>
             <div
-              v-if="index === 8 && isSidebarExpanded"
+              v-if="index === 9 && isSidebarExpanded"
               class="px-4 pt-0.5 pb-1 text-[10px] font-bold uppercase tracking-widest text-slate-500"
             >
               Sistem
@@ -654,6 +668,9 @@
                   </svg>
                   <svg v-else-if="item.icon === 'database-card'" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4" />
+                  </svg>
+                  <svg v-else-if="item.icon === 'printer'" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
                   </svg>
                   <svg v-else-if="item.icon === 'settings'" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
@@ -758,6 +775,20 @@
               <strong>Mode Guest (Hanya Lihat)</strong> — Login akun Operator untuk input, edit, atau hapus data.
             </span>
           </div>
+          <NuxtLink
+            to="/cetak-kartu-stok"
+            @click="isMobileDrawerOpen = false"
+            class="flex items-center gap-5 px-5 py-3.5 text-[15px] transition-colors active:bg-black/5"
+            :style="isActiveRoute('/cetak-kartu-stok')
+              ? { backgroundColor: 'var(--color-sidebar-active-bg)', color: 'var(--color-accent-text)', fontWeight: '600' }
+              : { color: 'var(--color-text-primary)' }"
+          >
+            <svg class="w-5 h-5 flex-shrink-0" :style="{ color: isActiveRoute('/cetak-kartu-stok') ? 'var(--color-accent-text)' : 'var(--color-sidebar-icon)' }" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+            </svg>
+            <span>Cetak Kartu Stok</span>
+          </NuxtLink>
+
           <NuxtLink
             to="/pengaturan-operator"
             class="px-3 py-1 rounded-full font-bold text-[11px] text-white flex-shrink-0 transition-opacity hover:opacity-90"
@@ -1129,6 +1160,7 @@ const menuItems = [
   { label: 'Total Stok', route: '/total-stok', icon: 'total-list' },
   { label: 'Stock Opname', route: '/stock-opname', icon: 'stock-opname' },
   { label: 'Data Kode Material', route: '/data-kode-material', icon: 'database-card' },
+  { label: 'Cetak Kartu Stok', route: '/cetak-kartu-stok', icon: 'printer' },
   { label: 'Pengaturan Operator', route: '/pengaturan-operator', icon: 'settings' },
   { label: 'About', route: '/about', icon: 'info' },
   { label: 'Feedback', route: '/feedback', icon: 'chat' },
