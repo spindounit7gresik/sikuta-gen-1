@@ -1,40 +1,42 @@
 <template>
-  <MuatFormDrawer
-    v-if="activeModal === 'MUAT' && item"
-    :item="item"
-    :operator-name="activeOperator || 'Dendi Setiawan'"
-    :default-gudang="defaultGudang"
-    :default-blok="defaultBlok"
-    @close="$emit('close')"
-    @submit="onMuat"
-  />
+  <Teleport to="body">
+    <MuatFormDrawer
+      v-if="activeModal === 'MUAT' && item"
+      :item="item"
+      :operator-name="activeOperator || 'Dendi Setiawan'"
+      :default-gudang="defaultGudang"
+      :default-blok="defaultBlok"
+      @close="$emit('close')"
+      @submit="onMuat"
+    />
 
-  <PenerimaanFormDrawer
-    v-else-if="(activeModal === 'PENERIMAAN' || activeModal === 'PENERIMAAN_ITEM')"
-    :item="activeModal === 'PENERIMAAN_ITEM' ? item : null"
-    :operator-name="activeOperator || 'Dendi Setiawan'"
-    :default-gudang="defaultGudang"
-    :default-blok="defaultBlok"
-    @close="$emit('close')"
-    @submit="onPenerimaan"
-  />
+    <PenerimaanFormDrawer
+      v-else-if="(activeModal === 'PENERIMAAN' || activeModal === 'PENERIMAAN_ITEM')"
+      :item="activeModal === 'PENERIMAAN_ITEM' ? item : null"
+      :operator-name="activeOperator || 'Dendi Setiawan'"
+      :default-gudang="defaultGudang"
+      :default-blok="defaultBlok"
+      @close="$emit('close')"
+      @submit="onPenerimaan"
+    />
 
-  <TransferBlokFormDrawer
-    v-else-if="activeModal === 'TRANSFER' && item"
-    :item="item"
-    :operator-name="activeOperator || 'Dendi Setiawan'"
-    :default-gudang="defaultGudang"
-    :default-blok="defaultBlok"
-    @close="$emit('close')"
-    @submit="onTransfer"
-  />
+    <TransferBlokFormDrawer
+      v-else-if="activeModal === 'TRANSFER' && item"
+      :item="item"
+      :operator-name="activeOperator || 'Dendi Setiawan'"
+      :default-gudang="defaultGudang"
+      :default-blok="defaultBlok"
+      @close="$emit('close')"
+      @submit="onTransfer"
+    />
 
-  <HistoryPipaDrawer
-    v-else-if="activeModal === 'HISTORY' && item"
-    :item="item"
-    :history="history"
-    @close="$emit('close')"
-  />
+    <HistoryPipaDrawer
+      v-else-if="activeModal === 'HISTORY' && item"
+      :item="item"
+      :history="history"
+      @close="$emit('close')"
+    />
+  </Teleport>
 </template>
 
 <script setup lang="ts">

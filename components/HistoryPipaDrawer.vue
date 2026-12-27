@@ -1,6 +1,6 @@
 <template>
   <div
-    class="fixed inset-0 z-50 flex justify-end backdrop-blur-xs"
+    class="fixed inset-0 z-[100] flex justify-end backdrop-blur-xs"
     :style="{ backgroundColor: 'var(--color-surface-overlay)' }"
     @click.self="$emit('close')"
   >
@@ -11,8 +11,12 @@
     >
       <!-- TOP HEADER -->
       <div
-        class="px-4 sm:px-5 py-3 border-b flex items-center justify-between gap-3 flex-shrink-0"
-        :style="{ borderColor: 'var(--color-border-primary)', backgroundColor: 'var(--color-surface-elevated)' }"
+        class="px-4 sm:px-5 pb-3 border-b flex items-center justify-between gap-3 flex-shrink-0"
+        :style="{
+          borderColor: 'var(--color-border-primary)',
+          backgroundColor: 'var(--color-surface-elevated)',
+          paddingTop: 'calc(0.75rem + env(safe-area-inset-top, 0px))'
+        }"
       >
         <div class="flex items-center gap-2.5 min-w-0">
           <button
