@@ -48,10 +48,14 @@
       </div>
     </transition>
 
-    <!-- ==================== MOBILE TOP BAR (< md) ==================== -->
+    <!-- ==================== MOBILE TOP BAR (< md, SAFE-AREA FOR IPHONE & ANDROID) ==================== -->
     <header
-      class="md:hidden h-14 px-3 flex items-center justify-between flex-shrink-0 z-30 select-none border-b backdrop-blur-md transition-colors"
-      :style="{ backgroundColor: 'var(--color-header-bg)', borderColor: 'var(--color-header-border)' }"
+      class="md:hidden min-h-14 px-3 flex items-center justify-between flex-shrink-0 z-30 select-none border-b backdrop-blur-md transition-colors"
+      :style="{
+        backgroundColor: 'var(--color-header-bg)',
+        borderColor: 'var(--color-header-border)',
+        paddingTop: 'env(safe-area-inset-top, 0px)'
+      }"
     >
       <!-- LEFT: STAGGERED HAMBURGER + CURRENT PAGE TITLE -->
       <div class="flex items-center gap-2.5 min-w-0">
@@ -81,7 +85,7 @@
         </div>
       </div>
 
-      <!-- RIGHT: QUICK SEARCH + MORE MENU (3 DOTS) + REFRESH/SYNC -->
+      <!-- RIGHT: QUICK SEARCH + THEME TOGGLE + REFRESH/SYNC + MORE MENU -->
       <div class="flex items-center gap-0.5 flex-shrink-0 relative">
         <button
           v-if="!isGuest"
@@ -94,6 +98,22 @@
         >
           <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+          </svg>
+        </button>
+
+        <button
+          @click="cycleTheme"
+          type="button"
+          class="p-2 rounded-full active:bg-black/10 transition-colors cursor-pointer"
+          :style="{ color: 'var(--color-text-primary)' }"
+          :title="themeMode === 'dark' ? 'Ganti ke Mode Terang' : 'Ganti ke Mode Gelap'"
+          aria-label="Ganti Tema"
+        >
+          <svg v-if="themeMode === 'light'" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+          </svg>
+          <svg v-else class="w-5 h-5 text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
           </svg>
         </button>
 
@@ -366,10 +386,10 @@
         class="md:hidden fixed inset-y-0 left-0 w-[82%] max-w-[310px] z-50 flex flex-col shadow-2xl select-none"
         :style="{ backgroundColor: 'var(--color-sidebar-bg)' }"
       >
-        <!-- DRAWER HEADER (MODERN DARK SLATE-CRIMSON BANNER + SIKUTA GEN 1) -->
+        <!-- DRAWER HEADER (MODERN DARK SLATE-CRIMSON BANNER + SAFE AREA TOP) -->
         <div
-          class="px-5 py-6 flex items-center gap-3.5 relative overflow-hidden"
-          style="background: linear-gradient(135deg, #0f172a 0%, #1e293b 60%, #7f1d1d 100%);"
+          class="px-5 pb-6 flex items-center gap-3.5 relative overflow-hidden"
+          style="background: linear-gradient(135deg, #0f172a 0%, #1e293b 60%, #7f1d1d 100%); padding-top: calc(1.5rem + env(safe-area-inset-top, 0px));"
         >
           <div class="w-11 h-11 flex-shrink-0 rounded-xl bg-white p-1.5 shadow-md flex items-center justify-center">
             <img src="/icon-192.png" alt="SIKUTA Spindo" class="w-full h-full object-contain" />

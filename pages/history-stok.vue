@@ -157,7 +157,59 @@
         :style="selectedTrx ? { width: `${leftPaneWidth}%` } : undefined"
       >
         <div class="flex-1 min-h-0 md:border md:rounded-2xl overflow-hidden surface-card flex flex-col">
-          <div class="flex-1 overflow-auto">
+          <!-- MOBILE NATIVE CARD FEED (< md) -->
+          <div class="md:hidden flex-1 overflow-y-auto p-3.5 space-y-2.5" :style="{ backgroundColor: 'var(--color-surface-primary)' }">
+            <div v-if="isLoadingHistory && filteredHistory.length === 0" class="py-12 text-center text-xs" :style="{ color: 'var(--color-text-tertiary)' }">
+              Memuat seluruh riwayat transaksi dari Neon...
+            </div>
+            <div v-else-if="filteredHistory.length === 0" class="py-12 text-center text-xs" :style="{ color: 'var(--color-text-tertiary)' }">
+              Tidak ada riwayat transaksi yang cocok.
+            </div>
+            <button
+              v-for="trx in filteredHistory"
+              :key="`m-${trx.id}`"
+              type="button"
+              @click="selectTransaction(trx)"
+              class="w-full text-left border rounded-2xl p-3.5 surface-card active:scale-[0.98] transition-all space-y-2 cursor-pointer"
+              :style="{
+                backgroundColor: 'var(--color-surface-elevated)',
+                borderColor: selectedTrx?.id === trx.id ? '#E53935' : 'var(--color-border-primary)'
+              }"
+            >
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="font-mono text-xs font-bold truncate" :style="{ color: 'var(--color-text-primary)' }">
+                    {{ getMaterialLabel(trx) }}
+                  </div>
+                  <div class="text-[11px] mt-0.5" :style="{ color: 'var(--color-text-tertiary)' }">
+                    {{ formatDateTime(trx.transaction_date || trx.created_at) }}
+                  </div>
+                </div>
+                <StockDeltaBadge :type="trx.transaction_type" :value="getQtyValue(trx)" />
+              </div>
+
+              <div class="text-xs font-medium line-clamp-1" :style="{ color: 'var(--color-text-secondary)' }">
+                {{ trx.notes || '-' }}
+              </div>
+
+              <div class="flex items-center justify-between gap-2 pt-2 border-t text-[11px]" :style="{ borderColor: 'var(--color-border-secondary)' }">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="px-2 py-0.5 rounded-md font-bold" style="background-color: rgba(229, 57, 53, 0.1); color: #dc2626;">
+                    GD {{ getGudang(trx) }} • {{ getBlok(trx) }}
+                  </span>
+                  <span v-if="getSloc(trx) && getSloc(trx) !== '-'" class="px-1.5 py-0.5 rounded-md font-mono font-semibold border" :style="{ backgroundColor: 'var(--color-surface-secondary)', borderColor: 'var(--color-border-primary)', color: 'var(--color-text-secondary)' }">
+                    {{ getSloc(trx) }}
+                  </span>
+                </div>
+                <span class="font-medium truncate max-w-[120px]" :style="{ color: 'var(--color-text-tertiary)' }">
+                  {{ trx.created_by || 'Operator' }}
+                </span>
+              </div>
+            </button>
+          </div>
+
+          <!-- DESKTOP TABLE (>= md) -->
+          <div class="hidden md:block flex-1 overflow-auto">
             <table class="w-full text-left text-xs whitespace-nowrap">
               <thead class="sticky top-0 z-10">
                 <tr

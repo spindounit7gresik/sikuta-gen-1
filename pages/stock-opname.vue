@@ -240,31 +240,71 @@
 
     <!-- STATE 1: LIST VIEW WITH GUDANG SIDEBAR (GAMBAR 1) -->
     <div v-if="!selectedRow" class="flex-1 min-h-0 flex flex-col md:flex-row overflow-hidden">
-      <!-- MOBILE GUDANG LIST (SCREENSHOT 2: All >, A >, B >, C >, D >) -->
+      <!-- MOBILE GUDANG CARDS (GEN-1 MODERN MOBILE UI) -->
       <div
         v-if="!mobileShowOpnameList && !searchQuery.trim()"
-        class="md:hidden flex-1 overflow-y-auto"
+        class="md:hidden flex-1 overflow-y-auto p-4 space-y-3"
         :style="{ backgroundColor: 'var(--color-surface-primary)' }"
       >
         <div
-          class="px-4 py-3 text-sm font-semibold border-b"
-          :style="{ borderColor: 'var(--color-border-primary)', color: 'var(--color-text-primary)' }"
+          class="rounded-2xl p-4 text-white flex items-center justify-between gap-3 shadow-md"
+          style="background: linear-gradient(135deg, #0f172a 0%, #1e293b 65%, #7f1d1d 100%);"
         >
-          Gudang
+          <div>
+            <div class="text-[10px] font-bold uppercase tracking-widest text-red-200">Audit &amp; Opname</div>
+            <div class="text-base font-extrabold mt-0.5">Pilih Zona Gudang</div>
+          </div>
+          <button
+            v-if="!isCorrectionView"
+            type="button"
+            @click="isCorrectionView = true; mobileShowOpnameList = true"
+            class="px-3 py-1.5 rounded-xl text-xs font-bold text-white shadow-sm active:scale-95 cursor-pointer"
+            style="background: linear-gradient(135deg, #E53935 0%, #C62828 100%);"
+          >
+            Correction
+          </button>
         </div>
-        <button
-          v-for="g in ['All', 'A', 'B', 'C', 'D']"
-          :key="g"
-          type="button"
-          @click="selectMobileGudang(g)"
-          class="w-full px-4 py-3.5 border-b flex items-center justify-between text-sm active:bg-black/5 cursor-pointer"
-          :style="{ borderColor: 'var(--color-border-secondary)', color: 'var(--color-text-primary)' }"
-        >
-          <span>{{ g }}</span>
-          <svg class="w-4 h-4" :style="{ color: 'var(--color-text-tertiary)' }" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
-          </svg>
-        </button>
+
+        <div class="space-y-2.5">
+          <button
+            v-for="g in ['All', 'A', 'B', 'C', 'D']"
+            :key="g"
+            type="button"
+            @click="selectMobileGudang(g)"
+            class="w-full px-4 py-3.5 rounded-2xl border surface-card flex items-center justify-between active:scale-[0.98] transition-all cursor-pointer"
+            :style="{ backgroundColor: 'var(--color-surface-elevated)', borderColor: 'var(--color-border-primary)' }"
+          >
+            <div class="flex items-center gap-3">
+              <div
+                class="w-10 h-10 rounded-xl flex items-center justify-center font-extrabold text-sm text-white shadow-xs"
+                :style="{
+                  background: g === 'All'
+                    ? 'linear-gradient(135deg, #0f172a 0%, #334155 100%)'
+                    : g === 'A'
+                      ? 'linear-gradient(135deg, #E53935 0%, #B71C1C 100%)'
+                      : g === 'B'
+                        ? 'linear-gradient(135deg, #2563EB 0%, #1D4ED8 100%)'
+                        : g === 'C'
+                          ? 'linear-gradient(135deg, #10B981 0%, #047857 100%)'
+                          : 'linear-gradient(135deg, #F59E0B 0%, #D97706 100%)'
+                }"
+              >
+                {{ g === 'All' ? 'ALL' : g }}
+              </div>
+              <div class="text-left">
+                <div class="text-sm font-bold" :style="{ color: 'var(--color-text-primary)' }">
+                  {{ g === 'All' ? 'Semua Gudang' : `Gudang ${g}` }}
+                </div>
+                <div class="text-[11px]" :style="{ color: 'var(--color-text-tertiary)' }">
+                  Ketuk untuk lihat daftar stock opname
+                </div>
+              </div>
+            </div>
+            <svg class="w-4 h-4" :style="{ color: 'var(--color-text-tertiary)' }" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+            </svg>
+          </button>
+        </div>
       </div>
 
       <!-- LEFT FILTER GUDANG (DESKTOP SIDEBAR) -->
@@ -306,7 +346,7 @@
           </span>
         </div>
         <!-- DESKTOP TABLE -->
-        <div class="hidden md:block border rounded-lg overflow-hidden surface-card">
+        <div class="hidden md:block border rounded-2xl overflow-hidden surface-card">
           <div class="overflow-x-auto">
             <table class="w-full text-left text-xs whitespace-nowrap">
               <thead>
