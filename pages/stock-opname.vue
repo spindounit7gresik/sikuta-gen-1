@@ -326,32 +326,36 @@
         </button>
       </div>
 
-      <!-- RIGHT TABLE (GROUPED BY BLOK) -->
+      <!-- RIGHT TABLE (UNIFIED DESKTOP + MOBILE HORIZONTAL SCROLLABLE TABLE) -->
       <div
-        class="flex-1 overflow-y-auto p-4 sm:p-6"
-        :class="mobileShowOpnameList || searchQuery.trim() ? 'block' : 'hidden md:block'"
+        class="flex-1 min-w-0 min-h-0 flex-col p-0 md:p-5"
+        :class="mobileShowOpnameList || searchQuery.trim() ? 'flex' : 'hidden md:flex'"
       >
         <!-- MOBILE BACK TO GUDANG HEADER -->
-        <div class="md:hidden mb-3 flex items-center justify-between">
+        <div
+          class="md:hidden px-4 py-2.5 border-b flex items-center justify-between flex-shrink-0"
+          :style="{ backgroundColor: 'var(--color-surface-elevated)', borderColor: 'var(--color-border-primary)' }"
+        >
           <button
             type="button"
             @click="mobileShowOpnameList = false"
-            class="inline-flex items-center gap-1 text-xs font-medium cursor-pointer"
+            class="inline-flex items-center gap-1.5 text-xs font-semibold cursor-pointer"
             :style="{ color: '#E53935' }"
           >
-            ← Pilih Gudang ({{ selectedGudangFilter }})
+            <span>← Pilih Gudang ({{ selectedGudangFilter }})</span>
           </button>
-          <span class="text-xs" :style="{ color: 'var(--color-text-tertiary)' }">
-            {{ filteredRows.length }} item
+          <span class="text-[11px] font-medium" :style="{ color: 'var(--color-text-tertiary)' }">
+            {{ filteredRows.length }} item • Geser ↔
           </span>
         </div>
-        <!-- DESKTOP TABLE -->
-        <div class="hidden md:block border rounded-2xl overflow-hidden surface-card">
-          <div class="overflow-x-auto">
+
+        <!-- UNIFIED SCROLLABLE TABLE (WEB & MOBILE) -->
+        <div class="flex-1 min-h-0 md:border md:rounded-2xl overflow-hidden surface-card flex flex-col">
+          <div class="flex-1 overflow-auto">
             <table class="w-full text-left text-xs whitespace-nowrap">
-              <thead>
+              <thead class="sticky top-0 z-10">
                 <tr
-                  class="border-b font-medium"
+                  class="border-b font-semibold"
                   :style="{ backgroundColor: 'var(--color-table-header-bg)', borderColor: 'var(--color-border-primary)', color: 'var(--color-text-secondary)' }"
                 >
                   <th class="py-3 px-4">Gudang</th>
@@ -363,7 +367,7 @@
                   <th class="py-3 px-4">Tanggal Opname</th>
                   <th class="py-3 px-4">Selisih</th>
                   <th class="py-3 px-4">Operator</th>
-                  <th class="py-3 px-2"></th>
+                  <th class="py-3 px-3"></th>
                 </tr>
               </thead>
               <tbody :style="{ color: 'var(--color-text-secondary)' }">
@@ -373,7 +377,7 @@
                     class="border-b"
                     :style="{ backgroundColor: 'var(--color-surface-secondary)', borderColor: 'var(--color-border-primary)' }"
                   >
-                    <td colspan="10" class="py-2 px-4 font-semibold text-xs" :style="{ color: 'var(--color-text-primary)' }">
+                    <td colspan="10" class="py-2 px-4 font-bold text-xs" :style="{ color: 'var(--color-text-primary)' }">
                       {{ group.blok }}
                     </td>
                   </tr>
@@ -388,15 +392,15 @@
                     @mouseenter="($event.currentTarget as HTMLElement).style.backgroundColor = 'var(--color-table-row-hover)'"
                     @mouseleave="($event.currentTarget as HTMLElement).style.backgroundColor = 'transparent'"
                   >
-                    <td class="py-2.5 px-4 font-medium" :style="{ color: 'var(--color-text-primary)' }">{{ row.gudang }}</td>
+                    <td class="py-2.5 px-4 font-semibold" :style="{ color: 'var(--color-text-primary)' }">{{ row.gudang }}</td>
                     <td class="py-2.5 px-4" :style="{ color: 'var(--color-text-primary)' }">{{ row.blok }}</td>
-                    <td class="py-2.5 px-4 font-mono" :style="{ color: 'var(--color-text-primary)' }">{{ row.sku }}</td>
-                    <td class="py-2.5 px-4 text-right">{{ row.totalStok }}</td>
-                    <td class="py-2.5 px-4" :style="{ color: 'var(--color-text-tertiary)' }">{{ row.tanggalUpdate }}</td>
-                    <td class="py-2.5 px-4 text-right font-medium" :style="{ color: 'var(--color-text-primary)' }">
+                    <td class="py-2.5 px-4 font-mono font-medium" :style="{ color: 'var(--color-text-primary)' }">{{ row.sku }}</td>
+                    <td class="py-2.5 px-4 text-right tabular-nums">{{ row.totalStok }}</td>
+                    <td class="py-2.5 px-4 tabular-nums" :style="{ color: 'var(--color-text-tertiary)' }">{{ row.tanggalUpdate }}</td>
+                    <td class="py-2.5 px-4 text-right font-semibold tabular-nums" :style="{ color: 'var(--color-text-primary)' }">
                       {{ row.totalOpname !== null ? row.totalOpname : '' }}
                     </td>
-                    <td class="py-2.5 px-4" :style="{ color: 'var(--color-text-tertiary)' }">{{ row.tanggalOpname || '' }}</td>
+                    <td class="py-2.5 px-4 tabular-nums" :style="{ color: 'var(--color-text-tertiary)' }">{{ row.tanggalOpname || '' }}</td>
                     <td class="py-2.5 px-4">
                       <StockDeltaBadge
                         v-if="row.totalOpname !== null"
@@ -404,8 +408,8 @@
                         :value="row.totalOpname - row.totalStok"
                       />
                     </td>
-                    <td class="py-2.5 px-4" :style="{ color: 'var(--color-text-primary)' }">{{ row.operator || '' }}</td>
-                    <td class="py-2.5 px-2 text-right" :style="{ color: 'var(--color-text-tertiary)' }">&gt;</td>
+                    <td class="py-2.5 px-4 font-medium" :style="{ color: 'var(--color-text-primary)' }">{{ row.operator || '' }}</td>
+                    <td class="py-2.5 px-3 text-right" :style="{ color: 'var(--color-text-tertiary)' }">&gt;</td>
                   </tr>
                 </template>
                 <tr v-if="groupedByBlok.length === 0">
@@ -416,49 +420,6 @@
               </tbody>
             </table>
           </div>
-        </div>
-
-        <!-- MOBILE CARD LIST -->
-        <div class="md:hidden space-y-3">
-          <div
-            v-if="filteredRows.length === 0"
-            class="border rounded-lg p-8 text-center text-xs surface-card"
-            :style="{ borderColor: 'var(--color-border-primary)', color: 'var(--color-text-tertiary)' }"
-          >
-            Belum ada data Stock Opname.
-          </div>
-          <button
-            v-for="row in filteredRows"
-            :key="row.id"
-            type="button"
-            @click="openRowDetail(row)"
-            class="w-full text-left border rounded-lg p-4 space-y-1.5 surface-card cursor-pointer"
-            :style="{ borderColor: 'var(--color-border-primary)', backgroundColor: 'var(--color-surface-elevated)' }"
-          >
-            <div class="flex items-center justify-between gap-2">
-              <span class="font-mono text-xs font-semibold" :style="{ color: 'var(--color-text-primary)' }">{{ row.sku }}</span>
-              <span
-                v-if="row.totalOpname !== null"
-                class="text-xs font-bold"
-                :style="{
-                  color: row.totalOpname - row.totalStok > 0
-                    ? '#16a34a'
-                    : row.totalOpname - row.totalStok < 0
-                      ? '#dc2626'
-                      : 'var(--color-text-secondary)'
-                }"
-              >
-                Selisih: {{ row.totalOpname - row.totalStok }}
-              </span>
-            </div>
-            <div class="text-xs" :style="{ color: 'var(--color-text-tertiary)' }">
-              Gudang {{ row.gudang }} • Blok {{ row.blok }} • Stok Sistem: {{ row.totalStok }}
-            </div>
-            <div class="text-xs flex justify-between pt-2 border-t" :style="{ borderColor: 'var(--color-border-secondary)', color: 'var(--color-text-secondary)' }">
-              <span>Opname: {{ row.totalOpname ?? '-' }}</span>
-              <span>{{ row.operator || '-' }}</span>
-            </div>
-          </button>
         </div>
       </div>
     </div>
