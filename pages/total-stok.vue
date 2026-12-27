@@ -174,15 +174,13 @@
                     :style="{ backgroundColor: 'var(--color-surface-secondary)', borderColor: 'var(--color-border-primary)' }"
                   >
                     <td colspan="5" class="py-2.5 px-4">
-                      <div class="flex items-center justify-between gap-2.5">
-                        <div class="flex items-center gap-2 min-w-0">
-                          <span class="w-2 h-2 rounded-full flex-shrink-0" style="background-color: #E53935;"></span>
-                          <span class="font-bold uppercase text-xs tracking-tight truncate" :style="{ color: 'var(--color-text-primary)' }">
-                            {{ group.label }}
-                          </span>
-                        </div>
+                      <div class="flex items-center gap-2.5 flex-wrap">
+                        <span class="w-2 h-2 rounded-full flex-shrink-0" style="background-color: #E53935;"></span>
+                        <span class="font-bold uppercase text-xs tracking-tight" :style="{ color: 'var(--color-text-primary)' }">
+                          {{ group.label }}
+                        </span>
                         <span
-                          class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold font-mono tabular-nums flex-shrink-0"
+                          class="px-2 py-0.5 rounded-md text-[11px] font-extrabold font-mono tabular-nums flex-shrink-0"
                           :style="group.totalStock > 0
                             ? { backgroundColor: 'var(--color-success-bg)', color: 'var(--color-success-text)' }
                             : group.totalStock < 0
