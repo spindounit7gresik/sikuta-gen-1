@@ -7,6 +7,23 @@ export const usePipeActions = () => {
   const { items, warehouses, categories, addItem, updateItem, addTransaction } = useWarehouse()
   const { activeOperator } = useOperator()
 
+  // Convert datetime-local ("2026-12-27T21:35") to official SIKUTA format ("27/12/2026 21.35.00")
+  const formatSikutaDateTimeInput = (raw: string) => {
+    const pad = (n: number) => String(n).padStart(2, '0')
+    const now = new Date()
+    if (!raw) {
+      return `${pad(now.getDate())}/${pad(now.getMonth() + 1)}/${now.getFullYear()} ${pad(now.getHours())}.${pad(now.getMinutes())}.${pad(now.getSeconds())}`
+    }
+    const m = raw.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2}))?)?/)
+    if (m) {
+      const hh = m[4] ?? pad(now.getHours())
+      const mm = m[5] ?? pad(now.getMinutes())
+      const ss = m[6] ?? pad(now.getSeconds())
+      return `${m[3]}/${m[2]}/${m[1]} ${hh}.${mm}.${ss}`
+    }
+    return raw
+  }
+
   const executeMuat = async (
     pipe: InventoryItem,
     payload: { quantity: number; docNumber: string; notes: string; tanggal: string }
@@ -18,7 +35,7 @@ export const usePipeActions = () => {
       transaction_type: 'OUT',
       source_warehouse_id: pipe.warehouse_id,
       reference_number: payload.docNumber,
-      transaction_date: payload.tanggal.slice(0, 10),
+      transaction_date: formatSikutaDateTimeInput(payload.tanggal),
       status: 'completed',
       notes: payload.notes,
       created_by: activeOperator.value,
@@ -69,7 +86,7 @@ export const usePipeActions = () => {
         transaction_type: 'IN',
         target_warehouse_id: existingTarget.warehouse_id,
         reference_number: payload.docNumber,
-        transaction_date: payload.tanggal.slice(0, 10),
+        transaction_date: formatSikutaDateTimeInput(payload.tanggal),
         status: 'completed',
         notes: payload.notes,
         created_by: activeOperator.value,
@@ -116,7 +133,7 @@ export const usePipeActions = () => {
       transaction_type: 'IN',
       target_warehouse_id: newItem.warehouse_id,
       reference_number: payload.docNumber,
-      transaction_date: payload.tanggal.slice(0, 10),
+      transaction_date: formatSikutaDateTimeInput(payload.tanggal),
       status: 'completed',
       notes: payload.notes,
       created_by: activeOperator.value,
@@ -144,57 +161,38 @@ export const usePipeActions = () => {
     }
   ) => {
     const perPcKg = pipe.current_stock > 0 && pipe.tonase_kg ? pipe.tonase_kg / pipe.current_stock : 63.24
-    const targetSloc = computeNewSloc(payload.targetGudang, payload.targetBlok)
+    const asalGudang = (pipe.gudang || 'A').trim().toUpperCase()
+    const asalBlok = (pipe.blok || 'A1').trim().toUpperCase()
+    const asalSloc = pipe.sloc || computeNewSloc(asalGudang, asalBlok)
 
-    await addTransaction({
-      transaction_type: 'TRANSFER',
-      source_warehouse_id: pipe.warehouse_id,
-      reference_number: payload.docNumber,
-      transaction_date: payload.tanggal.slice(0, 10),
-      status: 'completed',
-      notes: `Transfer ${payload.quantity} ${pipe.unit} (${pipe.sku}) dari Gudang ${pipe.gudang || 'A'} Blok ${pipe.blok || 'A1'} ke Gudang ${payload.targetGudang} Blok ${payload.targetBlok} (${targetSloc})`,
-      created_by: activeOperator.value,
-      kode_material: `${pipe.name} ${pipe.sku}`,
-      gudang: payload.targetGudang,
-      blok: payload.targetBlok,
-      sloc: targetSloc,
-      items: [{ item_id: pipe.id, quantity: payload.quantity, unit_cost: pipe.unit_cost }]
-    })
+    const targetGudang = payload.targetGudang.trim().toUpperCase()
+    const targetBlok = payload.targetBlok.trim().toUpperCase()
+    const targetSloc = computeNewSloc(targetGudang, targetBlok)
+    const trxTimestamp = formatSikutaDateTimeInput(payload.tanggal)
 
-    const remaining = Math.max(0, pipe.current_stock - payload.quantity)
-    await updateItem(pipe.id, {
-      current_stock: remaining,
-      tonase_kg: Number((remaining * perPcKg).toFixed(2))
-    })
-
-    // Increment or create destination block stack
-    const destStack = items.value.find(i =>
+    // Ensure destination stack exists in rekap_status_stok first (start at 0 so the IN transaction adds +qty cleanly)
+    let destStack = items.value.find(i =>
       i.sku.trim().toUpperCase() === pipe.sku.trim().toUpperCase() &&
-      (i.gudang || '').trim().toUpperCase() === payload.targetGudang.trim().toUpperCase() &&
-      (i.blok || '').trim().toUpperCase() === payload.targetBlok.trim().toUpperCase()
+      (i.gudang || '').trim().toUpperCase() === targetGudang &&
+      (i.blok || '').trim().toUpperCase() === targetBlok
     )
-    if (destStack) {
-      const nextStock = destStack.current_stock + payload.quantity
-      await updateItem(destStack.id, {
-        current_stock: nextStock,
-        tonase_kg: Number((nextStock * perPcKg).toFixed(2)),
-        sloc: targetSloc
-      })
-    } else {
-      await addItem({
+    const initialDestStock = destStack ? Number(destStack.current_stock || 0) : 0
+
+    if (!destStack) {
+      destStack = await addItem({
         sku: pipe.sku,
         name: pipe.name,
         category_id: pipe.category_id || '',
-        warehouse_id: pipe.warehouse_id || '',
-        rack_location: `Gudang ${payload.targetGudang} Blok ${payload.targetBlok}`,
-        gudang: payload.targetGudang,
-        blok: payload.targetBlok,
+        warehouse_id: targetGudang,
+        rack_location: `Gudang ${targetGudang} Blok ${targetBlok}`,
+        gudang: targetGudang,
+        blok: targetBlok,
         sloc: targetSloc,
         unit: pipe.unit || 'PC',
         min_stock: pipe.min_stock || 50,
-        max_stock: pipe.max_stock || 0,
-        current_stock: payload.quantity,
-        tonase_kg: Number((payload.quantity * perPcKg).toFixed(2)),
+        max_stock: pipe.max_stock || 200,
+        current_stock: 0,
+        tonase_kg: 0,
         max_stock_kg: 0,
         tanggal_masuk_tumpukan: payload.tanggal.slice(0, 10),
         unit_cost: pipe.unit_cost || 0,
@@ -202,7 +200,53 @@ export const usePipeActions = () => {
       })
     }
 
-    return `Transfer ${payload.quantity} ${pipe.unit} ke Gudang ${payload.targetGudang} Blok ${payload.targetBlok} (${targetSloc}) berhasil!`
+    // 1. BARIS KELUAR (-qty) pada Gudang/Blok ASAL: "Ke gudang {tujuan} blok {blokTujuan}"
+    await addTransaction({
+      transaction_type: 'OUT',
+      source_warehouse_id: asalGudang,
+      reference_number: payload.docNumber,
+      transaction_date: trxTimestamp,
+      status: 'completed',
+      notes: `Ke gudang ${targetGudang} blok ${targetBlok}`,
+      created_by: activeOperator.value,
+      kode_material: `${pipe.name} ${pipe.sku}`,
+      gudang: asalGudang,
+      blok: asalBlok,
+      sloc: asalSloc,
+      items: [{ item_id: pipe.id, quantity: payload.quantity, unit_cost: pipe.unit_cost }]
+    })
+
+    // 2. BARIS MASUK (+qty) pada Gudang/Blok TUJUAN: "Dari gudang {asal} blok {blokAsal}"
+    await addTransaction({
+      transaction_type: 'IN',
+      target_warehouse_id: targetGudang,
+      reference_number: payload.docNumber,
+      transaction_date: trxTimestamp,
+      status: 'completed',
+      notes: `Dari gudang ${asalGudang} blok ${asalBlok}`,
+      created_by: activeOperator.value,
+      kode_material: `${pipe.name} ${pipe.sku}`,
+      gudang: targetGudang,
+      blok: targetBlok,
+      sloc: targetSloc,
+      items: [{ item_id: destStack.id, quantity: payload.quantity, unit_cost: pipe.unit_cost }]
+    })
+
+    // Sync exact tonase on source and destination stacks
+    const remaining = Math.max(0, Number(pipe.current_stock || 0))
+    await updateItem(pipe.id, {
+      tonase_kg: Number((remaining * perPcKg).toFixed(2)),
+      sloc: asalSloc
+    })
+
+    const finalDestStock = initialDestStock + payload.quantity
+    await updateItem(destStack.id, {
+      current_stock: finalDestStock,
+      tonase_kg: Number((finalDestStock * perPcKg).toFixed(2)),
+      sloc: targetSloc
+    })
+
+    return `Transfer ${payload.quantity} ${pipe.unit} dari GD ${asalGudang} Blok ${asalBlok} ke GD ${targetGudang} Blok ${targetBlok} (${targetSloc}) berhasil!`
   }
 
   return {
