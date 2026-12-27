@@ -9,11 +9,22 @@ let initialized = false
 
 function applyTheme() {
   if (typeof document === 'undefined') return
+  const root = document.documentElement
+  // Disable CSS transitions for 1 frame to prevent Firefox from sticking inline `var(--...)`
+  // border-color and text color to the previous theme's values during dark/light toggle.
+  root.classList.add('theme-switching')
   if (isDark.value) {
-    document.documentElement.classList.add('dark')
+    root.classList.add('dark')
+    root.style.colorScheme = 'dark'
   } else {
-    document.documentElement.classList.remove('dark')
+    root.classList.remove('dark')
+    root.style.colorScheme = 'light'
   }
+  // Force synchronous style flush so all CSS custom properties repaint immediately
+  void root.offsetHeight
+  requestAnimationFrame(() => {
+    root.classList.remove('theme-switching')
+  })
 }
 
 export function useTheme() {

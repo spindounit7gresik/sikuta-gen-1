@@ -190,6 +190,13 @@
     --color-badge-text: #94a3b8;
   }
 
+  /* Disable transitions for 1 frame while switching theme to prevent Firefox stuck border/text colors */
+  .theme-switching *,
+  .theme-switching *::before,
+  .theme-switching *::after {
+    transition: none !important;
+  }
+
   /* Apply tokens to body */
   html, body {
     -webkit-tap-highlight-color: transparent;
