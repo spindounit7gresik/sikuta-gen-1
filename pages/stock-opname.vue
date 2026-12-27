@@ -109,29 +109,71 @@
         </span>
       </div>
 
-      <div class="flex items-center gap-2">
+      <div class="flex items-center gap-1.5 sm:gap-2">
+        <!-- HAPUS OPNAME (TRASH) -->
+        <button
+          @click="showDeleteOpnameModal = true"
+          type="button"
+          class="w-8 h-8 rounded border flex items-center justify-center cursor-pointer transition-colors hover:bg-rose-500/10"
+          style="border-color: rgba(229,57,53,0.45); color: #E53935; background-color: var(--color-surface-elevated);"
+          title="Hapus Data Opname"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+          </svg>
+        </button>
+
+        <!-- CORRECTION ITEM INI -->
+        <button
+          @click="openSingleCorrectionConfirm"
+          :disabled="isCorrecting || liveSelisih === 0"
+          type="button"
+          class="w-8 h-8 rounded border flex items-center justify-center cursor-pointer transition-colors hover:bg-rose-500/10 disabled:opacity-40 disabled:cursor-not-allowed"
+          style="border-color: rgba(229,57,53,0.45); color: #E53935; background-color: var(--color-surface-elevated);"
+          title="Correction item ini saja"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h7a3 3 0 013 3v1" />
+          </svg>
+        </button>
+
+        <!-- EXPORT ROW CSV -->
+        <button
+          @click="exportSingleOpnameCsv"
+          type="button"
+          class="w-8 h-8 rounded border flex items-center justify-center cursor-pointer transition-colors hover:bg-rose-500/10"
+          style="border-color: rgba(229,57,53,0.45); color: #E53935; background-color: var(--color-surface-elevated);"
+          title="Download data opname ini (Excel/CSV)"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+          </svg>
+        </button>
+
+        <!-- RESET NILAI -->
         <button
           @click="resetRowForm"
           type="button"
-          class="w-8 h-8 rounded border flex items-center justify-center cursor-pointer"
-          :style="{ borderColor: 'var(--color-border-primary)', color: 'var(--color-text-secondary)', backgroundColor: 'var(--color-surface-elevated)' }"
-          title="Reset Nilai"
+          class="w-8 h-8 rounded border flex items-center justify-center cursor-pointer transition-colors hover:bg-rose-500/10"
+          style="border-color: rgba(229,57,53,0.45); color: #E53935; background-color: var(--color-surface-elevated);"
+          title="Reset Nilai Opname"
         >
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
           </svg>
         </button>
 
+        <!-- EDIT FULL DRAWER (GAMBAR 3 & 4) -->
         <button
-          @click="saveSelectedOpname"
+          @click="openEditDrawer"
           type="button"
-          class="flex items-center gap-1.5 px-4 py-1.5 rounded font-medium text-xs text-white transition-all shadow-xs cursor-pointer hover:opacity-90"
+          class="flex items-center gap-1.5 px-4 py-1.5 rounded font-medium text-xs text-white transition-all shadow-xs cursor-pointer hover:opacity-90 active:scale-95"
           :style="{ backgroundColor: '#E53935' }"
         >
           <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
           </svg>
-          <span>Simpan</span>
+          <span>Edit</span>
         </button>
       </div>
     </div>
@@ -551,6 +593,223 @@
         </div>
       </div>
     </div>
+
+    <!-- SLIDE-OVER EDIT DRAWER (GAMBAR 3 & 4) -->
+    <div
+      v-if="showEditDrawer && selectedRow"
+      class="fixed inset-0 z-50 flex justify-end backdrop-blur-xs"
+      :style="{ backgroundColor: 'var(--color-surface-overlay)' }"
+      @click.self="!isSavingEdit && (showEditDrawer = false)"
+    >
+      <div
+        class="w-full max-w-lg h-full border-l flex flex-col shadow-2xl overflow-hidden"
+        :style="{ backgroundColor: 'var(--color-surface-elevated)', borderColor: 'var(--color-border-primary)' }"
+      >
+        <!-- HEADER -->
+        <div
+          class="px-5 py-3.5 border-b flex items-center justify-between gap-2 flex-shrink-0"
+          :style="{ borderColor: 'var(--color-border-primary)' }"
+        >
+          <div class="flex items-center gap-2.5 min-w-0">
+            <button
+              type="button"
+              :disabled="isSavingEdit"
+              @click="showEditDrawer = false"
+              class="w-7 h-7 rounded-lg flex items-center justify-center cursor-pointer hover:bg-black/5"
+              :style="{ color: 'var(--color-text-secondary)' }"
+            >
+              ✕
+            </button>
+            <span class="font-mono text-xs sm:text-sm font-semibold truncate" :style="{ color: 'var(--color-text-primary)' }">
+              {{ editForm.id }}
+            </span>
+          </div>
+          <div class="flex items-center gap-2 flex-shrink-0">
+            <button type="button" :disabled="isSavingEdit" @click="showEditDrawer = false" class="btn-appsheet-cancel">
+              Cancel
+            </button>
+            <button
+              type="button"
+              :disabled="isSavingEdit"
+              @click="saveEditDrawer"
+              class="btn-appsheet-save disabled:opacity-60"
+            >
+              {{ isSavingEdit ? 'Menyimpan...' : 'Save' }}
+            </button>
+          </div>
+        </div>
+
+        <!-- BODY FORM (EXACT FIELDS FROM GAMBAR 3 & 4) -->
+        <div class="flex-1 overflow-y-auto p-5 space-y-4 text-sm">
+          <div class="space-y-1">
+            <label class="block text-xs font-semibold" :style="{ color: 'var(--color-text-tertiary)' }">
+              id <span class="text-red-500">*</span>
+            </label>
+            <input
+              v-model="editForm.id"
+              type="text"
+              disabled
+              class="appsheet-input font-mono opacity-65 cursor-not-allowed"
+            />
+          </div>
+
+          <div class="space-y-1">
+            <label class="block text-xs font-semibold" :style="{ color: 'var(--color-text-secondary)' }">
+              Kode Material
+            </label>
+            <input v-model="editForm.sku" type="text" class="appsheet-input font-mono" />
+          </div>
+
+          <div class="space-y-1">
+            <label class="block text-xs font-semibold" :style="{ color: 'var(--color-text-secondary)' }">
+              Gudang
+            </label>
+            <select v-model="editForm.gudang" class="appsheet-input">
+              <option v-for="g in ['A', 'B', 'C', 'D']" :key="g" :value="g">{{ g }}</option>
+            </select>
+          </div>
+
+          <div class="space-y-1">
+            <label class="block text-xs font-semibold" :style="{ color: 'var(--color-text-secondary)' }">
+              Blok
+            </label>
+            <select v-model="editForm.blok" class="appsheet-input font-mono">
+              <option v-if="editForm.blok && !ALL_BLOKS.includes(editForm.blok)" :value="editForm.blok">{{ editForm.blok }}</option>
+              <option v-for="b in ALL_BLOKS" :key="b" :value="b">{{ b }}</option>
+            </select>
+          </div>
+
+          <div class="space-y-1">
+            <label class="block text-xs font-semibold" :style="{ color: 'var(--color-text-secondary)' }">
+              SLOC (Column_5)
+            </label>
+            <input v-model="editForm.sloc" type="text" class="appsheet-input font-mono" placeholder="Contoh: AAAA" />
+          </div>
+
+          <div class="space-y-1">
+            <label class="block text-xs font-semibold" :style="{ color: 'var(--color-text-secondary)' }">
+              Jenis (Column_6)
+            </label>
+            <input v-model="editForm.jenis" type="text" class="appsheet-input" placeholder="Contoh: PIPA HITAM" />
+          </div>
+
+          <div class="space-y-1">
+            <label class="block text-xs font-semibold" :style="{ color: 'var(--color-text-secondary)' }">
+              Diameter (Column_7)
+            </label>
+            <input v-model="editForm.diameter" type="text" class="appsheet-input" placeholder='Contoh: 1-1/2"' />
+          </div>
+
+          <div class="space-y-1">
+            <label class="block text-xs font-semibold" :style="{ color: 'var(--color-text-secondary)' }">
+              Class (Column_8)
+            </label>
+            <input v-model="editForm.kelas" type="text" class="appsheet-input" placeholder="Contoh: MEDIUM / SCH-40" />
+          </div>
+
+          <div class="space-y-1">
+            <label class="block text-xs font-semibold" :style="{ color: 'var(--color-text-secondary)' }">
+              Total Stok <span class="text-red-500">*</span>
+            </label>
+            <div class="flex items-center gap-2">
+              <input v-model.number="editForm.totalStok" type="number" class="appsheet-input font-mono flex-1" />
+              <button
+                type="button"
+                @click="editForm.totalStok = Math.max(0, Number(editForm.totalStok || 0) - 1)"
+                class="w-10 h-10 rounded-xl border font-bold text-base cursor-pointer flex-shrink-0"
+                :style="{ borderColor: 'var(--color-border-primary)', backgroundColor: 'var(--color-surface-secondary)', color: 'var(--color-text-primary)' }"
+              >
+                −
+              </button>
+              <button
+                type="button"
+                @click="editForm.totalStok = Number(editForm.totalStok || 0) + 1"
+                class="w-10 h-10 rounded-xl border font-bold text-base cursor-pointer flex-shrink-0"
+                :style="{ borderColor: 'var(--color-border-primary)', backgroundColor: 'var(--color-surface-secondary)', color: 'var(--color-text-primary)' }"
+              >
+                +
+              </button>
+            </div>
+          </div>
+
+          <div class="space-y-1">
+            <label class="block text-xs font-semibold" :style="{ color: 'var(--color-text-secondary)' }">
+              Tanggal Update
+            </label>
+            <input v-model="editForm.tanggalUpdate" type="text" class="appsheet-input font-mono" placeholder="dd/MM/yyyy HH:mm:ss" />
+          </div>
+
+          <div class="space-y-1">
+            <label class="block text-xs font-semibold" :style="{ color: 'var(--color-text-secondary)' }">
+              Total Opname
+            </label>
+            <div class="flex items-center gap-2">
+              <input v-model.number="editForm.totalOpname" type="number" class="appsheet-input font-mono flex-1" />
+              <button
+                type="button"
+                @click="editForm.totalOpname = Math.max(0, Number(editForm.totalOpname || 0) - 1)"
+                class="w-10 h-10 rounded-xl border font-bold text-base cursor-pointer flex-shrink-0"
+                :style="{ borderColor: 'var(--color-border-primary)', backgroundColor: 'var(--color-surface-secondary)', color: 'var(--color-text-primary)' }"
+              >
+                −
+              </button>
+              <button
+                type="button"
+                @click="editForm.totalOpname = Number(editForm.totalOpname || 0) + 1"
+                class="w-10 h-10 rounded-xl border font-bold text-base cursor-pointer flex-shrink-0"
+                :style="{ borderColor: 'var(--color-border-primary)', backgroundColor: 'var(--color-surface-secondary)', color: 'var(--color-text-primary)' }"
+              >
+                +
+              </button>
+            </div>
+          </div>
+
+          <div class="space-y-1">
+            <label class="block text-xs font-semibold" :style="{ color: 'var(--color-text-secondary)' }">
+              Tanggal Opname
+            </label>
+            <input v-model="editForm.tanggalOpname" type="text" class="appsheet-input font-mono" placeholder="dd/MM/yyyy HH:mm:ss" />
+          </div>
+
+          <div class="space-y-1">
+            <label class="block text-xs font-semibold" :style="{ color: 'var(--color-text-tertiary)' }">
+              Selisih
+            </label>
+            <input
+              :value="Number(editForm.totalOpname || 0) - Number(editForm.totalStok || 0)"
+              type="text"
+              disabled
+              class="appsheet-input font-mono opacity-75 cursor-not-allowed"
+            />
+          </div>
+
+          <div class="space-y-1">
+            <label class="block text-xs font-semibold" :style="{ color: 'var(--color-text-secondary)' }">
+              Operator
+            </label>
+            <select v-model="editForm.operator" class="appsheet-input">
+              <option v-if="editForm.operator && !operatorNames.includes(editForm.operator)" :value="editForm.operator">
+                {{ editForm.operator }}
+              </option>
+              <option v-for="op in operatorNames" :key="op" :value="op">{{ op }}</option>
+            </select>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODERN DELETE OPNAME CONFIRMATION MODAL -->
+    <ConfirmDeleteModal
+      :open="showDeleteOpnameModal"
+      title="Hapus Data Stock Opname?"
+      message="Baris data opname ini akan dihapus dari daftar Stock Opname di database Neon."
+      :item-title="selectedRow ? `${selectedRow.sku} • GD ${selectedRow.gudang} Blok ${selectedRow.blok}` : ''"
+      :item-subtitle="selectedRow ? `Total Stok: ${selectedRow.totalStok} | Total Opname: ${selectedRow.totalOpname ?? '-'}` : ''"
+      confirm-label="Ya, Hapus Opname"
+      :loading="isDeletingOpname"
+      @cancel="showDeleteOpnameModal = false"
+      @confirm="confirmDeleteOpname"
+    />
   </div>
 </template>
 
@@ -558,6 +817,7 @@
 import { ref, computed, watch, onMounted } from 'vue'
 import { useWarehouse } from '~/composables/useWarehouse'
 import { useOperator } from '~/composables/useOperator'
+import { ALL_BLOKS, computeNewSloc } from '~/composables/useMasterData'
 import { useToast } from '~/composables/useToast'
 import { parseSikutaTimestamp, matchesSmartSearch } from '~/utils/dateSort'
 import { downloadCsv, formatExportDateStamp } from '~/utils/exportCsv'
@@ -568,6 +828,10 @@ interface OpnameRow {
   gudang: string
   blok: string
   sku: string
+  sloc?: string
+  jenis?: string
+  diameter?: string
+  kelas?: string
   totalStok: number
   tanggalUpdate: string
   totalOpname: number | null
@@ -576,8 +840,10 @@ interface OpnameRow {
 }
 
 const { items, opnames, initStore, scheduleSilentSync, updateItem, addTransaction } = useWarehouse()
-const { activeOperator } = useOperator()
+const { activeOperator, operators } = useOperator()
 const { showSuccess, showError } = useToast()
+
+const operatorNames = computed(() => operators.map(o => o.name).filter(Boolean))
 
 const searchQuery = ref('')
 const selectedGudangFilter = ref('All')
@@ -721,17 +987,149 @@ const saveSelectedOpname = async () => {
 const isCorrecting = ref(false)
 const showCorrectionModal = ref(false)
 const correctionProgress = ref(0)
+const singleCorrectionTarget = ref<OpnameRow | null>(null)
+
+// EDIT FULL DRAWER & DELETE MODAL STATE (GAMBAR 2, 3, 4)
+const showEditDrawer = ref(false)
+const isSavingEdit = ref(false)
+const showDeleteOpnameModal = ref(false)
+const isDeletingOpname = ref(false)
+
+const editForm = ref({
+  id: '',
+  sku: '',
+  gudang: 'A',
+  blok: 'A1',
+  sloc: '',
+  jenis: '',
+  diameter: '',
+  kelas: '',
+  totalStok: 0,
+  tanggalUpdate: '',
+  totalOpname: 0,
+  tanggalOpname: '',
+  operator: ''
+})
+
+const openEditDrawer = () => {
+  if (!selectedRow.value) return
+  const r = selectedRow.value
+  const matched = items.value.find(i =>
+    i.sku.toUpperCase() === r.sku.toUpperCase() &&
+    (i.gudang || '').toUpperCase() === r.gudang.toUpperCase() &&
+    (i.blok || '').toUpperCase() === r.blok.toUpperCase()
+  )
+  editForm.value = {
+    id: r.id,
+    sku: r.sku,
+    gudang: r.gudang || 'A',
+    blok: r.blok || 'A1',
+    sloc: r.sloc || matched?.sloc || computeNewSloc(r.gudang || 'A', r.blok || 'A1'),
+    jenis: r.jenis || matched?.jenis_pipa || '',
+    diameter: r.diameter || matched?.ukuran || '',
+    kelas: r.kelas || matched?.kelas || '',
+    totalStok: Number(r.totalStok ?? 0),
+    tanggalUpdate: r.tanggalUpdate || '',
+    totalOpname: Number(r.totalOpname ?? formTotalOpname.value ?? r.totalStok ?? 0),
+    tanggalOpname: r.tanggalOpname || new Date().toLocaleString('id-ID'),
+    operator: r.operator || activeOperator.value || 'Dendi Setiawan'
+  }
+  showEditDrawer.value = true
+}
+
+const saveEditDrawer = async () => {
+  if (!selectedRow.value || isSavingEdit.value) return
+  isSavingEdit.value = true
+  try {
+    await $fetch('/api/opname/save', {
+      method: 'POST',
+      body: {
+        fullEdit: true,
+        ...editForm.value
+      }
+    })
+    Object.assign(selectedRow.value, {
+      sku: editForm.value.sku,
+      gudang: editForm.value.gudang,
+      blok: editForm.value.blok,
+      sloc: editForm.value.sloc,
+      jenis: editForm.value.jenis,
+      diameter: editForm.value.diameter,
+      kelas: editForm.value.kelas,
+      totalStok: Number(editForm.value.totalStok || 0),
+      tanggalUpdate: editForm.value.tanggalUpdate,
+      totalOpname: Number(editForm.value.totalOpname || 0),
+      tanggalOpname: editForm.value.tanggalOpname,
+      operator: editForm.value.operator
+    })
+    formTotalOpname.value = Number(editForm.value.totalOpname || 0)
+    formOperator.value = editForm.value.operator
+    showEditDrawer.value = false
+    showSuccess(`Data opname ${editForm.value.sku} berhasil diperbarui!`)
+    scheduleSilentSync(400)
+  } catch (err: any) {
+    showError(err?.data?.statusMessage || err?.message || 'Gagal menyimpan perubahan opname.')
+  } finally {
+    isSavingEdit.value = false
+  }
+}
+
+const confirmDeleteOpname = async () => {
+  if (!selectedRow.value || isDeletingOpname.value) return
+  isDeletingOpname.value = true
+  try {
+    const idDel = selectedRow.value.id
+    await $fetch(`/api/opname/${encodeURIComponent(idDel)}`, { method: 'DELETE' })
+    opnameRows.value = opnameRows.value.filter(r => r.id !== idDel)
+    showDeleteOpnameModal.value = false
+    selectedRowId.value = null
+    showSuccess('Data Stock Opname berhasil dihapus!')
+    scheduleSilentSync(400)
+  } catch (err: any) {
+    showError(err?.data?.statusMessage || err?.message || 'Gagal menghapus data opname.')
+  } finally {
+    isDeletingOpname.value = false
+  }
+}
+
+const exportSingleOpnameCsv = () => {
+  if (!selectedRow.value) return
+  const r = selectedRow.value
+  const headers = ['ID', 'Gudang', 'Blok', 'Kode Material', 'Total Stok', 'Tanggal Update', 'Total Opname', 'Tanggal Opname', 'Selisih', 'Operator']
+  const rows = [[
+    r.id, r.gudang, r.blok, r.sku, r.totalStok, r.tanggalUpdate || '-',
+    r.totalOpname ?? '', r.tanggalOpname || '-',
+    r.totalOpname !== null ? r.totalOpname - r.totalStok : '',
+    r.operator || '-'
+  ]]
+  downloadCsv(`SIKUTA-Opname-${r.sku}-${r.gudang}-${r.blok}.csv`, headers, rows)
+  showSuccess(`Data opname ${r.sku} berhasil di-export!`)
+}
 
 const pendingCorrectionRows = computed(() => {
+  if (singleCorrectionTarget.value) {
+    return [singleCorrectionTarget.value]
+  }
   return filteredRows.value.filter(r => r.totalOpname !== null && Number(r.totalOpname) !== Number(r.totalStok))
 })
 
 const openCorrectionConfirm = () => {
   if (isCorrecting.value) return
+  singleCorrectionTarget.value = null
   if (pendingCorrectionRows.value.length === 0) {
     showToast('Tidak ada selisih opname yang perlu dikoreksi.')
     return
   }
+  showCorrectionModal.value = true
+}
+
+const openSingleCorrectionConfirm = () => {
+  if (!selectedRow.value || isCorrecting.value) return
+  if (selectedRow.value.totalOpname === null || Number(selectedRow.value.totalOpname) === Number(selectedRow.value.totalStok)) {
+    showToast('Tidak ada selisih pada item ini.')
+    return
+  }
+  singleCorrectionTarget.value = selectedRow.value
   showCorrectionModal.value = true
 }
 
