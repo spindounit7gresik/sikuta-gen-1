@@ -6,17 +6,33 @@
       class="min-h-14 px-4 sm:px-6 py-2 border-b flex flex-wrap items-center justify-between flex-shrink-0 gap-3"
       :style="{ backgroundColor: 'var(--color-header-bg)', borderColor: 'var(--color-header-border)' }"
     >
-      <div class="hidden md:flex items-center gap-2">
-        <h2 class="text-base font-normal" :style="{ color: 'var(--color-text-primary)' }">
-          Stock Opname
-        </h2>
-        <span
-          v-if="diffCount > 0"
-          class="text-xs px-2 py-0.5 rounded-full font-medium border"
-          :style="{ backgroundColor: 'var(--color-danger-bg)', color: 'var(--color-danger-text)', borderColor: 'var(--color-danger-border)' }"
-        >
-          {{ diffCount }} selisih
-        </span>
+      <div class="flex items-center gap-2 min-w-0">
+        <template v-if="isCorrectionView">
+          <button
+            type="button"
+            @click="isCorrectionView = false"
+            class="text-sm sm:text-base hover:underline cursor-pointer truncate"
+            :style="{ color: 'var(--color-text-secondary)' }"
+          >
+            Stock Opname
+          </button>
+          <span :style="{ color: 'var(--color-text-tertiary)' }">&gt;</span>
+          <h2 class="text-sm sm:text-base font-medium truncate" :style="{ color: 'var(--color-text-primary)' }">
+            Correction Stock Opname
+          </h2>
+        </template>
+        <template v-else>
+          <h2 class="hidden md:block text-base font-normal" :style="{ color: 'var(--color-text-primary)' }">
+            Stock Opname
+          </h2>
+          <span
+            v-if="diffCount > 0"
+            class="hidden md:inline-block text-xs px-2 py-0.5 rounded-full font-medium border"
+            :style="{ backgroundColor: 'var(--color-danger-bg)', color: 'var(--color-danger-text)', borderColor: 'var(--color-danger-border)' }"
+          >
+            {{ diffCount }} selisih
+          </span>
+        </template>
       </div>
 
       <div class="flex items-center gap-2 w-full sm:w-auto">
@@ -34,7 +50,7 @@
           <input
             v-model="searchQuery"
             type="text"
-            placeholder="Cari kode material, blok, gudang, operator..."
+            :placeholder="isCorrectionView ? 'Search Correction Stock Opname...' : 'Cari kode material, blok, gudang, operator...'"
             class="w-full pl-8 pr-8 py-1.5 border rounded-full text-xs outline-none transition-colors"
             :style="{
               backgroundColor: 'var(--color-surface-secondary)',
@@ -72,18 +88,17 @@
         </button>
 
         <button
-          @click="openCorrectionConfirm"
-          :disabled="isCorrecting || diffCount === 0"
+          v-if="!isCorrectionView"
+          @click="isCorrectionView = true"
           type="button"
-          class="hidden md:flex items-center gap-1.5 px-3.5 py-1.5 rounded font-medium text-xs text-white transition-all shadow-xs cursor-pointer hover:opacity-90 flex-shrink-0 disabled:opacity-50 disabled:cursor-not-allowed"
+          class="hidden md:flex items-center gap-1.5 px-3.5 py-1.5 rounded font-medium text-xs text-white transition-all shadow-xs cursor-pointer hover:opacity-90 flex-shrink-0"
           :style="{ backgroundColor: '#E53935' }"
-          title="Sesuaikan stok sistem sesuai hasil opname"
+          title="Buka halaman Correction Stock Opname"
         >
-          <svg v-if="!isCorrecting" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M14 5l7 7m0 0l-7 7m7-7H3" />
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h7a3 3 0 013 3v1" />
           </svg>
-          <span v-else class="w-3.5 h-3.5 rounded-full border-2 border-white border-t-transparent animate-spin" />
-          <span>{{ isCorrecting ? 'Memproses...' : 'Correction' }}</span>
+          <span>Correction</span>
         </button>
       </div>
     </div>
@@ -96,13 +111,24 @@
     >
       <div class="flex items-center gap-1.5 text-sm sm:text-base min-w-0">
         <button
-          @click="selectedRowId = null"
+          @click="selectedRowId = null; isCorrectionView = false"
           type="button"
           class="hover:underline cursor-pointer truncate"
           :style="{ color: 'var(--color-text-secondary)' }"
         >
           Stock Opname
         </button>
+        <template v-if="isCorrectionView">
+          <span :style="{ color: 'var(--color-text-tertiary)' }">&gt;</span>
+          <button
+            @click="selectedRowId = null"
+            type="button"
+            class="hover:underline cursor-pointer truncate"
+            :style="{ color: 'var(--color-text-secondary)' }"
+          >
+            Correction Stock Opname
+          </button>
+        </template>
         <span :style="{ color: 'var(--color-text-tertiary)' }">&gt;</span>
         <span class="font-medium truncate font-mono text-xs sm:text-sm" :style="{ color: 'var(--color-text-primary)' }">
           {{ selectedRow.sku }}-{{ selectedRow.gudang }}-{{ selectedRow.blok }}
@@ -503,20 +529,18 @@
       </div>
     </div>
 
-    <!-- MOBILE RED CORRECTION FAB -->
+    <!-- MOBILE RED CORRECTION FAB (BUKA VIEW CORRECTION STOCK OPNAME) -->
     <button
-      v-if="!selectedRow"
-      @click="openCorrectionConfirm"
-      :disabled="isCorrecting || diffCount === 0"
+      v-if="!selectedRow && !isCorrectionView"
+      @click="isCorrectionView = true"
       type="button"
-      class="md:hidden fixed right-4 bottom-20 z-20 w-13 h-13 rounded-full text-white shadow-lg flex items-center justify-center active:scale-95 transition-transform cursor-pointer disabled:opacity-50"
+      class="md:hidden fixed right-4 bottom-20 z-20 w-13 h-13 rounded-full text-white shadow-lg flex items-center justify-center active:scale-95 transition-transform cursor-pointer"
       style="background-color: #E53935;"
-      aria-label="Correction Stok Opname"
+      aria-label="Buka Correction Stock Opname"
     >
-      <svg v-if="!isCorrecting" class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+      <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
         <path stroke-linecap="round" stroke-linejoin="round" d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h7a3 3 0 013 3v1" />
       </svg>
-      <span v-else class="w-5 h-5 rounded-full border-2 border-white border-t-transparent animate-spin" />
     </button>
 
     <!-- KONFIRMASI CORRECTION MODAL (MENCEGAH SPAM / TIDAK SENGAJA) -->
@@ -848,6 +872,7 @@ const operatorNames = computed(() => operators.map(o => o.name).filter(Boolean))
 const searchQuery = ref('')
 const selectedGudangFilter = ref('All')
 const opnameStatusFilter = ref('ALL')
+const isCorrectionView = ref(false)
 const mobileShowOpnameList = ref(false)
 const selectedRowId = ref<string | null>(null)
 const toastMessage = ref('')
@@ -873,6 +898,11 @@ const filteredRows = computed(() => {
   const list = opnameRows.value.filter(r => {
     const matchGd = selectedGudangFilter.value === 'All' || r.gudang === selectedGudangFilter.value
     if (!matchGd) return false
+
+    // Mode Correction Stock Opname (Gambar 2): sembunyikan item yang selisihnya sudah 0 (sesuai)
+    if (isCorrectionView.value) {
+      if (r.totalOpname !== null && Number(r.totalOpname) === Number(r.totalStok)) return false
+    }
 
     if (opnameStatusFilter.value === 'DIFF') {
       if (r.totalOpname === null || r.totalOpname === r.totalStok) return false
