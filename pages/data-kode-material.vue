@@ -1,7 +1,8 @@
 <template>
   <div class="flex-1 flex flex-col min-h-0" :style="{ backgroundColor: 'var(--color-surface-primary)' }">
-    <!-- SUB-HEADER -->
+    <!-- SUB-HEADER (NORMAL MODE) -->
     <div
+      v-if="!isSelectMode"
       class="min-h-14 px-4 sm:px-6 py-2 border-b flex flex-wrap items-center justify-between flex-shrink-0 gap-3"
       :style="{ backgroundColor: 'var(--color-header-bg)', borderColor: 'var(--color-header-border)' }"
     >
@@ -51,6 +52,81 @@
             ✕
           </button>
         </div>
+
+        <!-- SELECT ITEMS ICON BUTTON (TOP RIGHT) -->
+        <button
+          v-if="!isGuest"
+          type="button"
+          @click="enterSelectMode"
+          class="w-8 h-8 rounded-lg border flex items-center justify-center cursor-pointer transition-colors hover:border-red-400 flex-shrink-0"
+          :style="{
+            backgroundColor: 'var(--color-surface-elevated)',
+            borderColor: 'var(--color-border-primary)',
+            color: 'var(--color-text-secondary)'
+          }"
+          title="Select Items"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <rect x="3" y="3" width="18" height="18" rx="3" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8 12l3 3 5-6" />
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- SUB-HEADER (SELECT ITEMS MODE - GAMBAR 3) -->
+    <div
+      v-else
+      class="min-h-14 px-4 sm:px-6 py-2 border-b flex items-center justify-between flex-shrink-0 gap-3"
+      :style="{ backgroundColor: 'var(--color-header-bg)', borderColor: 'var(--color-header-border)' }"
+    >
+      <div class="flex items-center gap-3">
+        <button
+          type="button"
+          @click="exitSelectMode"
+          class="w-8 h-8 rounded-lg flex items-center justify-center cursor-pointer hover:bg-black/5"
+          :style="{ color: 'var(--color-text-primary)' }"
+          title="Tutup mode pilih"
+        >
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+        <span class="text-sm sm:text-base font-semibold" :style="{ color: 'var(--color-text-primary)' }">
+          {{ selectedCodes.length }} Selected
+        </span>
+        <button
+          type="button"
+          @click="toggleSelectAll"
+          class="text-xs font-semibold px-2.5 py-1 rounded-lg border cursor-pointer hover:opacity-80"
+          :style="{ borderColor: 'var(--color-border-primary)', color: 'var(--color-text-secondary)', backgroundColor: 'var(--color-surface-secondary)' }"
+        >
+          {{ isAllSelected ? 'Batal Semua' : 'Pilih Semua' }}
+        </button>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button
+          v-if="selectedCodes.length > 0"
+          type="button"
+          @click="exportSelectedMaterialsCsv"
+          class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer hover:border-emerald-500/60"
+          :style="{ backgroundColor: 'var(--color-surface-elevated)', borderColor: 'var(--color-border-primary)', color: 'var(--color-text-primary)' }"
+        >
+          <span>Export</span>
+        </button>
+        <button
+          type="button"
+          :disabled="selectedCodes.length === 0"
+          @click="showBulkDeleteModal = true"
+          class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold text-white cursor-pointer hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed"
+          style="background-color: #E53935;"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+          </svg>
+          <span>Delete</span>
+        </button>
       </div>
     </div>
 
@@ -98,56 +174,6 @@
       <button @click="toastMessage = ''" class="cursor-pointer">✕</button>
     </div>
 
-    <!-- BULK ACTION BAR (HIDDEN FOR GUEST) -->
-    <div
-      v-if="!isGuest && selectedCodes.length > 0"
-      class="mx-4 sm:mx-6 mt-3 px-4 py-2.5 rounded-xl border flex flex-wrap items-center justify-between gap-2.5 flex-shrink-0 shadow-xs"
-      :style="{ backgroundColor: 'var(--color-accent-light)', borderColor: 'var(--color-danger-border)' }"
-    >
-      <div class="flex items-center gap-2 text-xs font-bold" :style="{ color: 'var(--color-accent-text)' }">
-        <input
-          type="checkbox"
-          :checked="isAllSelected"
-          @change="toggleSelectAll"
-          class="w-4 h-4 accent-red-600 cursor-pointer"
-          aria-label="Pilih semua kode material"
-        />
-        <span>{{ selectedCodes.length }} kode material dipilih</span>
-      </div>
-      <div class="flex items-center gap-2 flex-wrap">
-        <button
-          type="button"
-          @click="exportSelectedMaterialsCsv"
-          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer transition-colors hover:border-emerald-500/60"
-          :style="{ backgroundColor: 'var(--color-surface-elevated)', borderColor: 'var(--color-border-primary)', color: 'var(--color-text-primary)' }"
-        >
-          <svg class="w-3.5 h-3.5 text-emerald-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-          </svg>
-          <span>Export Terpilih</span>
-        </button>
-        <button
-          type="button"
-          @click="showBulkDeleteModal = true"
-          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold text-white cursor-pointer hover:opacity-90 active:scale-95 transition-all"
-          style="background: linear-gradient(135deg, #E53935 0%, #B71C1C 100%);"
-        >
-          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-          </svg>
-          <span>Hapus Terpilih</span>
-        </button>
-        <button
-          type="button"
-          @click="selectedCodes = []"
-          class="px-3 py-1.5 rounded-lg border text-xs font-medium cursor-pointer"
-          :style="{ backgroundColor: 'var(--color-surface-elevated)', borderColor: 'var(--color-border-primary)', color: 'var(--color-text-secondary)' }"
-        >
-          Batal
-        </button>
-      </div>
-    </div>
-
     <!-- MAIN CONTENT: TABLE (GAMBAR 1) + SPLIT VIEW DETAIL (GAMBAR 2) -->
     <div
       ref="splitContainerRef"
@@ -171,7 +197,7 @@
                   class="border-b font-semibold"
                   :style="{ backgroundColor: 'var(--color-table-header-bg)', borderColor: 'var(--color-border-primary)', color: 'var(--color-text-secondary)' }"
                 >
-                  <th v-if="!isGuest" class="py-3 pl-4 pr-2 w-10">
+                  <th v-if="isSelectMode && !isGuest" class="py-3 pl-4 pr-2 w-10">
                     <input
                       type="checkbox"
                       :checked="isAllSelected"
@@ -195,7 +221,7 @@
                 <tr
                   v-for="mat in filteredMaterials"
                   :key="mat.kodeProduk"
-                  @click="selectedKode = mat.kodeProduk"
+                  @click="isSelectMode ? toggleSelectCode(mat.kodeProduk) : (selectedKode = mat.kodeProduk)"
                   class="transition-colors border-b cursor-pointer"
                   :style="selectedMaterial?.kodeProduk === mat.kodeProduk || selectedCodes.includes(mat.kodeProduk)
                     ? { backgroundColor: 'rgba(229, 57, 53, 0.12)', borderColor: 'var(--color-table-divider)' }
@@ -203,7 +229,7 @@
                   @mouseenter="selectedMaterial?.kodeProduk !== mat.kodeProduk && !selectedCodes.includes(mat.kodeProduk) ? (($event.currentTarget as HTMLElement).style.backgroundColor = 'var(--color-table-row-hover)') : null"
                   @mouseleave="selectedMaterial?.kodeProduk !== mat.kodeProduk && !selectedCodes.includes(mat.kodeProduk) ? (($event.currentTarget as HTMLElement).style.backgroundColor = 'transparent') : null"
                 >
-                  <td v-if="!isGuest" class="py-2.5 pl-4 pr-2" @click.stop>
+                  <td v-if="isSelectMode && !isGuest" class="py-2.5 pl-4 pr-2" @click.stop>
                     <input
                       type="checkbox"
                       :checked="selectedCodes.includes(mat.kodeProduk)"
@@ -234,7 +260,7 @@
                 </tr>
 
                 <tr v-if="filteredMaterials.length === 0">
-                  <td :colspan="isGuest ? 8 : 9" class="py-10 text-center text-xs" :style="{ color: 'var(--color-text-tertiary)' }">
+                  <td :colspan="isSelectMode && !isGuest ? 9 : 8" class="py-10 text-center text-xs" :style="{ color: 'var(--color-text-tertiary)' }">
                     Tidak ada kode material yang cocok.
                   </td>
                 </tr>
@@ -246,7 +272,7 @@
         <!-- MOBILE CARD LIST -->
         <div class="md:hidden space-y-3">
           <div
-            v-if="!isGuest && filteredMaterials.length > 0"
+            v-if="isSelectMode && !isGuest && filteredMaterials.length > 0"
             class="flex items-center justify-between px-3 py-2 rounded-xl border text-xs"
             :style="{ backgroundColor: 'var(--color-surface-elevated)', borderColor: 'var(--color-border-primary)' }"
           >
@@ -267,7 +293,7 @@
             v-for="mat in filteredMaterials"
             :key="mat.kodeProduk"
             type="button"
-            @click="selectedKode = mat.kodeProduk"
+            @click="isSelectMode ? toggleSelectCode(mat.kodeProduk) : (selectedKode = mat.kodeProduk)"
             class="w-full text-left border rounded-2xl p-4 space-y-2 surface-card cursor-pointer active:scale-[0.99] transition-all"
             :style="{
               borderColor: selectedCodes.includes(mat.kodeProduk) ? '#E53935' : 'var(--color-border-primary)',
@@ -277,7 +303,7 @@
             <div class="flex items-center justify-between gap-2">
               <div class="flex items-center gap-2.5 min-w-0">
                 <input
-                  v-if="!isGuest"
+                  v-if="isSelectMode && !isGuest"
                   type="checkbox"
                   :checked="selectedCodes.includes(mat.kodeProduk)"
                   @click.stop
@@ -783,8 +809,19 @@ const saveForm = () => {
 }
 
 const pendingDeleteKode = ref<string | null>(null)
+const isSelectMode = ref(false)
 const selectedCodes = ref<string[]>([])
 const showBulkDeleteModal = ref(false)
+
+const enterSelectMode = () => {
+  selectedKode.value = null
+  isSelectMode.value = true
+}
+
+const exitSelectMode = () => {
+  isSelectMode.value = false
+  selectedCodes.value = []
+}
 
 const isAllSelected = computed(() =>
   filteredMaterials.value.length > 0 &&
@@ -819,6 +856,7 @@ const confirmBulkDeleteMaterials = () => {
   }
   const count = delSet.size
   selectedCodes.value = []
+  isSelectMode.value = false
   showBulkDeleteModal.value = false
   showToast(`${count} Kode Material berhasil dihapus.`)
 }
