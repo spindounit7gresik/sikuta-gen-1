@@ -199,15 +199,15 @@
     >
       <!-- LEFT: TABLE -->
       <div
-        class="overflow-y-auto min-h-0"
+        class="flex flex-col min-h-0 min-w-0"
         :class="selectedMaterial
-          ? 'hidden lg:block lg:flex-shrink-0 pr-1'
+          ? 'hidden lg:flex lg:flex-shrink-0 pr-1'
           : 'flex-1'"
         :style="selectedMaterial ? { width: `${leftPaneWidth}%` } : undefined"
       >
         <!-- DESKTOP TABLE -->
-        <div class="hidden md:block border rounded-2xl overflow-hidden surface-card">
-          <div class="overflow-x-auto">
+        <div class="hidden md:flex flex-col flex-1 min-h-0 border rounded-2xl overflow-hidden surface-card">
+          <div class="flex-1 min-h-0 overflow-auto">
             <table class="w-full text-left text-xs whitespace-nowrap">
               <thead class="sticky top-0 z-10">
                 <tr
@@ -287,7 +287,7 @@
         </div>
 
         <!-- MOBILE CARD LIST -->
-        <div class="md:hidden space-y-3">
+        <div class="md:hidden flex-1 min-h-0 overflow-y-auto space-y-3 pb-20">
           <div
             v-if="isSelectMode && !isGuest && filteredMaterials.length > 0"
             class="flex items-center justify-between px-3 py-2 rounded-xl border text-xs"
