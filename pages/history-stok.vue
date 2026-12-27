@@ -969,6 +969,7 @@ import { useWarehouse } from '~/composables/useWarehouse'
 import { ALL_BLOKS, useMasterData } from '~/composables/useMasterData'
 import { useOperator } from '~/composables/useOperator'
 import { useToast } from '~/composables/useToast'
+import { useSheetsQueue } from '~/composables/useSheetsQueue'
 import type { StockTransaction } from '~/types/inventory'
 import { parseSikutaTimestamp, matchesSmartSearch, formatSikutaDateTime } from '~/utils/dateSort'
 import { downloadCsv, formatExportDateStamp } from '~/utils/exportCsv'
@@ -977,6 +978,7 @@ const { transactions, items, initStore, scheduleSilentSync } = useWarehouse()
 const { masterProducts, masterCustomers, loadMasterData } = useMasterData()
 const { operators, isGuest } = useOperator()
 const { showSuccess, showError } = useToast()
+const { enqueueSheetsPush } = useSheetsQueue()
 
 const searchQuery = ref('')
 const showFilters = ref(false)
@@ -1413,17 +1415,38 @@ const confirmBulkDeleteTransactions = async () => {
   if (selectedTrxIds.value.length === 0 || isBulkDeleting.value) return
   isBulkDeleting.value = true
   const ids = [...selectedTrxIds.value]
-  let okCount = 0
+  const deletedIds: string[] = []
   let failCount = 0
   try {
-    for (const idDel of ids) {
-      try {
-        await $fetch(`/api/transactions/${encodeURIComponent(idDel)}`, { method: 'DELETE' })
-        okCount++
-      } catch {
-        failCount++
-      }
+    // Delete from Neon in parallel chunks of 5 (super fast, ~300ms per chunk)
+    for (let i = 0; i < ids.length; i += 5) {
+      const chunk = ids.slice(i, i + 5)
+      const results = await Promise.allSettled(
+        chunk.map(idDel =>
+          $fetch<{ ok?: boolean; id?: string; sheetsPayload?: Record<string, any> }>(
+            `/api/transactions/${encodeURIComponent(idDel)}`,
+            { method: 'DELETE' }
+          )
+        )
+      )
+      results.forEach((r, idx) => {
+        if (r.status === 'fulfilled') {
+          deletedIds.push(chunk[idx])
+          if (r.value?.sheetsPayload) {
+            enqueueSheetsPush(r.value.sheetsPayload, 'Hapus transaksi')
+          }
+        } else {
+          failCount++
+        }
+      })
     }
+
+    if (deletedIds.length > 0) {
+      const delSet = new Set(deletedIds)
+      serverHistory.value = serverHistory.value.filter(t => !delSet.has(t.id))
+      totalServerCount.value = Math.max(0, totalServerCount.value - deletedIds.length)
+    }
+
     if (selectedTrxId.value && ids.includes(selectedTrxId.value)) {
       selectedTrxId.value = null
       panelMode.value = 'DETAIL'
@@ -1431,9 +1454,8 @@ const confirmBulkDeleteTransactions = async () => {
     selectedTrxIds.value = []
     isSelectMode.value = false
     showBulkDeleteModal.value = false
-    if (okCount > 0) {
-      showSuccess(`${okCount} transaksi berhasil dihapus & stok disesuaikan!${failCount ? ` (${failCount} gagal)` : ''}`)
-      await fetchServerHistory(true)
+    if (deletedIds.length > 0) {
+      showSuccess(`${deletedIds.length} transaksi terhapus! Sinkron Sheets berjalan di latar belakang.${failCount ? ` (${failCount} gagal)` : ''}`)
       scheduleSilentSync(200)
     } else {
       showError('Gagal menghapus transaksi yang dipilih.')
@@ -1470,22 +1492,31 @@ const confirmDeleteTransaction = async () => {
   isSaving.value = true
   try {
     const idToDelete = selectedTrx.value.id
-    await $fetch(`/api/transactions/${encodeURIComponent(idToDelete)}`, {
-      method: 'DELETE'
-    })
+    const res = await $fetch<{ ok?: boolean; id?: string; sheetsPayload?: Record<string, any> }>(
+      `/api/transactions/${encodeURIComponent(idToDelete)}`,
+      { method: 'DELETE' }
+    )
+    // Instant UI removal & close modal (~200ms); Sheets sync runs asynchronously in background
+    serverHistory.value = serverHistory.value.filter(t => t.id !== idToDelete)
+    totalServerCount.value = Math.max(0, totalServerCount.value - 1)
     showDeleteConfirm.value = false
     selectedTrxId.value = null
     panelMode.value = 'DETAIL'
-    showSuccess('Transaksi berhasil dihapus & stok disesuaikan!')
-    await fetchServerHistory(true)
+    if (res?.sheetsPayload) {
+      enqueueSheetsPush(res.sheetsPayload, 'Hapus transaksi')
+    }
+    showSuccess('Transaksi terhapus! Sinkron Sheets berjalan di latar belakang.')
     scheduleSilentSync(200)
   } catch (err: any) {
     if (err?.statusCode === 404 || err?.response?.status === 404) {
+      const idToDelete = selectedTrx.value?.id
+      if (idToDelete) {
+        serverHistory.value = serverHistory.value.filter(t => t.id !== idToDelete)
+      }
       showDeleteConfirm.value = false
       selectedTrxId.value = null
       panelMode.value = 'DETAIL'
       showSuccess('Transaksi tersebut sudah tidak ada — daftar diperbarui.')
-      await fetchServerHistory(true)
     } else {
       showError(err?.data?.statusMessage || err?.message || 'Gagal menghapus transaksi.')
     }

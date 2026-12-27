@@ -951,6 +951,32 @@
       </div>
     </div>
 
+    <!-- BACKGROUND SHEETS SYNC QUEUE INDICATOR (NON-BLOCKING) -->
+    <transition
+      enter-active-class="transition ease-out duration-200"
+      enter-from-class="opacity-0 translate-y-2"
+      enter-to-class="opacity-100 translate-y-0"
+      leave-active-class="transition ease-in duration-150"
+      leave-from-class="opacity-100 translate-y-0"
+      leave-to-class="opacity-0 translate-y-2"
+    >
+      <div
+        v-if="pendingSheetsCount > 0"
+        class="fixed bottom-20 md:bottom-4 left-3 md:left-6 z-40 pointer-events-none flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium shadow-lg border backdrop-blur-md"
+        :style="{
+          backgroundColor: 'var(--color-surface-primary)',
+          borderColor: 'var(--color-border-primary)',
+          color: 'var(--color-text-secondary)'
+        }"
+      >
+        <svg class="w-3.5 h-3.5 animate-spin text-emerald-500 flex-shrink-0" fill="none" viewBox="0 0 24 24">
+          <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3" />
+          <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v3a5 5 0 00-5 5H4z" />
+        </svg>
+        <span>Sinkron Sheets ({{ pendingSheetsCount }} antrean)...</span>
+      </div>
+    </transition>
+
     <!-- GLOBAL QUICK SEARCH MODAL (CTRL+K) -->
     <QuickSearchModal :open="showQuickSearch" @close="showQuickSearch = false" />
   </div>
@@ -966,6 +992,7 @@ import { useTheme } from '~/composables/useTheme'
 import { usePwa } from '~/composables/usePwa'
 import { useToast } from '~/composables/useToast'
 import { useAuth } from '~/composables/useAuth'
+import { useSheetsQueue } from '~/composables/useSheetsQueue'
 
 const route = useRoute()
 const router = useRouter()
@@ -976,6 +1003,7 @@ const { themeMode, toggleTheme } = useTheme()
 const { promptInstall } = usePwa()
 const { toasts, removeToast } = useToast()
 const { user: authUser, logout } = useAuth()
+const { pendingCount: pendingSheetsCount, resumeSheetsQueue } = useSheetsQueue()
 
 // PULL-TO-REFRESH STATE (MOBILE & ANDROID APK)
 const PTR_THRESHOLD = 68
@@ -1044,8 +1072,9 @@ const handleGlobalKeydown = (e: KeyboardEvent) => {
 }
 
 onMounted(() => {
-  // Aktifkan sinkronisasi otomatis secara global (langsung sync saat dibuka, saat ganti tab/HP, & tiap 25 detik)
+  // Aktifkan sinkronisasi hemat kuota & lanjutkan antrean Sheets jika ada yang tertunda
   startAutoSync()
+  resumeSheetsQueue()
   window.addEventListener('keydown', handleGlobalKeydown)
 
   if (showWelcomeOverlay.value) {

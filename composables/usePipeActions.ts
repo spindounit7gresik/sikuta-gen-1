@@ -1,11 +1,13 @@
 import { useWarehouse } from './useWarehouse'
 import { useOperator } from './useOperator'
+import { useSheetsQueue } from './useSheetsQueue'
 import { computeNewSloc } from './useMasterData'
 import type { InventoryItem } from '~/types/inventory'
 
 export const usePipeActions = () => {
   const { items, warehouses, categories, addItem, updateItem, addTransaction } = useWarehouse()
   const { activeOperator } = useOperator()
+  const { enqueueSheetsPush } = useSheetsQueue()
 
   // Convert datetime-local ("2026-12-27T21:35") to official SIKUTA format ("27/12/2026 21.35.00")
   const formatSikutaDateTimeInput = (raw: string) => {
@@ -200,9 +202,9 @@ export const usePipeActions = () => {
       })
     }
 
-    // Atomic 1-request TRANSFER_PAIR: writes BOTH OUT (asal) and IN (tujuan) in 1 Neon transaction
-    // and sequences both Apps Script webhooks in background (instant response, zero lock collision)
-    await $fetch('/api/transactions', {
+    // Atomic 1-request TRANSFER_PAIR: writes BOTH OUT (asal) and IN (tujuan) in 1 Neon transaction (~250ms)
+    // and relays to Google Sheets asynchronously via the sequential background queue
+    const res = await $fetch<{ sheetsPayload?: Record<string, any> }>('/api/transactions', {
       method: 'POST',
       body: {
         transaction_type: 'TRANSFER_PAIR',
@@ -221,21 +223,25 @@ export const usePipeActions = () => {
         quantity: payload.quantity
       }
     })
+    if (res?.sheetsPayload) {
+      enqueueSheetsPush(res.sheetsPayload, `Transfer ${pipe.sku}`)
+    }
 
-    // Sync exact local & Neon tonase on source and destination stacks
+    // Sync exact local & Neon tonase on source and destination stacks in parallel
     const remaining = Math.max(0, Number(pipe.current_stock || 0) - payload.quantity)
-    await updateItem(pipe.id, {
-      current_stock: remaining,
-      tonase_kg: Number((remaining * perPcKg).toFixed(2)),
-      sloc: asalSloc
-    })
-
     const finalDestStock = initialDestStock + payload.quantity
-    await updateItem(destStack.id, {
-      current_stock: finalDestStock,
-      tonase_kg: Number((finalDestStock * perPcKg).toFixed(2)),
-      sloc: targetSloc
-    })
+    await Promise.all([
+      updateItem(pipe.id, {
+        current_stock: remaining,
+        tonase_kg: Number((remaining * perPcKg).toFixed(2)),
+        sloc: asalSloc
+      }),
+      updateItem(destStack.id, {
+        current_stock: finalDestStock,
+        tonase_kg: Number((finalDestStock * perPcKg).toFixed(2)),
+        sloc: targetSloc
+      })
+    ])
 
     return `Transfer ${payload.quantity} ${pipe.unit} dari GD ${asalGudang} Blok ${asalBlok} ke GD ${targetGudang} Blok ${targetBlok} (${targetSloc}) berhasil!`
   }

@@ -1,6 +1,5 @@
 import { getRouterParam } from 'h3'
 import { getNeonClient } from '~/server/utils/db'
-import { sendToAppsScriptNow } from '~/server/utils/gsheetWebhook'
 
 export default defineEventHandler(async (event) => {
   const sql = getNeonClient(event)
@@ -33,12 +32,15 @@ export default defineEventHandler(async (event) => {
       `
     }
 
-    const sheetsResult = await sendToAppsScriptNow(event, {
-      action: 'DELETE_TRANSACTION',
-      id
-    })
-
-    return { ok: true, id, sheetsResult }
+    // Return immediately (<250ms); client background queue (`useSheetsQueue`) relays to `/api/sheets/push`
+    return {
+      ok: true,
+      id,
+      sheetsPayload: {
+        action: 'DELETE_TRANSACTION',
+        id
+      }
+    }
   } catch (err: any) {
     if (err?.statusCode) throw err
     throw createError({

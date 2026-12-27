@@ -360,8 +360,12 @@ export const useWarehouse = () => {
     const onlineDb = await ensureConnectedForWrite()
     if (onlineDb) {
       try {
-        await $fetch('/api/transactions', { method: 'POST', body: trx })
-        showSuccess(`Transaksi ${trx.transaction_type} sudah tersimpan ke Neon!`)
+        const res = await $fetch<{ sheetsPayload?: Record<string, any> }>('/api/transactions', { method: 'POST', body: trx })
+        if (res?.sheetsPayload) {
+          const { enqueueSheetsPush } = useSheetsQueue()
+          enqueueSheetsPush(res.sheetsPayload, `Transaksi ${trx.transaction_type}`)
+        }
+        showSuccess(`Transaksi ${trx.transaction_type} tersimpan!`)
       } catch (e: any) {
         const msg = extractErrorMessage(e, 'Gagal mencatat transaksi ke Neon')
         console.error('Neon trx insert error:', e)

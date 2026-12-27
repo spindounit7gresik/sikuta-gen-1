@@ -630,7 +630,7 @@ export async function syncDeltaFromSikutaSheets(sql: any) {
   }
 
   // Detect deletions in the recent 40-row window (e.g. rows deleted in SIKUTA lama / Google Sheets)
-  // Uses PK index on `id` (~1.5 KB transfer) with a 10s grace period for gviz cache lag.
+  // Uses PK index on `id` (~1.5 KB transfer) with a 45s grace period for background Sheets queue & gviz cache lag.
   let deletedMuatan = 0
   if (seenMuat.size >= 10) {
     let minSheetId = sheetMuatan[0].id
@@ -641,7 +641,7 @@ export async function syncDeltaFromSikutaSheets(sql: any) {
     const neonRecent = await sql`
       SELECT id FROM public.rekap_muatan
       WHERE id >= ${minSheetId}
-        AND created_at < NOW() - INTERVAL '10 seconds'
+        AND created_at < NOW() - INTERVAL '45 seconds'
       ORDER BY id DESC
       LIMIT 80
     `

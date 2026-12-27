@@ -1,6 +1,5 @@
 import { getNeonClient } from '~/server/utils/db'
 import { computeNewSlocServer } from '~/server/utils/sikutaSync'
-import { sendToAppsScriptNow } from '~/server/utils/gsheetWebhook'
 
 export default defineEventHandler(async (event) => {
   const sql = getNeonClient(event)
@@ -77,8 +76,7 @@ export default defineEventHandler(async (event) => {
     }
 
     if (!sql) {
-      const sheetsResult = await sendToAppsScriptNow(event, singleTransferPayload)
-      return { skipped: true, sheetsResult }
+      return { skipped: true, sheetsPayload: singleTransferPayload }
     }
 
     try {
@@ -122,8 +120,7 @@ export default defineEventHandler(async (event) => {
         `
       ])
 
-      const sheetsResult = await sendToAppsScriptNow(event, singleTransferPayload)
-      return { transaction: outRows[0], pairedIn: inRows[0], sheetsResult }
+      return { transaction: outRows[0], pairedIn: inRows[0], sheetsPayload: singleTransferPayload }
     } catch (err: any) {
       console.error('Neon transfer pair error:', err)
       throw createError({
@@ -133,32 +130,30 @@ export default defineEventHandler(async (event) => {
     }
   }
 
-  // Forward transaction to Google Sheets & Kartu Stok via Apps Script Web App
-  const forwardToGoogleSheets = () =>
-    sendToAppsScriptNow(event, {
-      action: 'TRANSACTION',
-      id,
-      transaction_number: body.transaction_number,
-      transaction_type: body.transaction_type,
-      kode_material: sku,
-      gudang,
-      blok,
-      sloc,
-      gudang_asal: body.gudang_asal || '',
-      blok_asal: body.blok_asal || '',
-      quantity: qty,
-      reference_number: body.reference_number || '',
-      transaction_date: tanggalStr,
-      timestamp_auto: nowStr,
-      tanggal_potong: tanggalPotong,
-      notes: body.notes || '',
-      created_by: body.created_by || '',
-      gambar: body.gambar || ''
-    })
+  // Payload for Google Sheets & Kartu Stok (relayed in background by client queue via /api/sheets/push)
+  const sheetsPayload = {
+    action: 'TRANSACTION',
+    id,
+    transaction_number: body.transaction_number,
+    transaction_type: body.transaction_type,
+    kode_material: sku,
+    gudang,
+    blok,
+    sloc,
+    gudang_asal: body.gudang_asal || '',
+    blok_asal: body.blok_asal || '',
+    quantity: qty,
+    reference_number: body.reference_number || '',
+    transaction_date: tanggalStr,
+    timestamp_auto: nowStr,
+    tanggal_potong: tanggalPotong,
+    notes: body.notes || '',
+    created_by: body.created_by || '',
+    gambar: body.gambar || ''
+  }
 
   if (!sql) {
-    const sheetsResult = await forwardToGoogleSheets()
-    return { skipped: true, sheetsResult }
+    return { skipped: true, sheetsPayload }
   }
 
   try {
@@ -253,8 +248,7 @@ export default defineEventHandler(async (event) => {
       `
     }
 
-    const sheetsResult = await forwardToGoogleSheets()
-    return { transaction: rows[0], sheetsResult }
+    return { transaction: rows[0], sheetsPayload }
   } catch (err: any) {
     throw createError({
       statusCode: 500,
