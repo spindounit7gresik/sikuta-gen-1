@@ -436,8 +436,11 @@ const groupedMaterials = computed(() => {
     ])
   })
 
-  // Sort rows newest date first before grouping
+  // Sort rows: stock > 0 first, then newest date first
   const sorted = [...filtered].sort((a, b) => {
+    const aHas = Number(a.current_stock || 0) > 0 ? 1 : 0
+    const bHas = Number(b.current_stock || 0) > 0 ? 1 : 0
+    if (bHas !== aHas) return bHas - aHas
     const tb = parseSikutaTimestamp(b.tanggal_masuk_tumpukan) || parseSikutaTimestamp(b.updated_at)
     const ta = parseSikutaTimestamp(a.tanggal_masuk_tumpukan) || parseSikutaTimestamp(a.updated_at)
     if (tb !== ta) return tb - ta
@@ -463,7 +466,13 @@ const groupedMaterials = computed(() => {
       })
     }
   }
-  return Array.from(map.values()).sort((a, b) => b.latestTs - a.latestTs)
+  return Array.from(map.values()).sort((a, b) => {
+    const aHas = a.totalStock > 0 ? 1 : 0
+    const bHas = b.totalStock > 0 ? 1 : 0
+    if (bHas !== aHas) return bHas - aHas
+    if (b.latestTs !== a.latestTs) return b.latestTs - a.latestTs
+    return b.totalStock - a.totalStock
+  })
 })
 
 const selectedItem = computed(() => {

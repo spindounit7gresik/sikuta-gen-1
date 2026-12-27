@@ -384,6 +384,9 @@ const filteredPipes = computed(() => {
   })
 
   return [...list].sort((a, b) => {
+    const aHas = Number(a.current_stock || 0) > 0 ? 1 : 0
+    const bHas = Number(b.current_stock || 0) > 0 ? 1 : 0
+    if (bHas !== aHas) return bHas - aHas
     const tb = parseSikutaTimestamp(b.tanggal_masuk_tumpukan) || parseSikutaTimestamp(b.updated_at)
     const ta = parseSikutaTimestamp(a.tanggal_masuk_tumpukan) || parseSikutaTimestamp(a.updated_at)
     if (tb !== ta) return tb - ta
