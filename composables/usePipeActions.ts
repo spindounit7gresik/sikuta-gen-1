@@ -203,8 +203,11 @@ export const usePipeActions = () => {
     }
 
     // Atomic 1-request TRANSFER_PAIR: writes BOTH OUT (asal) and IN (tujuan) in 1 Neon transaction (~250ms)
-    // and relays to Google Sheets asynchronously via the sequential background queue
-    const res = await $fetch<{ sheetsPayload?: Record<string, any> }>('/api/transactions', {
+    // and relays both OUT & IN sequentially to Google Sheets via the background queue
+    const res = await $fetch<{
+      sheetsPayload?: Record<string, any>
+      sheetsPayloads?: Record<string, any>[]
+    }>('/api/transactions', {
       method: 'POST',
       body: {
         transaction_type: 'TRANSFER_PAIR',
@@ -223,7 +226,11 @@ export const usePipeActions = () => {
         quantity: payload.quantity
       }
     })
-    if (res?.sheetsPayload) {
+    if (Array.isArray(res?.sheetsPayloads) && res.sheetsPayloads.length > 0) {
+      for (const p of res.sheetsPayloads) {
+        enqueueSheetsPush(p, `Transfer ${pipe.sku}`)
+      }
+    } else if (res?.sheetsPayload) {
       enqueueSheetsPush(res.sheetsPayload, `Transfer ${pipe.sku}`)
     }
 

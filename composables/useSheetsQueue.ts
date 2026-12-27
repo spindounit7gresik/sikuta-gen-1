@@ -45,9 +45,11 @@ export const useSheetsQueue = () => {
             queue.value.shift()
             persistQueue()
           } else {
+            // Only retry idempotent actions (DELETE/EDIT/OPNAME); never retry TRANSACTION on timeout to prevent duplicate rows
+            const isInsertAction = job.payload?.action === 'TRANSACTION'
             job.attempts += 1
-            if (job.attempts >= 3) {
-              console.warn('Sheets queue job dropped after 3 attempts:', job.label, res?.error)
+            if (isInsertAction || job.attempts >= 3) {
+              console.warn('Sheets queue job finished/dropped:', job.label, res?.error)
               queue.value.shift()
               persistQueue()
             } else {
@@ -56,9 +58,10 @@ export const useSheetsQueue = () => {
             }
           }
         } catch (err) {
+          const isInsertAction = job.payload?.action === 'TRANSACTION'
           job.attempts += 1
-          if (job.attempts >= 3) {
-            console.warn('Sheets queue job failed after 3 attempts:', job.label, err)
+          if (isInsertAction || job.attempts >= 3) {
+            console.warn('Sheets queue job failed:', job.label, err)
             queue.value.shift()
             persistQueue()
           } else {

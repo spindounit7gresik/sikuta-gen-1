@@ -53,19 +53,17 @@ export default defineEventHandler(async (event) => {
     const ketOut = `Ke gudang ${tujuanGudang} blok ${tujuanBlok}`
     const ketIn = `Dari gudang ${asalGudang} blok ${asalBlok}`
 
-    // Send 1 single TRANSFER webhook -> Apps Script's built-in TRANSFER_DUAL writes BOTH OUT & IN rows
-    // in one fast execution (~3s) and updates both Kartu Stok & Rekap Opname without timeout!
-    const singleTransferPayload = {
+    // Send 2 explicit atomic payloads (OUT with exact idOut, IN with exact idIn) to the client background queue.
+    // This guarantees BOTH Keluar and Masuk rows are written with exact Neon IDs (even for same-block A1->A1 transfers)
+    // and each Apps Script call finishes twice as fast without timeout or lock collisions!
+    const outPayload = {
       action: 'TRANSACTION',
       id: idOut,
-      id_in: idIn,
-      transaction_type: 'TRANSFER',
+      transaction_type: 'OUT',
       kode_material: sku,
-      gudang_asal: asalGudang,
-      blok_asal: asalBlok,
-      gudang: tujuanGudang,
-      blok: tujuanBlok,
-      sloc: tujuanSloc,
+      gudang: asalGudang,
+      blok: asalBlok,
+      sloc: asalSloc,
       quantity: qty,
       reference_number: body.reference_number || '-',
       transaction_date: tanggalStr,
@@ -75,8 +73,25 @@ export default defineEventHandler(async (event) => {
       created_by: body.created_by || ''
     }
 
+    const inPayload = {
+      action: 'TRANSACTION',
+      id: idIn,
+      transaction_type: 'IN',
+      kode_material: sku,
+      gudang: tujuanGudang,
+      blok: tujuanBlok,
+      sloc: tujuanSloc,
+      quantity: qty,
+      reference_number: body.reference_number || '-',
+      transaction_date: tanggalStr,
+      timestamp_auto: nowStr,
+      tanggal_potong: tanggalPotong,
+      notes: ketIn,
+      created_by: body.created_by || ''
+    }
+
     if (!sql) {
-      return { skipped: true, sheetsPayload: singleTransferPayload }
+      return { skipped: true, sheetsPayloads: [outPayload, inPayload] }
     }
 
     try {
@@ -120,7 +135,7 @@ export default defineEventHandler(async (event) => {
         `
       ])
 
-      return { transaction: outRows[0], pairedIn: inRows[0], sheetsPayload: singleTransferPayload }
+      return { transaction: outRows[0], pairedIn: inRows[0], sheetsPayloads: [outPayload, inPayload] }
     } catch (err: any) {
       console.error('Neon transfer pair error:', err)
       throw createError({

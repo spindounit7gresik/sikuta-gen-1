@@ -34,7 +34,7 @@ export function sendToAppsScriptNow(
   ).trim()
 
   const controller = new AbortController()
-  const timeout = setTimeout(() => controller.abort(), 25000)
+  const timeout = setTimeout(() => controller.abort(), 50000)
 
   return fetch(webhookUrl, {
     method: 'POST',
