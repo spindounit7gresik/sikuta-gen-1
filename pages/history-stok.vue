@@ -864,6 +864,20 @@
         </template>
       </div>
     </div>
+
+    <!-- MODERN DELETE CONFIRMATION MODAL -->
+    <ConfirmDeleteModal
+      :open="showDeleteConfirm"
+      title="Hapus Transaksi Ini?"
+      message="Transaksi yang dihapus akan dibatalkan dari riwayat dan saldo stok gudang akan otomatis disesuaikan."
+      :item-title="selectedTrx ? `${getMaterialLabel(selectedTrx)} • GD ${getGudang(selectedTrx)} Blok ${getBlok(selectedTrx)}` : ''"
+      :item-subtitle="selectedTrx ? `${selectedTrx.notes || '-'} (${formatDateTime(selectedTrx.transaction_date || selectedTrx.created_at)})` : ''"
+      note="Perubahan ini juga otomatis disinkronkan ke Rekap Muatan & Kartu Stok."
+      confirm-label="Ya, Hapus Transaksi"
+      :loading="isSaving"
+      @cancel="showDeleteConfirm = false"
+      @confirm="confirmDeleteTransaction"
+    />
   </div>
 </template>
 
@@ -1237,17 +1251,22 @@ const submitVerifikasi = async (role: 'KASIE' | 'KADEP') => {
   }
 }
 
-const handleDeleteTransaction = async () => {
+const showDeleteConfirm = ref(false)
+
+const handleDeleteTransaction = () => {
+  if (!selectedTrx.value || isSaving.value) return
+  showDeleteConfirm.value = true
+}
+
+const confirmDeleteTransaction = async () => {
   if (!selectedTrx.value) return
-  if (import.meta.client && !window.confirm(`Hapus transaksi "${selectedTrx.value.notes || selectedTrx.value.id}"? Stok gudang akan ikut disesuaikan.`)) {
-    return
-  }
   isSaving.value = true
   try {
     const idToDelete = selectedTrx.value.id
     await $fetch(`/api/transactions/${encodeURIComponent(idToDelete)}`, {
       method: 'DELETE'
     })
+    showDeleteConfirm.value = false
     selectedTrxId.value = null
     panelMode.value = 'DETAIL'
     showSuccess('Transaksi berhasil dihapus & stok disesuaikan!')

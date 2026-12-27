@@ -510,6 +510,17 @@
         </form>
       </div>
     </div>
+
+    <!-- MODERN DELETE CONFIRMATION MODAL -->
+    <ConfirmDeleteModal
+      :open="Boolean(pendingDeleteKode)"
+      title="Hapus Kode Material?"
+      message="Kode material ini akan dihapus dari daftar lokal Anda."
+      :item-title="pendingDeleteKode || ''"
+      confirm-label="Ya, Hapus"
+      @cancel="pendingDeleteKode = null"
+      @confirm="confirmDeleteMaterial"
+    />
   </div>
 </template>
 
@@ -643,13 +654,21 @@ const saveForm = () => {
   showEditDrawer.value = false
 }
 
+const pendingDeleteKode = ref<string | null>(null)
+
 const deleteMaterial = (kode: string) => {
-  if (!confirm(`Hapus kode material ${kode}?`)) return
+  pendingDeleteKode.value = kode
+}
+
+const confirmDeleteMaterial = () => {
+  const kode = pendingDeleteKode.value
+  if (!kode) return
   materials.value = materials.value.filter(m => m.kodeProduk !== kode)
   if (selectedKode.value === kode) selectedKode.value = null
   if (import.meta.client) {
     localStorage.setItem('sikuta_kode_materials', JSON.stringify(materials.value))
   }
+  pendingDeleteKode.value = null
   showToast(`Kode Material ${kode} dihapus.`)
 }
 
