@@ -792,7 +792,7 @@
 
           <!-- BOTTOM ACTION BAR -->
           <div
-            class="px-5 py-3 border-t flex items-center gap-3 flex-shrink-0"
+            class="px-5 pt-3 pb-[calc(4.75rem+env(safe-area-inset-bottom,0px))] md:pb-3 border-t flex items-center gap-3 flex-shrink-0"
             :style="{ borderColor: 'var(--color-border-primary)', backgroundColor: 'var(--color-surface-elevated)' }"
           >
             <button type="button" @click="panelMode = 'DETAIL'" class="btn-appsheet-cancel flex-1 !py-2.5">Cancel</button>
