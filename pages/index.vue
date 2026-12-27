@@ -167,7 +167,7 @@
           <div class="relative z-10">
             <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-white/10 text-red-200 border border-white/15">
               <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-              <span>Plant 7 Gresik • SIKUTA GEN 1</span>
+              <span>Plant 7 Gresik • {{ todayLabel }}</span>
             </div>
             <h3 class="text-lg sm:text-xl font-extrabold mt-2 tracking-tight text-white">
               Halo, {{ activeOperator || 'Dendi Setiawan' }}
@@ -193,19 +193,20 @@
               class="px-3 py-2.5 rounded-xl border border-red-400/30 bg-red-500/20 backdrop-blur-xs text-center transition-all hover:bg-red-500/30 hover:-translate-y-0.5"
             >
               <div class="text-base sm:text-lg font-extrabold tabular-nums text-red-200">
-                {{ totalAllStock }}
+                {{ totalAllStock.toLocaleString('id-ID') }}
               </div>
               <div class="text-[10px] font-medium text-red-100/80">Total Stok</div>
             </NuxtLink>
 
             <NuxtLink
               to="/history-stok"
-              class="px-3 py-2.5 rounded-xl border border-white/15 bg-white/10 backdrop-blur-xs text-center transition-all hover:bg-white/15 hover:-translate-y-0.5"
+              class="px-3 py-2.5 rounded-xl border border-emerald-400/25 bg-emerald-500/15 backdrop-blur-xs text-center transition-all hover:bg-emerald-500/25 hover:-translate-y-0.5"
+              :title="`Transaksi hari ini (${todayLabel}) — otomatis reset ke 0 setiap pergantian hari`"
             >
-              <div class="text-base sm:text-lg font-extrabold tabular-nums text-white">
-                {{ transactions.length }}
+              <div class="text-base sm:text-lg font-extrabold tabular-nums text-emerald-200">
+                {{ todayTransactionsCount }}
               </div>
-              <div class="text-[10px] font-medium text-slate-300">Transaksi</div>
+              <div class="text-[10px] font-medium text-emerald-100/85">Trx Hari Ini</div>
             </NuxtLink>
           </div>
         </div>
@@ -730,6 +731,36 @@ const totalAllStock = computed(() => {
   return items.value.reduce((sum, item) => sum + Math.max(0, Number(item.current_stock || 0)), 0)
 })
 
+const getLocalDateKey = (d = new Date()) => {
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+}
+
+const currentDayKey = ref(getLocalDateKey())
+let dayTickTimer: ReturnType<typeof setInterval> | null = null
+
+const todayLabel = computed(() => {
+  // Touch currentDayKey so label auto-refreshes at midnight
+  void currentDayKey.value
+  return new Date().toLocaleDateString('id-ID', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric'
+  })
+})
+
+const todayTransactionsCount = computed(() => {
+  const targetDay = currentDayKey.value
+  return transactions.value.filter((t) => {
+    const raw = String(t.transaction_date || t.created_at || '').trim()
+    if (!raw) return false
+    const ts = parseSikutaTimestamp(raw)
+    if (!ts) return false
+    return getLocalDateKey(new Date(ts)) === targetDay
+  }).length
+})
+
 const countByGudang = (g: string) => {
   const target = g.trim().toUpperCase()
   return items.value.filter(i => (i.gudang || '').trim().toUpperCase() === target && Number(i.current_stock || 0) > 0).length
@@ -946,6 +977,14 @@ watch(() => [route.query.gudang, route.query.blok], () => {
 onMounted(() => {
   initStore()
   if (import.meta.client) {
+    currentDayKey.value = getLocalDateKey()
+    dayTickTimer = setInterval(() => {
+      const nextKey = getLocalDateKey()
+      if (nextKey !== currentDayKey.value) {
+        currentDayKey.value = nextKey
+      }
+    }, 60000)
+
     const savedG = localStorage.getItem('sikuta_selected_gudang')
     if (savedG) selectedGudang.value = savedG
     const savedB = localStorage.getItem('sikuta_selected_blok')
@@ -962,5 +1001,9 @@ onMounted(() => {
 
 onUnmounted(() => {
   stopResize()
+  if (dayTickTimer) {
+    clearInterval(dayTickTimer)
+    dayTickTimer = null
+  }
 })
 </script>
