@@ -7,8 +7,7 @@ export default defineNuxtRouteMiddleware(async (to) => {
 
   if (to.path === '/login') {
     if (isAuthed) {
-      const { isGuest } = useOperator()
-      return navigateTo(isGuest.value ? '/pengaturan-operator' : '/')
+      return navigateTo('/')
     }
     return
   }
@@ -17,9 +16,7 @@ export default defineNuxtRouteMiddleware(async (to) => {
     return navigateTo('/login')
   }
 
-  // Kunci seluruh halaman jika status masih Guest (belum verifikasi akun Operator)
-  const { isGuest } = useOperator()
-  if (isGuest.value && to.path !== '/pengaturan-operator') {
-    return navigateTo('/pengaturan-operator')
-  }
+  // Sync verified operator status from signed HttpOnly cookie (Guest is allowed to VIEW all pages in read-only mode)
+  const { fetchOperatorSession } = useOperator()
+  await fetchOperatorSession()
 })

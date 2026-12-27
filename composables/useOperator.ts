@@ -3,97 +3,93 @@ import { ref, computed } from 'vue'
 export interface Operator {
   id: string
   name: string
-  pass: string
   role: string
   plant: string
 }
 
-// Real operators from SIKUTA Plant 7 Gresik (DATA Operator)
+// Public operator roster (passwords are strictly verified on the server only)
 const defaultOperators: Operator[] = [
-  { id: '3', name: 'Dendi Setiawan', pass: 'Dendi Setiawan', role: 'Operator Gudang', plant: 'Spindo Unit 7 Gresik' },
-  { id: '18000009', name: 'Tri Kurniawan', pass: 'titik3', role: 'Operator Gudang', plant: 'Spindo Unit 7 Gresik' },
-  { id: '16000018', name: 'Harno', pass: 'masukakal', role: 'Operator Gudang', plant: 'Spindo Unit 7 Gresik' },
-  { id: '11000330', name: 'Kristian Dwi P', pass: 'Kristian Dwi P', role: 'Operator Gudang', plant: 'Spindo Unit 7 Gresik' },
-  { id: '11000322', name: 'Bayu Radiansyah', pass: 'bayu radi', role: 'Operator Gudang', plant: 'Spindo Unit 7 Gresik' },
-  { id: '12000130', name: 'Cahyo Hilmawan', pass: 'CH Hilmawan', role: 'Operator Gudang', plant: 'Spindo Unit 7 Gresik' },
-  { id: '18000010', name: 'M S Irawan', pass: 'M S Irawan', role: 'Operator Gudang', plant: 'Spindo Unit 7 Gresik' },
-  { id: '11000099', name: 'M Adam Z', pass: 'M Adam Z', role: 'Operator Gudang', plant: 'Spindo Unit 7 Gresik' },
-  { id: '18000021', name: 'M Tirta', pass: 'M Tirta', role: 'Operator Gudang', plant: 'Spindo Unit 7 Gresik' },
-  { id: '11000041', name: 'Prasetyo N', pass: 'Prasetyo N', role: 'Operator Gudang', plant: 'Spindo Unit 7 Gresik' },
-  { id: '18000026', name: 'Yogananda', pass: 'bravotekkom', role: 'Operator Gudang', plant: 'Spindo Unit 7 Gresik' },
-  { id: '18000027', name: 'Justin Andrew', pass: 'Justin Andrew', role: 'Operator Gudang', plant: 'Spindo Unit 7 Gresik' },
-  { id: '11000006', name: 'Dwi Lukman', pass: 'Dwi Lukman', role: 'Operator Gudang', plant: 'Spindo Unit 7 Gresik' },
-  { id: '404', name: 'Fredi Candra', pass: 'Fredi Candra', role: 'Operator Gudang', plant: 'Spindo Unit 7 Gresik' },
-  { id: '11111', name: 'RESA', pass: 'RESA', role: 'Operator Gudang', plant: 'Spindo Unit 7 Gresik' },
-  { id: '1245112451', name: 'Rizky M', pass: 'Bonek1927', role: 'Operator Gudang', plant: 'Spindo Unit 7 Gresik' },
-  { id: '1', name: 'Khilmi Arif', pass: 'khilmi arif', role: 'Operator Gudang', plant: 'Spindo Unit 7 Gresik' },
-  { id: '2', name: 'Akbar Riskiawan', pass: 'Akbar Riskiawan', role: 'Operator Gudang', plant: 'Spindo Unit 7 Gresik' },
-  { id: '4', name: 'Reo Yudha', pass: 'Reo Yudha', role: 'Operator Gudang', plant: 'Spindo Unit 7 Gresik' },
-  { id: 'Moh Izwan', name: 'Moh Izwan', pass: 'Moh Izwan 123', role: 'Operator Gudang', plant: 'Spindo Unit 7 Gresik' },
-  { id: '1102', name: 'Paijo', pass: 'Paijo1102', role: 'Operator Gudang', plant: 'Spindo Unit 7 Gresik' },
-  { id: '11002', name: 'Ambon', pass: 'Ambon1102', role: 'Operator Gudang', plant: 'Spindo Unit 7 Gresik' },
-  { id: '11022', name: 'Wafa', pass: 'Wafa1102', role: 'Operator Gudang', plant: 'Spindo Unit 7 Gresik' },
-  { id: '11102', name: 'Yoga', pass: 'Yoga1102', role: 'Operator Gudang', plant: 'Spindo Unit 7 Gresik' },
-  { id: '1107-01', name: 'Setian Wahyu', pass: 'Wahyu1107', role: 'Operator Gudang', plant: 'Spindo Unit 7 Gresik' }
+  { id: '3', name: 'Dendi Setiawan', role: 'Operator Gudang', plant: 'Spindo Unit 7 Gresik' },
+  { id: '18000009', name: 'Tri Kurniawan', role: 'Operator Gudang', plant: 'Spindo Unit 7 Gresik' },
+  { id: '16000018', name: 'Harno', role: 'Operator Gudang', plant: 'Spindo Unit 7 Gresik' },
+  { id: '11000330', name: 'Kristian Dwi P', role: 'Operator Gudang', plant: 'Spindo Unit 7 Gresik' },
+  { id: '11000322', name: 'Bayu Radiansyah', role: 'Operator Gudang', plant: 'Spindo Unit 7 Gresik' },
+  { id: '12000130', name: 'Cahyo Hilmawan', role: 'Operator Gudang', plant: 'Spindo Unit 7 Gresik' },
+  { id: '18000010', name: 'M S Irawan', role: 'Operator Gudang', plant: 'Spindo Unit 7 Gresik' },
+  { id: '11000099', name: 'M Adam Z', role: 'Operator Gudang', plant: 'Spindo Unit 7 Gresik' },
+  { id: '18000021', name: 'M Tirta', role: 'Operator Gudang', plant: 'Spindo Unit 7 Gresik' },
+  { id: '11000041', name: 'Prasetyo N', role: 'Operator Gudang', plant: 'Spindo Unit 7 Gresik' },
+  { id: '18000026', name: 'Yogananda', role: 'Operator Gudang', plant: 'Spindo Unit 7 Gresik' },
+  { id: '18000027', name: 'Justin Andrew', role: 'Operator Gudang', plant: 'Spindo Unit 7 Gresik' },
+  { id: '11000006', name: 'Dwi Lukman', role: 'Operator Gudang', plant: 'Spindo Unit 7 Gresik' },
+  { id: '404', name: 'Fredi Candra', role: 'Operator Gudang', plant: 'Spindo Unit 7 Gresik' },
+  { id: '11111', name: 'RESA', role: 'Operator Gudang', plant: 'Spindo Unit 7 Gresik' },
+  { id: '1245112451', name: 'Rizky M', role: 'Operator Gudang', plant: 'Spindo Unit 7 Gresik' },
+  { id: '1', name: 'Khilmi Arif', role: 'Operator Gudang', plant: 'Spindo Unit 7 Gresik' },
+  { id: '2', name: 'Akbar Riskiawan', role: 'Operator Gudang', plant: 'Spindo Unit 7 Gresik' },
+  { id: '4', name: 'Reo Yudha', role: 'Operator Gudang', plant: 'Spindo Unit 7 Gresik' },
+  { id: 'Moh Izwan', name: 'Moh Izwan', role: 'Operator Gudang', plant: 'Spindo Unit 7 Gresik' },
+  { id: '1102', name: 'Paijo', role: 'Operator Gudang', plant: 'Spindo Unit 7 Gresik' },
+  { id: '11002', name: 'Ambon', role: 'Operator Gudang', plant: 'Spindo Unit 7 Gresik' },
+  { id: '11022', name: 'Wafa', role: 'Operator Gudang', plant: 'Spindo Unit 7 Gresik' },
+  { id: '11102', name: 'Yoga', role: 'Operator Gudang', plant: 'Spindo Unit 7 Gresik' },
+  { id: '1107-01', name: 'Setian Wahyu', role: 'Operator Gudang', plant: 'Spindo Unit 7 Gresik' }
 ]
 
 const activeOperator = ref<string>('guest')
 const enteredPass = ref<string>('')
 const selectedName = ref<string>(defaultOperators[0]?.name || '')
-let initialized = false
+const sessionLoaded = ref<boolean>(false)
 
 export const useOperator = () => {
-  if (import.meta.client && !initialized) {
-    initialized = true
-    const saved = localStorage.getItem('sikuta_operator')
-    if (saved && saved.trim().toLowerCase() !== 'guest') {
-      const validOp = defaultOperators.find(o => o.name === saved)
-      if (validOp) {
-        activeOperator.value = validOp.name
-        selectedName.value = validOp.name
-        enteredPass.value = ''
-      } else {
-        activeOperator.value = 'guest'
-        localStorage.removeItem('sikuta_operator')
-      }
-    } else {
-      activeOperator.value = 'guest'
-    }
-  }
-
   const isGuest = computed(() => {
     const val = (activeOperator.value || '').trim().toLowerCase()
     if (!val || val === 'guest') return true
     return !defaultOperators.some(o => o.name.toLowerCase() === val)
   })
 
-  const verifyAndSave = (pass: string, name: string): string => {
-    enteredPass.value = pass
-    selectedName.value = name
-
-    const op = defaultOperators.find(o => o.name === name)
-    if (op && op.pass.toLowerCase() === pass.trim().toLowerCase()) {
-      activeOperator.value = op.name
-    } else {
-      activeOperator.value = 'guest'
-    }
-
-    if (import.meta.client) {
-      if (activeOperator.value === 'guest') {
-        localStorage.removeItem('sikuta_operator')
-      } else {
-        localStorage.setItem('sikuta_operator', activeOperator.value)
+  // Always verify operator status from server-signed HttpOnly cookie (prevents localStorage tampering)
+  const fetchOperatorSession = async (force = false): Promise<string> => {
+    if (sessionLoaded.value && !force) return activeOperator.value
+    try {
+      const res = await $fetch<{ operator: string; isGuest: boolean }>('/api/operator/me')
+      activeOperator.value = res.isGuest ? 'guest' : res.operator
+      if (!res.isGuest) {
+        selectedName.value = res.operator
       }
+    } catch {
+      activeOperator.value = 'guest'
+    } finally {
+      sessionLoaded.value = true
     }
-
     return activeOperator.value
   }
 
-  const lockToGuest = () => {
-    activeOperator.value = 'guest'
+  const verifyAndSave = async (pass: string, name: string): Promise<string> => {
     enteredPass.value = ''
-    if (import.meta.client) {
-      localStorage.removeItem('sikuta_operator')
+    selectedName.value = name
+    try {
+      const res = await $fetch<{ ok: boolean; operator: string; isGuest: boolean }>('/api/operator/login', {
+        method: 'POST',
+        body: { name, pass }
+      })
+      activeOperator.value = res.ok ? res.operator : 'guest'
+      sessionLoaded.value = true
+      return activeOperator.value
+    } catch {
+      activeOperator.value = 'guest'
+      return 'guest'
+    }
+  }
+
+  const lockToGuest = async () => {
+    enteredPass.value = ''
+    activeOperator.value = 'guest'
+    sessionLoaded.value = true
+    try {
+      await $fetch('/api/operator/logout', { method: 'POST' })
+    } catch {
+      // ignore network errors on logout
     }
   }
 
@@ -103,6 +99,7 @@ export const useOperator = () => {
     isGuest,
     enteredPass,
     selectedName,
+    fetchOperatorSession,
     verifyAndSave,
     lockToGuest
   }

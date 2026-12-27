@@ -1,7 +1,12 @@
 <template>
-  <div class="grid grid-cols-4 gap-2.5 sm:gap-3 max-w-md pb-5 border-b" :style="{ borderColor: 'var(--color-border-secondary)' }">
-    <!-- 1. MUAT (TRUK MERAH) -->
+  <div
+    class="grid gap-2.5 sm:gap-3 max-w-md pb-5 border-b"
+    :class="isGuest ? 'grid-cols-1' : 'grid-cols-4'"
+    :style="{ borderColor: 'var(--color-border-secondary)' }"
+  >
+    <!-- 1. MUAT (TRUK MERAH - HIDDEN FOR GUEST) -->
     <button
+      v-if="!isGuest"
       @click="$emit('action', 'MUAT')"
       type="button"
       class="flex flex-col items-center gap-2 py-2.5 px-1.5 rounded-2xl border transition-all duration-200 group cursor-pointer hover:-translate-y-0.5 hover:shadow-md active:scale-95"
@@ -18,8 +23,9 @@
       <span class="text-[11px] sm:text-xs font-semibold text-center leading-tight" :style="{ color: 'var(--color-text-primary)' }">Muat</span>
     </button>
 
-    <!-- 2. PENERIMAAN (PAKET MASUK HIJAU TOSKA) -->
+    <!-- 2. PENERIMAAN (PAKET MASUK HIJAU TOSKA - HIDDEN FOR GUEST) -->
     <button
+      v-if="!isGuest"
       @click="$emit('action', 'PENERIMAAN_ITEM')"
       type="button"
       class="flex flex-col items-center gap-2 py-2.5 px-1.5 rounded-2xl border transition-all duration-200 group cursor-pointer hover:-translate-y-0.5 hover:shadow-md active:scale-95"
@@ -36,8 +42,9 @@
       <span class="text-[11px] sm:text-xs font-semibold text-center leading-tight" :style="{ color: 'var(--color-text-primary)' }">Penerimaan</span>
     </button>
 
-    <!-- 3. TRANSFER BLOK (BIRU) -->
+    <!-- 3. TRANSFER BLOK (BIRU - HIDDEN FOR GUEST) -->
     <button
+      v-if="!isGuest"
       @click="$emit('action', 'TRANSFER')"
       type="button"
       class="flex flex-col items-center gap-2 py-2.5 px-1.5 rounded-2xl border transition-all duration-200 group cursor-pointer hover:-translate-y-0.5 hover:shadow-md active:scale-95"
@@ -75,6 +82,10 @@
 </template>
 
 <script setup lang="ts">
+import { useOperator } from '~/composables/useOperator'
+
+const { isGuest } = useOperator()
+
 defineEmits<{
   (e: 'action', kind: 'MUAT' | 'PENERIMAAN_ITEM' | 'TRANSFER' | 'HISTORY'): void
 }>()

@@ -360,6 +360,7 @@
 
             <div class="flex items-center gap-1.5 flex-shrink-0">
               <button
+                v-if="!isGuest"
                 type="button"
                 @click="handleDeleteTransaction"
                 :disabled="isSaving"
@@ -373,6 +374,7 @@
               </button>
 
               <button
+                v-if="!isGuest"
                 type="button"
                 @click="startEditFull"
                 class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-white cursor-pointer hover:opacity-90 active:scale-95 transition-all"
@@ -418,8 +420,8 @@
 
           <!-- DETAIL BODY -->
           <div class="flex-1 overflow-y-auto p-5 space-y-4 text-sm">
-            <!-- VERIFIKASI ACTION CIRCLES -->
-            <div class="flex items-start gap-6 pb-3.5 border-b" :style="{ borderColor: 'var(--color-border-secondary)' }">
+            <!-- VERIFIKASI ACTION CIRCLES (HIDDEN FOR GUEST) -->
+            <div v-if="!isGuest" class="flex items-start gap-6 pb-3.5 border-b" :style="{ borderColor: 'var(--color-border-secondary)' }">
               <button
                 type="button"
                 @click="startEditKasie"
@@ -945,7 +947,7 @@ import { downloadCsv, formatExportDateStamp } from '~/utils/exportCsv'
 
 const { transactions, items, initStore, scheduleSilentSync } = useWarehouse()
 const { masterProducts, masterCustomers, loadMasterData } = useMasterData()
-const { operators } = useOperator()
+const { operators, isGuest } = useOperator()
 const { showSuccess, showError } = useToast()
 
 const searchQuery = ref('')

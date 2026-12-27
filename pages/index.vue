@@ -120,6 +120,7 @@
         </div>
 
         <button
+          v-if="!isGuest"
           @click="openActionModal('PENERIMAAN')"
           type="button"
           class="hidden md:flex items-center gap-1.5 px-3.5 py-1.5 rounded font-medium text-xs text-white transition-all shadow-xs cursor-pointer hover:opacity-90 flex-shrink-0"
@@ -620,9 +621,9 @@
       </button>
     </div>
 
-    <!-- MOBILE FAB: STEP 2 (PENERIMAAN) -->
+    <!-- MOBILE FAB: STEP 2 (PENERIMAAN - HIDDEN FOR GUEST) -->
     <button
-      v-else-if="!selectedPipe"
+      v-else-if="!selectedPipe && !isGuest"
       @click="openActionModal('PENERIMAAN')"
       type="button"
       class="md:hidden fixed right-4 bottom-20 z-20 w-13 h-13 rounded-full text-white shadow-lg flex items-center justify-center active:scale-95 transition-transform cursor-pointer"
@@ -660,7 +661,7 @@ const {
   addTransaction
 } = useWarehouse()
 
-const { activeOperator } = useOperator()
+const { activeOperator, isGuest } = useOperator()
 
 const selectedGudang = ref('A')
 const selectedBlok = ref('A1')
@@ -916,6 +917,7 @@ type ModalKind = 'MUAT' | 'PENERIMAAN' | 'PENERIMAAN_ITEM' | 'TRANSFER' | 'HISTO
 const activeModal = ref<ModalKind>(null)
 
 const openActionModal = (kind: ModalKind) => {
+  if (isGuest.value && kind !== 'HISTORY') return
   activeModal.value = kind
 }
 

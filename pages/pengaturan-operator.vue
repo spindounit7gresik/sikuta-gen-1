@@ -20,7 +20,6 @@
           Kunci (Guest)
         </button>
         <button 
-          v-if="!isGuest"
           type="button" 
           @click="handleCancel"
           class="btn-appsheet-cancel"
@@ -29,10 +28,11 @@
         </button>
         <button 
           type="button" 
+          :disabled="isSubmitting"
           @click="handleSave"
-          class="btn-appsheet-save"
+          class="btn-appsheet-save disabled:opacity-60"
         >
-          Save
+          {{ isSubmitting ? 'Memeriksa...' : 'Save' }}
         </button>
       </div>
     </div>
@@ -40,25 +40,25 @@
     <!-- MAIN FORM BODY -->
     <div class="flex-1 overflow-y-auto p-6 md:p-8">
       <div class="max-w-2xl mx-auto space-y-6 pt-2">
-        <!-- GUEST LOCK BANNER -->
+        <!-- GUEST READ-ONLY BANNER -->
         <div
           v-if="isGuest"
           class="rounded-2xl p-4 sm:p-5 border flex items-start gap-3.5 shadow-sm"
           :style="{
-            backgroundColor: 'var(--color-danger-bg)',
-            borderColor: 'var(--color-danger-border)',
-            color: 'var(--color-danger-text)'
+            backgroundColor: 'var(--color-warning-bg)',
+            borderColor: 'var(--color-warning-border)',
+            color: 'var(--color-warning-text)'
           }"
         >
-          <div class="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 bg-red-600 text-white shadow-xs">
+          <div class="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 bg-amber-500 text-white shadow-xs">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
             </svg>
           </div>
           <div class="text-xs sm:text-sm leading-relaxed">
-            <div class="font-bold">Akses Terkunci (Mode Guest)</div>
+            <div class="font-bold">Mode Guest (Hanya Lihat)</div>
             <p class="mt-0.5 opacity-90">
-              Akun <strong>Guest</strong> tidak dapat mengakses menu apa pun di SIKUTA GEN 1. Silakan pilih nama operator yang sudah terdaftar, masukkan password operator, lalu klik <strong>Save</strong> untuk masuk ke aplikasi.
+              Saat ini Anda berada di mode <strong>Guest</strong> (hanya bisa melihat data, tidak bisa input/edit/hapus). Pilih nama operator dan masukkan password operator Anda, lalu klik <strong>Save</strong> untuk mengaktifkan akses penuh.
             </p>
           </div>
         </div>
@@ -159,57 +159,60 @@ import { useOperator } from '~/composables/useOperator'
 import { useToast } from '~/composables/useToast'
 
 const router = useRouter()
-const { operators, activeOperator, isGuest, enteredPass, selectedName, verifyAndSave, lockToGuest } = useOperator()
+const { operators, activeOperator, isGuest, selectedName, fetchOperatorSession, verifyAndSave, lockToGuest } = useOperator()
 const { showSuccess, showError } = useToast()
 
 const inputPass = ref('')
 const selectedNameInput = ref(selectedName.value || operators[0]?.name || '')
 const computedOperator = ref(activeOperator.value || 'guest')
+const isSubmitting = ref(false)
 
 const updateComputedOperator = () => {
-  const op = operators.find(o => o.name === selectedNameInput.value)
-  if (op && op.pass.toLowerCase() === inputPass.value.trim().toLowerCase()) {
-    computedOperator.value = op.name
-  } else {
-    computedOperator.value = 'guest'
+  // Password verification is performed securely on the server upon clicking Save
+  if (!inputPass.value.trim()) {
+    computedOperator.value = activeOperator.value || 'guest'
   }
 }
 
 const handleCancel = () => {
-  if (isGuest.value) {
-    showError('Mode Guest tidak dapat mengakses aplikasi. Silakan login dengan akun Operator terlebih dahulu.')
-    return
-  }
   inputPass.value = ''
-  selectedNameInput.value = selectedName.value
-  computedOperator.value = activeOperator.value
-  router.push('/')
-}
-
-const handleLockGuest = () => {
-  lockToGuest()
-  inputPass.value = ''
-  computedOperator.value = 'guest'
-  showError('Aplikasi dikunci ke mode Guest. Masukkan password Operator untuk mengakses kembali.')
-}
-
-const handleSave = () => {
-  const result = verifyAndSave(inputPass.value, selectedNameInput.value)
-  if (result === 'guest') {
-    computedOperator.value = 'guest'
-    showError('Password operator salah! Akses tetap terkunci sebagai Guest.')
-    return
-  }
-  showSuccess(`Operator aktif: ${result}. Selamat bekerja!`)
-  router.push('/')
-}
-
-onMounted(() => {
-  inputPass.value = enteredPass.value || ''
   selectedNameInput.value = isGuest.value ? (operators[0]?.name || '') : activeOperator.value
   computedOperator.value = activeOperator.value || 'guest'
-  if (inputPass.value) {
-    updateComputedOperator()
+  router.push('/')
+}
+
+const handleLockGuest = async () => {
+  await lockToGuest()
+  inputPass.value = ''
+  computedOperator.value = 'guest'
+  showError('Aplikasi dikunci ke mode Guest (Hanya Lihat).')
+}
+
+const handleSave = async () => {
+  if (!inputPass.value.trim()) {
+    showError('Silakan masukkan password operator terlebih dahulu.')
+    return
   }
+  isSubmitting.value = true
+  try {
+    const result = await verifyAndSave(inputPass.value, selectedNameInput.value)
+    computedOperator.value = result
+    if (result === 'guest') {
+      showError('Password operator salah! Status tetap Guest (Hanya Lihat).')
+      return
+    }
+    inputPass.value = ''
+    showSuccess(`Operator aktif: ${result}. Akses penuh diaktifkan!`)
+    router.push('/')
+  } finally {
+    isSubmitting.value = false
+  }
+}
+
+onMounted(async () => {
+  await fetchOperatorSession()
+  inputPass.value = ''
+  selectedNameInput.value = isGuest.value ? (operators[0]?.name || '') : activeOperator.value
+  computedOperator.value = activeOperator.value || 'guest'
 })
 </script>

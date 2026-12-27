@@ -241,6 +241,7 @@
 
           <div class="flex items-center gap-1.5 flex-shrink-0">
             <button
+              v-if="!isGuest"
               @click="deleteMaterial(selectedMaterial.kodeProduk)"
               type="button"
               class="w-8 h-8 rounded border flex items-center justify-center cursor-pointer hover:bg-red-50/40"
@@ -253,6 +254,7 @@
             </button>
 
             <button
+              v-if="!isGuest"
               @click="openEditForm(selectedMaterial)"
               type="button"
               class="flex items-center gap-1.5 px-3 py-1.5 rounded font-medium text-xs text-white cursor-pointer hover:opacity-90"
@@ -540,11 +542,13 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useMasterData, type MasterProduct } from '~/composables/useMasterData'
+import { useOperator } from '~/composables/useOperator'
 import { matchesSmartSearch } from '~/utils/dateSort'
 
 type MaterialMaster = MasterProduct
 
 const { masterProducts, loadMasterData, addCustomProduct } = useMasterData()
+const { isGuest } = useOperator()
 
 const searchQuery = ref('')
 const selectedJenis = ref('Semua')

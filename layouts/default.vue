@@ -88,7 +88,6 @@
       <!-- RIGHT: QUICK SEARCH + THEME TOGGLE + REFRESH/SYNC + MORE MENU -->
       <div class="flex items-center gap-0.5 flex-shrink-0 relative">
         <button
-          v-if="!isGuest"
           @click="showQuickSearch = true"
           type="button"
           class="p-2 rounded-full active:bg-black/10 transition-colors cursor-pointer"
@@ -225,7 +224,6 @@
       <!-- RIGHT: QUICK SEARCH, THEME TOGGLE, SYNC & PROFILE AVATAR -->
       <div class="flex items-center gap-2.5">
         <button
-          v-if="!isGuest"
           @click="showQuickSearch = true"
           type="button"
           class="hidden lg:flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs transition-colors cursor-pointer hover:border-red-400/60"
@@ -409,19 +407,20 @@
           </div>
         </div>
 
-        <!-- DRAWER MENU ITEMS (LOCKED WHEN GUEST) -->
+        <!-- DRAWER MENU ITEMS -->
         <div class="flex-1 overflow-y-auto py-2">
-          <div
+          <NuxtLink
             v-if="isGuest"
-            class="mx-4 my-2 p-3 rounded-xl border text-xs leading-relaxed"
-            :style="{ backgroundColor: 'var(--color-danger-bg)', borderColor: 'var(--color-danger-border)', color: 'var(--color-danger-text)' }"
+            to="/pengaturan-operator"
+            @click="isMobileDrawerOpen = false"
+            class="mx-4 my-2 p-3 rounded-xl border text-xs leading-relaxed block"
+            :style="{ backgroundColor: 'var(--color-warning-bg)', borderColor: 'var(--color-warning-border)', color: 'var(--color-warning-text)' }"
           >
-            <strong>Mode Guest:</strong> Silakan masuk dengan akun Operator di menu <strong>Pengaturan Operator</strong> untuk membuka semua fitur.
-          </div>
+            <strong>Mode Guest (Hanya Lihat):</strong> Ketuk di sini untuk login akun Operator agar bisa mengoperasikan aplikasi.
+          </NuxtLink>
 
           <!-- Group 1: Master & Pengaturan -->
           <NuxtLink
-            v-if="!isGuest"
             to="/data-kode-material"
             @click="isMobileDrawerOpen = false"
             class="flex items-center gap-5 px-5 py-3.5 text-[15px] transition-colors active:bg-black/5"
@@ -449,7 +448,6 @@
             <span>Pengaturan Operator</span>
           </NuxtLink>
 
-          <template v-if="!isGuest">
           <div class="my-1.5 mx-5 border-t" :style="{ borderColor: 'var(--color-border-primary)' }" />
 
           <!-- Group 2: About, Feedback, Share -->
@@ -521,7 +519,6 @@
             </svg>
             <span>Add Shortcut</span>
           </button>
-          </template>
         </div>
 
         <!-- DRAWER FOOTER (AVATAR 'S' + EMAIL + DROPDOWN + VERSI) -->
@@ -604,10 +601,10 @@
           >
             Navigasi Gudang
           </div>
-          <template v-for="(item, index) in visibleMenuItems" :key="item.route">
-            <div v-if="!isGuest && index === 8" class="my-2.5 mx-3 border-t border-slate-800"></div>
+          <template v-for="(item, index) in menuItems" :key="item.route">
+            <div v-if="index === 8" class="my-2.5 mx-3 border-t border-slate-800"></div>
             <div
-              v-if="!isGuest && index === 8 && isSidebarExpanded"
+              v-if="index === 8 && isSidebarExpanded"
               class="px-4 pt-0.5 pb-1 text-[10px] font-bold uppercase tracking-widest text-slate-500"
             >
               Sistem
@@ -743,13 +740,39 @@
           </div>
         </div>
 
+        <!-- READ-ONLY GUEST BANNER (VISIBLE WHEN GUEST, EXCEPT ON PENGATURAN OPERATOR) -->
+        <div
+          v-if="isGuest && route.path !== '/pengaturan-operator'"
+          class="px-4 py-2 border-b flex flex-wrap items-center justify-between gap-2 text-xs flex-shrink-0"
+          :style="{
+            backgroundColor: 'var(--color-warning-bg)',
+            borderColor: 'var(--color-warning-border)',
+            color: 'var(--color-warning-text)'
+          }"
+        >
+          <div class="flex items-center gap-2 min-w-0">
+            <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+            </svg>
+            <span class="truncate">
+              <strong>Mode Guest (Hanya Lihat)</strong> — Login akun Operator untuk input, edit, atau hapus data.
+            </span>
+          </div>
+          <NuxtLink
+            to="/pengaturan-operator"
+            class="px-3 py-1 rounded-full font-bold text-[11px] text-white flex-shrink-0 transition-opacity hover:opacity-90"
+            style="background-color: #d97706;"
+          >
+            Login Operator →
+          </NuxtLink>
+        </div>
+
         <slot />
       </main>
     </div>
 
-    <!-- ==================== MOBILE BOTTOM NAVIGATION BAR (< md, hidden when Guest) ==================== -->
+    <!-- ==================== MOBILE BOTTOM NAVIGATION BAR (< md) ==================== -->
     <nav
-      v-if="!isGuest"
       class="md:hidden fixed bottom-0 inset-x-0 z-30 border-t select-none shadow-[0_-6px_24px_rgba(15,23,42,0.08)] rounded-t-2xl"
       :style="{
         backgroundColor: 'var(--color-header-bg)',
@@ -998,7 +1021,6 @@ const showQuickSearch = ref(false)
 
 const handleGlobalKeydown = (e: KeyboardEvent) => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
-    if (isGuest.value) return
     e.preventDefault()
     showQuickSearch.value = !showQuickSearch.value
   }

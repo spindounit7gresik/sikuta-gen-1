@@ -54,6 +54,7 @@
         </div>
 
         <button
+          v-if="!isGuest"
           @click="openActionModal('PENERIMAAN')"
           type="button"
           class="hidden md:flex items-center gap-1.5 px-3.5 py-1.5 rounded font-medium text-xs text-white transition-all shadow-xs cursor-pointer hover:opacity-90 flex-shrink-0"
@@ -401,9 +402,9 @@
       @done="onDrawerDone"
     />
 
-    <!-- MOBILE RED FAB (PENERIMAAN) -->
+    <!-- MOBILE RED FAB (PENERIMAAN - HIDDEN FOR GUEST) -->
     <button
-      v-if="!selectedPipe"
+      v-if="!selectedPipe && !isGuest"
       @click="openActionModal('PENERIMAAN')"
       type="button"
       class="md:hidden fixed right-4 bottom-20 z-20 w-13 h-13 rounded-full text-white shadow-lg flex items-center justify-center active:scale-95 transition-transform cursor-pointer"
@@ -425,7 +426,7 @@ import type { InventoryItem } from '~/types/inventory'
 import { parseSikutaTimestamp, matchesSmartSearch, formatSikutaDateTime } from '~/utils/dateSort'
 
 const { items, warehouses, categories, transactions, initStore, addItem, updateItem, addTransaction } = useWarehouse()
-const { activeOperator } = useOperator()
+const { activeOperator, isGuest } = useOperator()
 
 const searchQuery = ref('')
 const selectedType = ref('Semua')
@@ -617,6 +618,7 @@ const showToast = (msg: string) => {
 }
 
 const openActionModal = (kind: ModalKind) => {
+  if (isGuest.value && kind !== 'HISTORY') return
   activeModal.value = kind
 }
 

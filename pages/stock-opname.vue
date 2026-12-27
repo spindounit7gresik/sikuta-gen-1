@@ -136,8 +136,9 @@
       </div>
 
       <div class="flex items-center gap-1.5 sm:gap-2">
-        <!-- HAPUS OPNAME (TRASH) -->
+        <!-- HAPUS OPNAME (TRASH - HIDDEN FOR GUEST) -->
         <button
+          v-if="!isGuest"
           @click="showDeleteOpnameModal = true"
           type="button"
           class="w-8 h-8 rounded border flex items-center justify-center cursor-pointer transition-colors hover:bg-rose-500/10"
@@ -175,8 +176,9 @@
           </svg>
         </button>
 
-        <!-- RESET NILAI -->
+        <!-- RESET NILAI (HIDDEN FOR GUEST) -->
         <button
+          v-if="!isGuest"
           @click="resetRowForm"
           type="button"
           class="w-8 h-8 rounded border flex items-center justify-center cursor-pointer transition-colors hover:bg-rose-500/10"
@@ -188,8 +190,9 @@
           </svg>
         </button>
 
-        <!-- EDIT FULL DRAWER (GAMBAR 3 & 4) -->
+        <!-- EDIT FULL DRAWER (HIDDEN FOR GUEST) -->
         <button
+          v-if="!isGuest"
           @click="openEditDrawer"
           type="button"
           class="flex items-center gap-1.5 px-4 py-1.5 rounded font-medium text-xs text-white transition-all shadow-xs cursor-pointer hover:opacity-90 active:scale-95"
@@ -789,7 +792,7 @@ interface OpnameRow {
 }
 
 const { items, opnames, initStore, scheduleSilentSync } = useWarehouse()
-const { activeOperator, operators } = useOperator()
+const { activeOperator, operators, isGuest } = useOperator()
 const { showSuccess, showError } = useToast()
 
 const operatorNames = computed(() => operators.map(o => o.name).filter(Boolean))

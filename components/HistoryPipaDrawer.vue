@@ -218,6 +218,7 @@
 
               <div class="flex items-center gap-2 flex-shrink-0">
                 <button
+                  v-if="!isGuest"
                   type="button"
                   @click="handleDeleteTransaction"
                   :disabled="isSaving"
@@ -231,6 +232,7 @@
                 </button>
 
                 <button
+                  v-if="!isGuest"
                   type="button"
                   @click="startEditFull"
                   class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-white cursor-pointer hover:opacity-90 active:scale-95 transition-all"
@@ -256,8 +258,8 @@
 
             <!-- DETAIL BODY -->
             <div class="flex-1 overflow-y-auto p-5 space-y-5">
-              <!-- ACTION CIRCLES: EDIT VERIFIKASI KASIE & KADEP -->
-              <div class="flex items-start gap-6 pb-4 border-b" :style="{ borderColor: 'var(--color-border-secondary)' }">
+              <!-- ACTION CIRCLES: EDIT VERIFIKASI KASIE & KADEP (HIDDEN FOR GUEST) -->
+              <div v-if="!isGuest" class="flex items-start gap-6 pb-4 border-b" :style="{ borderColor: 'var(--color-border-secondary)' }">
                 <button
                   type="button"
                   @click="startEditKasie"
@@ -809,7 +811,7 @@ defineEmits<{
 }>()
 
 const { masterProducts, masterCustomers, loadMasterData } = useMasterData()
-const { operators } = useOperator()
+const { operators, isGuest } = useOperator()
 const { scheduleSilentSync } = useWarehouse()
 const { showSuccess, showError } = useToast()
 

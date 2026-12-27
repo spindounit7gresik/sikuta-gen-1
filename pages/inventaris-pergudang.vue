@@ -69,6 +69,7 @@
         </div>
 
         <button
+          v-if="!isGuest"
           @click="openActionModal('PENERIMAAN')"
           type="button"
           class="flex items-center gap-1.5 px-3.5 py-1.5 rounded font-medium text-xs text-white transition-all shadow-xs cursor-pointer hover:opacity-90 flex-shrink-0"
@@ -451,7 +452,7 @@ const gdOptions: GdOption[] = [
 ]
 
 const { items, warehouses, categories, transactions, initStore, addItem, updateItem, addTransaction } = useWarehouse()
-const { activeOperator } = useOperator()
+const { activeOperator, isGuest } = useOperator()
 
 const selectedGd = ref<GdOption | null>(null)
 const selectedPipeId = ref<string | null>(null)
@@ -674,6 +675,7 @@ const showToast = (msg: string) => {
 }
 
 const openActionModal = (kind: ModalKind) => {
+  if (isGuest.value && kind !== 'HISTORY') return
   activeModal.value = kind
 }
 
