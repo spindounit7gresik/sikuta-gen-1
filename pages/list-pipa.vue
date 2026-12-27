@@ -53,6 +53,22 @@
           </button>
         </div>
 
+        <!-- TOGGLE FILTER BUTTON -->
+        <button
+          type="button"
+          @click="showFilters = !showFilters"
+          class="relative w-8 h-8 rounded-lg border flex items-center justify-center cursor-pointer transition-colors hover:border-red-400 flex-shrink-0"
+          :style="showFilters || hasActiveFilters
+            ? { backgroundColor: 'var(--color-accent-light)', borderColor: '#E53935', color: '#E53935' }
+            : { backgroundColor: 'var(--color-surface-elevated)', borderColor: 'var(--color-border-primary)', color: 'var(--color-text-secondary)' }"
+          :title="showFilters ? 'Sembunyikan Filter' : 'Tampilkan Filter'"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" />
+          </svg>
+          <span v-if="hasActiveFilters" class="w-2 h-2 rounded-full bg-red-600 absolute -top-0.5 -right-0.5" />
+        </button>
+
         <button
           v-if="!isGuest"
           @click="openActionModal('PENERIMAAN')"
@@ -68,8 +84,9 @@
       </div>
     </div>
 
-    <!-- FILTER CHIPS: JENIS PIPA + GUDANG + STATUS STOK (hidden on mobile when viewing pipe detail) -->
+    <!-- FILTER CHIPS: JENIS PIPA + GUDANG + STATUS STOK (toggleable via funnel icon) -->
     <div
+      v-if="showFilters"
       class="px-4 sm:px-6 py-2.5 border-b flex-wrap items-center gap-2 flex-shrink-0"
       :class="selectedPipe ? 'hidden lg:flex' : 'flex'"
       :style="{ backgroundColor: 'var(--color-surface-secondary)', borderColor: 'var(--color-border-secondary)' }"
@@ -429,9 +446,13 @@ const { items, warehouses, categories, transactions, initStore, addItem, updateI
 const { activeOperator, isGuest } = useOperator()
 
 const searchQuery = ref('')
+const showFilters = ref(false)
 const selectedType = ref('Semua')
 const selectedGudang = ref('ALL')
 const onlyInStock = ref(false)
+const hasActiveFilters = computed(() =>
+  selectedType.value !== 'Semua' || selectedGudang.value !== 'ALL' || onlyInStock.value
+)
 const selectedPipeId = ref<string | null>(null)
 const toastMessage = ref('')
 

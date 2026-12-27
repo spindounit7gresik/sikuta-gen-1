@@ -71,6 +71,22 @@
           <span class="hidden sm:inline">Export Excel</span>
         </button>
 
+        <!-- TOGGLE FILTER BUTTON -->
+        <button
+          type="button"
+          @click="showFilters = !showFilters"
+          class="relative w-8 h-8 rounded-lg border flex items-center justify-center cursor-pointer transition-colors hover:border-red-400 flex-shrink-0"
+          :style="showFilters || hasActiveFilters
+            ? { backgroundColor: 'var(--color-accent-light)', borderColor: '#E53935', color: '#E53935' }
+            : { backgroundColor: 'var(--color-surface-elevated)', borderColor: 'var(--color-border-primary)', color: 'var(--color-text-secondary)' }"
+          :title="showFilters ? 'Sembunyikan Filter' : 'Tampilkan Filter'"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" />
+          </svg>
+          <span v-if="hasActiveFilters" class="w-2 h-2 rounded-full bg-red-600 absolute -top-0.5 -right-0.5" />
+        </button>
+
         <!-- SELECT ITEMS ICON BUTTON (TOP RIGHT - GAMBAR 2) -->
         <button
           v-if="!isGuest"
@@ -144,6 +160,46 @@
             <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
           </svg>
           <span>Delete</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- FILTER CHIPS: TIPE + GUDANG (TOGGLEABLE VIA FUNNEL ICON) -->
+    <div
+      v-if="showFilters && !isSelectMode"
+      class="px-4 sm:px-6 py-2.5 border-b flex-wrap items-center gap-2 flex-shrink-0"
+      :class="selectedTrx ? 'hidden lg:flex' : 'flex'"
+      :style="{ backgroundColor: 'var(--color-surface-secondary)', borderColor: 'var(--color-border-secondary)' }"
+    >
+      <div class="flex items-center gap-1.5 overflow-x-auto">
+        <button
+          v-for="opt in typeFilters"
+          :key="opt.value"
+          type="button"
+          @click="selectedType = opt.value"
+          class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border whitespace-nowrap transition-colors cursor-pointer"
+          :style="selectedType === opt.value
+            ? { backgroundColor: '#E53935', borderColor: '#E53935', color: '#ffffff' }
+            : { backgroundColor: 'var(--color-surface-elevated)', borderColor: 'var(--color-border-primary)', color: 'var(--color-text-secondary)' }"
+        >
+          <span>{{ opt.label }}</span>
+        </button>
+      </div>
+
+      <div class="h-4 w-px hidden sm:block" :style="{ backgroundColor: 'var(--color-border-primary)' }" />
+
+      <div class="flex items-center gap-1.5 overflow-x-auto">
+        <button
+          v-for="g in ['ALL', 'A', 'B', 'C', 'D']"
+          :key="g"
+          type="button"
+          @click="selectedGudang = g"
+          class="px-2.5 py-1 rounded-full text-xs font-medium border whitespace-nowrap transition-colors cursor-pointer"
+          :style="selectedGudang === g
+            ? { backgroundColor: '#1D4ED8', borderColor: '#1D4ED8', color: '#ffffff' }
+            : { backgroundColor: 'var(--color-surface-elevated)', borderColor: 'var(--color-border-primary)', color: 'var(--color-text-secondary)' }"
+        >
+          {{ g === 'ALL' ? 'Semua Gudang' : `GD ${g}` }}
         </button>
       </div>
     </div>
@@ -996,8 +1052,12 @@ const { operators, isGuest } = useOperator()
 const { showSuccess, showError } = useToast()
 
 const searchQuery = ref('')
+const showFilters = ref(false)
 const selectedType = ref('ALL')
 const selectedGudang = ref('ALL')
+const hasActiveFilters = computed(() =>
+  selectedType.value !== 'ALL' || selectedGudang.value !== 'ALL'
+)
 const selectedTrxId = ref<string | null>(null)
 const panelMode = ref<'DETAIL' | 'EDIT_FULL' | 'EDIT_KASIE' | 'EDIT_KADEP'>('DETAIL')
 const isSaving = ref(false)

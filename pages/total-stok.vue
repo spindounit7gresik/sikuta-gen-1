@@ -70,6 +70,22 @@
           <span class="hidden sm:inline">Export Excel</span>
         </button>
 
+        <!-- TOGGLE FILTER BUTTON -->
+        <button
+          type="button"
+          @click="showFilters = !showFilters"
+          class="relative w-8 h-8 rounded-lg border flex items-center justify-center cursor-pointer transition-colors hover:border-red-400 flex-shrink-0"
+          :style="showFilters || hasActiveFilters
+            ? { backgroundColor: 'var(--color-accent-light)', borderColor: '#E53935', color: '#E53935' }
+            : { backgroundColor: 'var(--color-surface-elevated)', borderColor: 'var(--color-border-primary)', color: 'var(--color-text-secondary)' }"
+          :title="showFilters ? 'Sembunyikan Filter' : 'Tampilkan Filter'"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" />
+          </svg>
+          <span v-if="hasActiveFilters" class="w-2 h-2 rounded-full bg-red-600 absolute -top-0.5 -right-0.5" />
+        </button>
+
         <button
           v-if="!isGuest"
           @click="openActionModal('PENERIMAAN')"
@@ -85,8 +101,9 @@
       </div>
     </div>
 
-    <!-- FILTER CHIPS: GUDANG + STATUS STOK (hidden on mobile when viewing detail) -->
+    <!-- FILTER CHIPS: GUDANG + STATUS STOK (toggleable via funnel icon) -->
     <div
+      v-if="showFilters"
       class="px-4 sm:px-6 py-2.5 border-b flex-wrap items-center gap-2 flex-shrink-0"
       :class="selectedItem ? 'hidden lg:flex' : 'flex'"
       :style="{ backgroundColor: 'var(--color-surface-secondary)', borderColor: 'var(--color-border-secondary)' }"
@@ -422,8 +439,12 @@ const { activeOperator, isGuest } = useOperator()
 const { showSuccess, showError } = useToast()
 
 const searchQuery = ref('')
+const showFilters = ref(false)
 const selectedGudang = ref('ALL')
 const stockStatusFilter = ref('ALL')
+const hasActiveFilters = computed(() =>
+  selectedGudang.value !== 'ALL' || stockStatusFilter.value !== 'ALL'
+)
 const selectedItemId = ref<string | null>(null)
 const toastMessage = ref('')
 
