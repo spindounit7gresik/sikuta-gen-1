@@ -346,16 +346,19 @@
         class="md:hidden fixed inset-y-0 left-0 w-[82%] max-w-[310px] z-50 flex flex-col shadow-2xl select-none"
         :style="{ backgroundColor: 'var(--color-sidebar-bg)' }"
       >
-        <!-- DRAWER HEADER (APP ICON + SIKUTA INVENTARIS TAHAP 1) -->
+        <!-- DRAWER HEADER (APP ICON + SIKUTA GEN 1) -->
         <div
           class="px-5 py-6 flex items-center gap-4 border-b"
           :style="{ borderColor: 'var(--color-border-primary)' }"
         >
           <img src="/icon-192.png" alt="SIKUTA Spindo" class="w-11 h-11 flex-shrink-0 rounded-lg object-contain bg-white border border-gray-100" />
           <div class="min-w-0">
-            <h2 class="text-lg font-medium leading-snug" :style="{ color: 'var(--color-text-primary)' }">
-              SIKUTA Inventaris Tahap 1
+            <h2 class="text-lg font-bold tracking-tight leading-snug" :style="{ color: 'var(--color-text-primary)' }">
+              SIKUTA GEN 1
             </h2>
+            <p class="text-[11px] leading-tight mt-0.5" :style="{ color: 'var(--color-text-tertiary)' }">
+              Plant 7 Gresik • Inventaris Gudang
+            </p>
           </div>
         </div>
 
@@ -463,10 +466,13 @@
           </button>
         </div>
 
-        <!-- DRAWER FOOTER (AVATAR 'S' + EMAIL + DROPDOWN) -->
+        <!-- DRAWER FOOTER (AVATAR 'S' + EMAIL + DROPDOWN + VERSI) -->
         <div
-          class="border-t px-4 py-3.5 relative"
-          :style="{ borderColor: 'var(--color-border-primary)' }"
+          class="border-t px-4 pt-3.5 relative"
+          :style="{
+            borderColor: 'var(--color-border-primary)',
+            paddingBottom: 'calc(0.75rem + env(safe-area-inset-bottom, 0px))'
+          }"
         >
           <div
             v-if="showAccountMenu"
@@ -513,6 +519,14 @@
               <path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd" />
             </svg>
           </button>
+
+          <div
+            class="mt-2.5 pt-2 border-t flex items-center justify-between text-[11px]"
+            :style="{ borderColor: 'var(--color-border-secondary)', color: 'var(--color-text-tertiary)' }"
+          >
+            <span>SIKUTA GEN 1</span>
+            <span class="font-mono font-medium">Versi 1.3.0</span>
+          </div>
         </div>
       </aside>
     </transition>
@@ -985,7 +999,7 @@ const handleShareApp = async () => {
   isMobileDrawerOpen.value = false
   const shareUrl = window.location.href
   const shareData = {
-    title: 'SIKUTA Inventaris Tahap 1',
+    title: 'SIKUTA GEN 1',
     text: 'Aplikasi Inventaris Gudang SIKUTA GEN 1 - PT SPINDO Unit 7',
     url: shareUrl
   }
