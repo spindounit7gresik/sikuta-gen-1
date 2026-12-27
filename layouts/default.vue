@@ -84,6 +84,7 @@
       <!-- RIGHT: QUICK SEARCH + MORE MENU (3 DOTS) + REFRESH/SYNC -->
       <div class="flex items-center gap-0.5 flex-shrink-0 relative">
         <button
+          v-if="!isGuest"
           @click="showQuickSearch = true"
           type="button"
           class="p-2 rounded-full active:bg-black/10 transition-colors cursor-pointer"
@@ -204,6 +205,7 @@
       <!-- RIGHT: QUICK SEARCH, THEME TOGGLE, SYNC & PROFILE AVATAR -->
       <div class="flex items-center gap-2.5">
         <button
+          v-if="!isGuest"
           @click="showQuickSearch = true"
           type="button"
           class="hidden lg:flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs transition-colors cursor-pointer hover:border-red-400/60"
@@ -316,7 +318,7 @@
           >
             <div class="px-3.5 py-2 border-b" :style="{ borderColor: 'var(--color-border-secondary)' }">
               <p class="font-semibold truncate" :style="{ color: 'var(--color-text-primary)' }">
-                {{ activeOperator || 'Dendi Setiawan' }}
+                {{ isGuest ? 'Guest (Terkunci)' : activeOperator }}
               </p>
               <p class="text-[11px] truncate mt-0.5" :style="{ color: 'var(--color-text-tertiary)' }">
                 {{ authUser?.email || 'spindounit7gresik@gmail.com' }}
@@ -387,10 +389,19 @@
           </div>
         </div>
 
-        <!-- DRAWER MENU ITEMS (MATCHING SCREENSHOT 1) -->
+        <!-- DRAWER MENU ITEMS (LOCKED WHEN GUEST) -->
         <div class="flex-1 overflow-y-auto py-2">
+          <div
+            v-if="isGuest"
+            class="mx-4 my-2 p-3 rounded-xl border text-xs leading-relaxed"
+            :style="{ backgroundColor: 'var(--color-danger-bg)', borderColor: 'var(--color-danger-border)', color: 'var(--color-danger-text)' }"
+          >
+            <strong>Mode Guest:</strong> Silakan masuk dengan akun Operator di menu <strong>Pengaturan Operator</strong> untuk membuka semua fitur.
+          </div>
+
           <!-- Group 1: Master & Pengaturan -->
           <NuxtLink
+            v-if="!isGuest"
             to="/data-kode-material"
             @click="isMobileDrawerOpen = false"
             class="flex items-center gap-5 px-5 py-3.5 text-[15px] transition-colors active:bg-black/5"
@@ -418,6 +429,7 @@
             <span>Pengaturan Operator</span>
           </NuxtLink>
 
+          <template v-if="!isGuest">
           <div class="my-1.5 mx-5 border-t" :style="{ borderColor: 'var(--color-border-primary)' }" />
 
           <!-- Group 2: About, Feedback, Share -->
@@ -489,6 +501,7 @@
             </svg>
             <span>Add Shortcut</span>
           </button>
+          </template>
         </div>
 
         <!-- DRAWER FOOTER (AVATAR 'S' + EMAIL + DROPDOWN + VERSI) -->
@@ -506,7 +519,7 @@
           >
             <div class="px-1.5 py-1">
               <div class="text-[11px]" :style="{ color: 'var(--color-text-tertiary)' }">Operator Aktif</div>
-              <div class="font-semibold" :style="{ color: 'var(--color-text-primary)' }">{{ activeOperator || 'Dendi Setiawan' }}</div>
+              <div class="font-semibold" :style="{ color: 'var(--color-text-primary)' }">{{ isGuest ? 'Guest (Terkunci)' : activeOperator }}</div>
             </div>
             <button
               @click="handleLogout"
@@ -571,10 +584,10 @@
           >
             Navigasi Gudang
           </div>
-          <template v-for="(item, index) in menuItems" :key="item.route">
-            <div v-if="index === 8" class="my-2.5 mx-3 border-t border-slate-800"></div>
+          <template v-for="(item, index) in visibleMenuItems" :key="item.route">
+            <div v-if="!isGuest && index === 8" class="my-2.5 mx-3 border-t border-slate-800"></div>
             <div
-              v-if="index === 8 && isSidebarExpanded"
+              v-if="!isGuest && index === 8 && isSidebarExpanded"
               class="px-4 pt-0.5 pb-1 text-[10px] font-bold uppercase tracking-widest text-slate-500"
             >
               Sistem
@@ -714,8 +727,9 @@
       </main>
     </div>
 
-    <!-- ==================== MOBILE BOTTOM NAVIGATION BAR (< md) ==================== -->
+    <!-- ==================== MOBILE BOTTOM NAVIGATION BAR (< md, hidden when Guest) ==================== -->
     <nav
+      v-if="!isGuest"
       class="md:hidden fixed bottom-0 inset-x-0 z-30 border-t select-none shadow-[0_-6px_24px_rgba(15,23,42,0.08)] rounded-t-2xl"
       :style="{
         backgroundColor: 'var(--color-header-bg)',
@@ -895,7 +909,7 @@ import { useAuth } from '~/composables/useAuth'
 
 const route = useRoute()
 const router = useRouter()
-const { activeOperator } = useOperator()
+const { activeOperator, isGuest } = useOperator()
 const { isSyncing, lastSyncedAt, initStore, startAutoSync } = useWarehouse()
 const { isConnected } = useDatabase()
 const { themeMode, toggleTheme } = useTheme()
@@ -964,6 +978,7 @@ const showQuickSearch = ref(false)
 
 const handleGlobalKeydown = (e: KeyboardEvent) => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+    if (isGuest.value) return
     e.preventDefault()
     showQuickSearch.value = !showQuickSearch.value
   }
@@ -1079,6 +1094,13 @@ const menuItems = [
 ]
 
 // 6 PRIMARY TABS FOR MOBILE BOTTOM NAVBAR (MATCHING SCREENSHOTS 2-7)
+const visibleMenuItems = computed(() => {
+  if (isGuest.value) {
+    return menuItems.filter(m => m.route === '/pengaturan-operator')
+  }
+  return menuItems
+})
+
 const mobileBottomTabs = menuItems.slice(0, 6)
 
 const currentPageTitle = computed(() => {

@@ -1,4 +1,4 @@
-import { ref } from 'vue'
+import { ref, computed } from 'vue'
 
 export interface Operator {
   id: string
@@ -37,19 +37,35 @@ const defaultOperators: Operator[] = [
   { id: '1107-01', name: 'Setian Wahyu', pass: 'Wahyu1107', role: 'Operator Gudang', plant: 'Spindo Unit 7 Gresik' }
 ]
 
-const activeOperator = ref<string>('Dendi Setiawan')
-const enteredPass = ref<string>('Dendi Setiawan')
-const selectedName = ref<string>('Dendi Setiawan')
+const activeOperator = ref<string>('guest')
+const enteredPass = ref<string>('')
+const selectedName = ref<string>(defaultOperators[0]?.name || '')
+let initialized = false
 
 export const useOperator = () => {
-  if (import.meta.client) {
+  if (import.meta.client && !initialized) {
+    initialized = true
     const saved = localStorage.getItem('sikuta_operator')
-    if (saved) {
-      activeOperator.value = saved
-      selectedName.value = saved
-      enteredPass.value = ''
+    if (saved && saved.trim().toLowerCase() !== 'guest') {
+      const validOp = defaultOperators.find(o => o.name === saved)
+      if (validOp) {
+        activeOperator.value = validOp.name
+        selectedName.value = validOp.name
+        enteredPass.value = ''
+      } else {
+        activeOperator.value = 'guest'
+        localStorage.removeItem('sikuta_operator')
+      }
+    } else {
+      activeOperator.value = 'guest'
     }
   }
+
+  const isGuest = computed(() => {
+    const val = (activeOperator.value || '').trim().toLowerCase()
+    if (!val || val === 'guest') return true
+    return !defaultOperators.some(o => o.name.toLowerCase() === val)
+  })
 
   const verifyAndSave = (pass: string, name: string): string => {
     enteredPass.value = pass
@@ -58,24 +74,36 @@ export const useOperator = () => {
     const op = defaultOperators.find(o => o.name === name)
     if (op && op.pass.toLowerCase() === pass.trim().toLowerCase()) {
       activeOperator.value = op.name
-    } else if (pass.trim().toLowerCase() === name.trim().toLowerCase()) {
-      activeOperator.value = name
     } else {
       activeOperator.value = 'guest'
     }
 
     if (import.meta.client) {
-      localStorage.setItem('sikuta_operator', activeOperator.value)
+      if (activeOperator.value === 'guest') {
+        localStorage.removeItem('sikuta_operator')
+      } else {
+        localStorage.setItem('sikuta_operator', activeOperator.value)
+      }
     }
 
     return activeOperator.value
   }
 
+  const lockToGuest = () => {
+    activeOperator.value = 'guest'
+    enteredPass.value = ''
+    if (import.meta.client) {
+      localStorage.removeItem('sikuta_operator')
+    }
+  }
+
   return {
     operators: defaultOperators,
     activeOperator,
+    isGuest,
     enteredPass,
     selectedName,
-    verifyAndSave
+    verifyAndSave,
+    lockToGuest
   }
 }
