@@ -126,49 +126,76 @@
       <button @click="toastMessage = ''" class="cursor-pointer">✕</button>
     </div>
 
-    <!-- STATE 1 BODY: 4 GREEN WAREHOUSE CARDS (UPGRADED FRIENDLY UI) -->
+    <!-- STATE 1 BODY: 4 COLOR-CODED WAREHOUSE HUB CARDS (GEN-1 UI) -->
     <div v-if="!selectedGd" class="flex-1 overflow-y-auto p-4 md:p-6 lg:p-10">
-      <div class="max-w-4xl mx-auto space-y-4">
+      <div class="max-w-4xl mx-auto space-y-5">
         <div
-          class="border rounded-2xl p-5 md:p-6 surface-card"
-          :style="{ borderColor: 'var(--color-border-primary)', backgroundColor: 'var(--color-surface-elevated)' }"
+          class="rounded-2xl p-5 sm:p-6 shadow-lg text-white flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+          style="background: linear-gradient(135deg, #0f172a 0%, #1e293b 65%, #7f1d1d 100%);"
         >
-          <div class="mb-4">
-            <h3 class="text-base font-bold" :style="{ color: 'var(--color-text-primary)' }">
+          <div>
+            <div class="text-[10px] font-bold uppercase tracking-widest text-red-200">
+              Warehouse Zone Hub • Plant 7 Gresik
+            </div>
+            <h3 class="text-lg sm:text-xl font-extrabold mt-1 tracking-tight text-white">
               Pilih Area Gudang
             </h3>
-            <p class="text-xs mt-0.5" :style="{ color: 'var(--color-text-secondary)' }">
-              Ketuk salah satu gudang di bawah untuk melihat seluruh daftar stok pipa di area tersebut.
+            <p class="text-xs mt-0.5 text-slate-300">
+              Pantau kapasitas dan seluruh stok pipa per zona gudang secara realtime.
             </p>
           </div>
+          <div class="px-3.5 py-2 rounded-xl bg-white/10 border border-white/15 text-right flex-shrink-0">
+            <div class="text-[10px] uppercase tracking-wider text-slate-300">Total Aktif</div>
+            <div class="text-base font-extrabold tabular-nums text-white">{{ items.length.toLocaleString('id-ID') }} Tumpukan</div>
+          </div>
+        </div>
 
-          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
-            <button
-              v-for="gd in gdOptions"
-              :key="gd.code"
-              type="button"
-              @click="selectGd(gd)"
-              class="flex flex-col items-center gap-2.5 p-4 rounded-2xl border transition-all duration-200 group cursor-pointer hover:-translate-y-0.5 hover:shadow-md active:scale-95"
-              :style="{ backgroundColor: 'var(--color-surface-secondary)', borderColor: 'var(--color-border-primary)' }"
-            >
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <button
+            v-for="gd in gdOptions"
+            :key="gd.code"
+            type="button"
+            @click="selectGd(gd)"
+            class="text-left p-5 rounded-2xl border surface-card transition-all duration-200 group cursor-pointer hover:-translate-y-1 hover:shadow-xl active:scale-95 relative overflow-hidden flex flex-col justify-between gap-4"
+            :style="{ backgroundColor: 'var(--color-surface-elevated)', borderColor: 'var(--color-border-primary)' }"
+          >
+            <div class="flex items-center justify-between gap-3">
               <div
-                class="w-13 h-13 rounded-2xl flex items-center justify-center text-white shadow-md transition-transform group-hover:scale-105"
-                style="background: linear-gradient(135deg, #10B981 0%, #059669 100%);"
+                class="w-12 h-12 rounded-2xl flex items-center justify-center text-white shadow-md transition-transform group-hover:scale-105"
+                :style="{ background: getGdCardGradient(gd.gudangLetter) }"
               >
                 <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" d="M3 21h18M4 10h16M5 10v11M19 10v11M9 21v-6a2 2 0 012-2h2a2 2 0 012 2v6M3 10l9-6 9 6" />
                 </svg>
               </div>
-              <div class="text-center">
-                <div class="text-sm font-bold" :style="{ color: 'var(--color-text-primary)' }">
-                  {{ gd.label }}
-                </div>
-                <div class="text-[11px]" :style="{ color: 'var(--color-text-tertiary)' }">
-                  Gudang {{ gd.gudangLetter }}
-                </div>
+              <span
+                class="px-2.5 py-1 rounded-full text-[11px] font-extrabold tracking-wide"
+                :style="getGdPillStyle(gd.gudangLetter)"
+              >
+                Zona {{ gd.gudangLetter }}
+              </span>
+            </div>
+
+            <div>
+              <div class="text-base font-extrabold tracking-tight" :style="{ color: 'var(--color-text-primary)' }">
+                {{ gd.label }}
               </div>
-            </button>
-          </div>
+              <div class="text-xs mt-0.5" :style="{ color: 'var(--color-text-tertiary)' }">
+                Gudang {{ gd.gudangLetter }} • Plant 7
+              </div>
+            </div>
+
+            <div class="pt-3 border-t flex items-center justify-between text-xs tabular-nums" :style="{ borderColor: 'var(--color-border-secondary)' }">
+              <div>
+                <div class="text-[10px]" :style="{ color: 'var(--color-text-tertiary)' }">Tumpukan</div>
+                <div class="font-bold" :style="{ color: 'var(--color-text-primary)' }">{{ getGdSummary(gd.gudangLetter).stacks }} item</div>
+              </div>
+              <div class="text-right">
+                <div class="text-[10px]" :style="{ color: 'var(--color-text-tertiary)' }">Total Stok</div>
+                <div class="font-extrabold" :style="{ color: getGdAccentColor(gd.gudangLetter) }">{{ getGdSummary(gd.gudangLetter).pcs.toLocaleString('id-ID') }} PC</div>
+              </div>
+            </div>
+          </button>
         </div>
       </div>
     </div>
@@ -526,6 +553,39 @@ const formatBendel = (stock: number) => {
 
 const formatShortDate = (dateStr?: string) => {
   return formatSikutaDateTime(dateStr, false)
+}
+
+const getGdSummary = (letter: string) => {
+  let stacks = 0
+  let pcs = 0
+  for (const it of items.value) {
+    if ((it.gudang || 'A').toUpperCase() === letter.toUpperCase()) {
+      stacks++
+      pcs += Number(it.current_stock || 0)
+    }
+  }
+  return { stacks, pcs }
+}
+
+const getGdCardGradient = (letter: string) => {
+  if (letter === 'A') return 'linear-gradient(135deg, #E53935 0%, #B71C1C 100%)'
+  if (letter === 'B') return 'linear-gradient(135deg, #2563EB 0%, #1D4ED8 100%)'
+  if (letter === 'C') return 'linear-gradient(135deg, #10B981 0%, #047857 100%)'
+  return 'linear-gradient(135deg, #F59E0B 0%, #D97706 100%)'
+}
+
+const getGdAccentColor = (letter: string) => {
+  if (letter === 'A') return '#dc2626'
+  if (letter === 'B') return '#2563eb'
+  if (letter === 'C') return '#059669'
+  return '#d97706'
+}
+
+const getGdPillStyle = (letter: string) => {
+  if (letter === 'A') return { backgroundColor: 'rgba(229, 57, 53, 0.12)', color: '#dc2626' }
+  if (letter === 'B') return { backgroundColor: 'rgba(37, 99, 235, 0.12)', color: '#2563eb' }
+  if (letter === 'C') return { backgroundColor: 'rgba(16, 185, 129, 0.12)', color: '#059669' }
+  return { backgroundColor: 'rgba(245, 158, 11, 0.14)', color: '#d97706' }
 }
 
 const effectiveMaxStockPc = computed(() => {

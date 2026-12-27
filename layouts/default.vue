@@ -716,7 +716,7 @@
 
     <!-- ==================== MOBILE BOTTOM NAVIGATION BAR (< md) ==================== -->
     <nav
-      class="md:hidden fixed bottom-0 inset-x-0 z-30 border-t select-none shadow-[0_-2px_10px_rgba(0,0,0,0.06)]"
+      class="md:hidden fixed bottom-0 inset-x-0 z-30 border-t select-none shadow-[0_-6px_24px_rgba(15,23,42,0.08)] rounded-t-2xl"
       :style="{
         backgroundColor: 'var(--color-header-bg)',
         borderColor: 'var(--color-header-border)',
@@ -724,20 +724,22 @@
       }"
       aria-label="Navigasi Utama"
     >
-      <div class="grid grid-cols-6 h-16">
+      <div class="grid grid-cols-6 h-16 px-1">
         <NuxtLink
           v-for="tab in mobileBottomTabs"
           :key="tab.route"
           :to="tab.route"
-          class="relative flex flex-col items-center justify-center px-0.5 pt-1.5 pb-1 transition-colors active:bg-black/5"
+          class="relative flex flex-col items-center justify-center px-0.5 pt-1.5 pb-1 transition-all active:scale-95"
           :style="isActiveRoute(tab.route)
             ? { color: '#E53935' }
-            : { color: 'var(--color-text-secondary)' }"
+            : { color: 'var(--color-text-tertiary)' }"
         >
-          <!-- ICON -->
+          <!-- MODERN PILL ICON -->
           <div
-            class="mb-0.5 flex items-center justify-center rounded-xl px-2.5 py-0.5 transition-all"
-            :style="isActiveRoute(tab.route) ? { backgroundColor: 'var(--color-accent-light)' } : undefined"
+            class="mb-0.5 flex items-center justify-center rounded-full px-3 py-1 transition-all duration-200"
+            :style="isActiveRoute(tab.route)
+              ? { background: 'linear-gradient(135deg, #E53935 0%, #C62828 100%)', color: '#ffffff', boxShadow: '0 4px 10px rgba(229,57,53,0.32)' }
+              : undefined"
           >
             <!-- Inventaris Gudang -->
             <svg v-if="tab.icon === 'warehouse'" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
@@ -769,18 +771,11 @@
 
           <!-- LABEL -->
           <span
-            class="text-[10px] leading-[1.15] text-center line-clamp-2 tracking-tight"
-            :class="isActiveRoute(tab.route) ? 'font-semibold' : 'font-normal'"
+            class="text-[9.5px] leading-[1.15] text-center line-clamp-1 tracking-tight"
+            :class="isActiveRoute(tab.route) ? 'font-bold' : 'font-medium'"
           >
             {{ tab.label }}
           </span>
-
-          <!-- RED ACTIVE BOTTOM INDICATOR BAR -->
-          <span
-            v-if="isActiveRoute(tab.route)"
-            class="absolute bottom-0 left-1.5 right-1.5 h-[3px] rounded-t-full"
-            style="background-color: #E53935;"
-          />
         </NuxtLink>
       </div>
     </nav>

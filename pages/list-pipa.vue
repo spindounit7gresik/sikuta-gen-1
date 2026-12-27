@@ -138,15 +138,58 @@
     >
       <!-- LEFT: PIPE CARDS GRID -->
       <div
-        class="overflow-y-auto min-h-0"
+        class="overflow-y-auto min-h-0 space-y-4"
         :class="selectedPipe
           ? 'hidden lg:block lg:flex-shrink-0 pr-1'
           : 'flex-1'"
         :style="selectedPipe ? { width: `${leftPaneWidth}%` } : undefined"
       >
+        <!-- GEN-1 SUMMARY KPI STRIP -->
+        <div v-if="!selectedPipe && filteredPipes.length > 0" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
+          <div class="rounded-2xl border p-3.5 surface-card flex items-center gap-3" :style="{ borderColor: 'var(--color-border-primary)', backgroundColor: 'var(--color-surface-elevated)' }">
+            <div class="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0" style="background-color: rgba(15, 23, 42, 0.08); color: #0f172a;">
+              <span class="w-2.5 h-2.5 rounded-full bg-slate-700"></span>
+            </div>
+            <div class="min-w-0">
+              <div class="text-[10px] font-semibold uppercase tracking-wider truncate" :style="{ color: 'var(--color-text-tertiary)' }">Total Tumpukan</div>
+              <div class="text-base sm:text-lg font-extrabold tabular-nums" :style="{ color: 'var(--color-text-primary)' }">{{ filteredPipes.length.toLocaleString('id-ID') }}</div>
+            </div>
+          </div>
+
+          <div class="rounded-2xl border p-3.5 surface-card flex items-center gap-3" :style="{ borderColor: 'var(--color-border-primary)', backgroundColor: 'var(--color-surface-elevated)' }">
+            <div class="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0" style="background-color: rgba(16, 185, 129, 0.12);">
+              <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+            </div>
+            <div class="min-w-0">
+              <div class="text-[10px] font-semibold uppercase tracking-wider truncate" :style="{ color: 'var(--color-text-tertiary)' }">Stok Ready</div>
+              <div class="text-base sm:text-lg font-extrabold tabular-nums text-emerald-600 dark:text-emerald-400">{{ listStats.readyCount.toLocaleString('id-ID') }}</div>
+            </div>
+          </div>
+
+          <div class="rounded-2xl border p-3.5 surface-card flex items-center gap-3" :style="{ borderColor: 'var(--color-border-primary)', backgroundColor: 'var(--color-surface-elevated)' }">
+            <div class="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0" style="background-color: rgba(229, 57, 53, 0.12);">
+              <span class="w-2.5 h-2.5 rounded-full bg-red-500"></span>
+            </div>
+            <div class="min-w-0">
+              <div class="text-[10px] font-semibold uppercase tracking-wider truncate" :style="{ color: 'var(--color-text-tertiary)' }">Total Stok</div>
+              <div class="text-base sm:text-lg font-extrabold tabular-nums" style="color: #E53935;">{{ listStats.totalPcs.toLocaleString('id-ID') }} <span class="text-[10px] font-semibold opacity-75">PC</span></div>
+            </div>
+          </div>
+
+          <div class="rounded-2xl border p-3.5 surface-card flex items-center gap-3" :style="{ borderColor: 'var(--color-border-primary)', backgroundColor: 'var(--color-surface-elevated)' }">
+            <div class="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0" style="background-color: rgba(37, 99, 235, 0.12);">
+              <span class="w-2.5 h-2.5 rounded-full bg-blue-500"></span>
+            </div>
+            <div class="min-w-0">
+              <div class="text-[10px] font-semibold uppercase tracking-wider truncate" :style="{ color: 'var(--color-text-tertiary)' }">Total Tonase</div>
+              <div class="text-base sm:text-lg font-extrabold tabular-nums" :style="{ color: 'var(--color-text-primary)' }">{{ listStats.totalTons }} <span class="text-[10px] font-semibold opacity-75">TON</span></div>
+            </div>
+          </div>
+        </div>
+
         <div
           v-if="filteredPipes.length === 0"
-          class="border rounded-lg p-10 text-center surface-card"
+          class="border rounded-2xl p-10 text-center surface-card"
           :style="{ borderColor: 'var(--color-border-primary)', backgroundColor: 'var(--color-surface-elevated)' }"
         >
           <p class="text-sm font-medium" :style="{ color: 'var(--color-text-primary)' }">
@@ -157,14 +200,14 @@
         <div
           v-else
           class="grid gap-3.5"
-          :style="{ gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))' }"
+          :style="{ gridTemplateColumns: 'repeat(auto-fill, minmax(255px, 1fr))' }"
         >
           <button
             v-for="pipe in filteredPipes"
             :key="pipe.id"
             type="button"
             @click="selectedPipeId = pipe.id"
-            class="w-full text-left border rounded-2xl p-4 sm:p-5 transition-all duration-200 cursor-pointer surface-card hover:-translate-y-0.5 hover:shadow-md active:scale-[0.99] flex flex-col justify-between gap-3.5"
+            class="w-full text-left border rounded-2xl p-4 transition-all duration-200 cursor-pointer surface-card hover:-translate-y-0.5 hover:shadow-lg active:scale-[0.99] flex flex-col justify-between gap-3 relative overflow-hidden"
             :style="selectedPipe?.id === pipe.id
               ? {
                   borderColor: '#E53935',
@@ -176,30 +219,69 @@
                   backgroundColor: 'var(--color-surface-elevated)'
                 }"
           >
-            <div>
-              <div class="flex items-start justify-between gap-2">
-                <div class="text-sm font-bold leading-snug uppercase break-words" :style="{ color: 'var(--color-text-primary)' }">
-                  {{ pipe.name }}
+            <!-- LEFT COLOR STATUS STRIP -->
+            <span
+              class="absolute left-0 top-0 bottom-0 w-1"
+              :style="{ backgroundColor: getPipeAccentColor(pipe) }"
+            />
+
+            <div class="pl-1.5">
+              <div class="flex items-center justify-between gap-2 mb-1.5">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span
+                    class="px-2 py-0.5 rounded-md text-[10px] font-bold tracking-wide"
+                    :style="getGudangBadgeStyle(pipe.gudang)"
+                  >
+                    GD {{ pipe.gudang || 'A' }} • {{ pipe.blok || 'A1' }}
+                  </span>
+                  <span
+                    v-if="pipe.sloc"
+                    class="px-1.5 py-0.5 rounded-md text-[10px] font-mono font-semibold border"
+                    :style="{ backgroundColor: 'var(--color-surface-secondary)', borderColor: 'var(--color-border-primary)', color: 'var(--color-text-secondary)' }"
+                  >
+                    {{ pipe.sloc }}
+                  </span>
                 </div>
+
                 <span
-                  class="px-2 py-0.5 rounded-lg text-[10px] font-bold flex-shrink-0"
-                  :style="{ backgroundColor: 'var(--color-accent-light)', color: 'var(--color-accent-text)' }"
+                  class="px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider flex-shrink-0"
+                  :style="pipe.current_stock > 0
+                    ? { backgroundColor: 'var(--color-success-bg)', color: 'var(--color-success-text)' }
+                    : pipe.current_stock < 0
+                      ? { backgroundColor: 'var(--color-danger-bg)', color: 'var(--color-danger-text)' }
+                      : { backgroundColor: 'var(--color-surface-secondary)', color: 'var(--color-text-tertiary)' }"
                 >
-                  GD {{ pipe.gudang || 'A' }} • {{ pipe.blok || 'A1' }}
+                  {{ pipe.current_stock > 0 ? 'Ready' : pipe.current_stock < 0 ? 'Minus' : 'Kosong' }}
                 </span>
               </div>
-              <div class="text-xs font-mono mt-1 uppercase break-all" :style="{ color: 'var(--color-text-tertiary)' }">
+
+              <div class="text-[13px] font-bold leading-snug uppercase break-words" :style="{ color: 'var(--color-text-primary)' }">
+                {{ pipe.name }}
+              </div>
+              <div class="text-[11px] font-mono mt-1 uppercase break-all" :style="{ color: 'var(--color-text-tertiary)' }">
                 {{ pipe.sku }}
               </div>
             </div>
 
-            <div class="flex items-center justify-between pt-2.5 border-t text-xs tabular-nums" :style="{ borderColor: 'var(--color-border-secondary)' }">
-              <span class="font-bold" :style="{ color: 'var(--color-text-primary)' }">
-                {{ pipe.current_stock }} {{ pipe.unit }}
-              </span>
-              <span class="font-medium" :style="{ color: 'var(--color-text-secondary)' }">
-                {{ formatTonase(pipe) }} KG
-              </span>
+            <!-- MINI CAPACITY PROGRESS + STOCK READOUT -->
+            <div class="pl-1.5 space-y-2 pt-2 border-t" :style="{ borderColor: 'var(--color-border-secondary)' }">
+              <div class="w-full h-1.5 rounded-full overflow-hidden" :style="{ backgroundColor: 'var(--color-surface-tertiary)' }">
+                <div
+                  class="h-full rounded-full transition-all duration-300"
+                  :style="{
+                    width: `${getStockFillPercent(pipe)}%`,
+                    backgroundColor: getPipeAccentColor(pipe)
+                  }"
+                />
+              </div>
+              <div class="flex items-center justify-between text-xs tabular-nums">
+                <span class="font-extrabold text-sm" :style="{ color: pipe.current_stock < 0 ? '#dc2626' : 'var(--color-text-primary)' }">
+                  {{ pipe.current_stock.toLocaleString('id-ID') }} <span class="text-[10px] font-semibold opacity-70">{{ pipe.unit }}</span>
+                </span>
+                <span class="font-mono text-[11px] font-semibold px-2 py-0.5 rounded-md" :style="{ backgroundColor: 'var(--color-surface-secondary)', color: 'var(--color-text-secondary)' }">
+                  {{ formatTonase(pipe) }} KG
+                </span>
+              </div>
             </div>
           </button>
         </div>
@@ -404,6 +486,45 @@ const formatTonase = (item: InventoryItem) => {
     return Number(item.tonase_kg).toFixed(2).replace(/\.00$/, '')
   }
   return (item.current_stock * 63.24).toFixed(2)
+}
+
+const listStats = computed(() => {
+  let readyCount = 0
+  let totalPcs = 0
+  let totalKg = 0
+  for (const p of filteredPipes.value) {
+    const qty = Number(p.current_stock || 0)
+    if (qty > 0) readyCount++
+    totalPcs += qty
+    totalKg += Number(formatTonase(p)) || 0
+  }
+  return {
+    readyCount,
+    totalPcs,
+    totalTons: (totalKg / 1000).toFixed(1)
+  }
+})
+
+const getPipeAccentColor = (pipe: InventoryItem) => {
+  const qty = Number(pipe.current_stock || 0)
+  if (qty < 0) return '#ef4444'
+  if (qty === 0) return '#94a3b8'
+  if (qty >= 100) return '#10b981'
+  return '#2563eb'
+}
+
+const getStockFillPercent = (pipe: InventoryItem) => {
+  const qty = Math.max(0, Number(pipe.current_stock || 0))
+  const max = Number(pipe.max_stock || 0) > 0 ? Number(pipe.max_stock) : 200
+  return Math.min(100, Math.round((qty / max) * 100))
+}
+
+const getGudangBadgeStyle = (gudang?: string) => {
+  const g = (gudang || 'A').toUpperCase()
+  if (g === 'A') return { backgroundColor: 'rgba(229, 57, 53, 0.12)', color: '#dc2626' }
+  if (g === 'B') return { backgroundColor: 'rgba(37, 99, 235, 0.12)', color: '#2563eb' }
+  if (g === 'C') return { backgroundColor: 'rgba(16, 185, 129, 0.12)', color: '#059669' }
+  return { backgroundColor: 'rgba(217, 119, 6, 0.14)', color: '#d97706' }
 }
 
 const formatShortDate = (dateStr?: string) => {
