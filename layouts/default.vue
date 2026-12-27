@@ -776,20 +776,6 @@
             </span>
           </div>
           <NuxtLink
-            to="/cetak-kartu-stok"
-            @click="isMobileDrawerOpen = false"
-            class="flex items-center gap-5 px-5 py-3.5 text-[15px] transition-colors active:bg-black/5"
-            :style="isActiveRoute('/cetak-kartu-stok')
-              ? { backgroundColor: 'var(--color-sidebar-active-bg)', color: 'var(--color-accent-text)', fontWeight: '600' }
-              : { color: 'var(--color-text-primary)' }"
-          >
-            <svg class="w-5 h-5 flex-shrink-0" :style="{ color: isActiveRoute('/cetak-kartu-stok') ? 'var(--color-accent-text)' : 'var(--color-sidebar-icon)' }" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
-            </svg>
-            <span>Cetak Kartu Stok</span>
-          </NuxtLink>
-
-          <NuxtLink
             to="/pengaturan-operator"
             class="px-3 py-1 rounded-full font-bold text-[11px] text-white flex-shrink-0 transition-opacity hover:opacity-90"
             style="background-color: #d97706;"
