@@ -377,18 +377,19 @@
       @done="onDrawerDone"
     />
 
-    <!-- MOBILE FLOATING ACTION BUTTONS (MATCHING SCREENSHOT 3) -->
+    <!-- MOBILE FLOATING ACTION BUTTONS (ABOVE IPHONE SAFE-AREA NAVBAR) -->
     <div
       v-if="!selectedItem"
-      class="md:hidden fixed right-4 bottom-20 z-20 flex flex-col gap-3.5"
+      class="md:hidden fixed right-4 z-20 flex flex-col gap-2.5"
+      style="bottom: calc(5.25rem + env(safe-area-inset-bottom, 0px));"
     >
       <NuxtLink
         to="/inventaris-pergudang"
-        class="w-13 h-13 rounded-full text-white shadow-lg flex items-center justify-center active:scale-95 transition-transform"
-        style="background-color: #E53935;"
+        class="w-11 h-11 rounded-full text-white shadow-lg flex items-center justify-center active:scale-95 transition-transform"
+        style="background: linear-gradient(135deg, #E53935 0%, #C62828 100%);"
         aria-label="Inventaris Pergudang"
       >
-        <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24">
+        <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
           <path d="M4 10v7h3v-7H4zm6 0v7h3v-7h-3zM2 22h19v-3H2v3zm14-12v7h3v-7h-3zm-4.5-9L2 6v2h19V6l-9.5-5z" />
         </svg>
       </NuxtLink>
@@ -397,11 +398,11 @@
         v-if="!isGuest"
         @click="openActionModal('PENERIMAAN')"
         type="button"
-        class="w-13 h-13 rounded-full text-white shadow-lg flex items-center justify-center active:scale-95 transition-transform cursor-pointer"
-        style="background-color: #E53935;"
+        class="w-11 h-11 rounded-full text-white shadow-lg flex items-center justify-center active:scale-95 transition-transform cursor-pointer"
+        style="background: linear-gradient(135deg, #E53935 0%, #C62828 100%);"
         aria-label="Tambah Penerimaan"
       >
-        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
         </svg>
       </button>

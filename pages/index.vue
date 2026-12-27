@@ -577,20 +577,21 @@
       @done="onDrawerDone"
     />
 
-    <!-- MOBILE FLOATING ACTION BUTTONS: STEP 1 (CLOUD, SAVE, CEK STOK ->) -->
+    <!-- MOBILE FLOATING ACTION BUTTONS: STEP 1 (CLOUD, BOOK, CEK STOK -> ABOVE IPHONE SAFE-AREA NAVBAR) -->
     <div
       v-if="!hasCheckedStock"
-      class="md:hidden fixed right-4 bottom-20 z-20 flex flex-col gap-3.5"
+      class="md:hidden fixed right-4 z-20 flex flex-col gap-2.5"
+      style="bottom: calc(5.25rem + env(safe-area-inset-bottom, 0px));"
     >
       <button
         @click="openKartuStokDrive"
         type="button"
-        class="w-13 h-13 rounded-full text-white shadow-lg flex items-center justify-center active:scale-95 transition-transform cursor-pointer"
-        style="background-color: #E53935;"
+        class="w-11 h-11 rounded-full text-white shadow-lg flex items-center justify-center active:scale-95 transition-transform cursor-pointer"
+        style="background: linear-gradient(135deg, #E53935 0%, #C62828 100%);"
         title="Buka Kartu Stok (Google Drive)"
         aria-label="Buka Kartu Stok (Google Drive)"
       >
-        <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24">
+        <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
           <path d="M19.35 10.04A7.49 7.49 0 0012 4C9.11 4 6.6 5.64 5.35 8.04A5.994 5.994 0 000 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96z" />
         </svg>
       </button>
@@ -598,12 +599,12 @@
       <button
         @click="openDataMasterSheet"
         type="button"
-        class="w-13 h-13 rounded-full text-white shadow-lg flex items-center justify-center active:scale-95 transition-transform cursor-pointer"
-        style="background-color: #E53935;"
+        class="w-11 h-11 rounded-full text-white shadow-lg flex items-center justify-center active:scale-95 transition-transform cursor-pointer"
+        style="background: linear-gradient(135deg, #E53935 0%, #C62828 100%);"
         title="Buka Data Master (Google Sheets)"
         aria-label="Buka Data Master (Google Sheets)"
       >
-        <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24">
+        <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
           <path d="M18 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zM6 4h5v8l-2.5-1.5L6 12V4z" />
         </svg>
       </button>
@@ -611,11 +612,11 @@
       <button
         @click="handleCekStok"
         type="button"
-        class="w-13 h-13 rounded-full text-white shadow-lg flex items-center justify-center active:scale-95 transition-transform cursor-pointer"
-        style="background-color: #E53935;"
+        class="w-11 h-11 rounded-full text-white shadow-lg flex items-center justify-center active:scale-95 transition-transform cursor-pointer"
+        style="background: linear-gradient(135deg, #E53935 0%, #C62828 100%);"
         aria-label="Cek Stok"
       >
-        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M14 5l7 7m0 0l-7 7m7-7H3" />
         </svg>
       </button>
@@ -626,8 +627,8 @@
       v-else-if="!selectedPipe && !isGuest"
       @click="openActionModal('PENERIMAAN')"
       type="button"
-      class="md:hidden fixed right-4 bottom-20 z-20 w-13 h-13 rounded-full text-white shadow-lg flex items-center justify-center active:scale-95 transition-transform cursor-pointer"
-      style="background-color: #E53935;"
+      class="md:hidden fixed right-4 z-20 w-12 h-12 rounded-full text-white shadow-lg flex items-center justify-center active:scale-95 transition-transform cursor-pointer"
+      style="background: linear-gradient(135deg, #E53935 0%, #C62828 100%); bottom: calc(5.25rem + env(safe-area-inset-bottom, 0px));"
       aria-label="Penerimaan Baru"
     >
       <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
