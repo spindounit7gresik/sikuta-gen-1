@@ -6,31 +6,24 @@
     >
       <!-- HEADER -->
       <div
-        class="px-5 pb-3.5 border-b flex items-center justify-between gap-3 flex-shrink-0"
+        class="px-5 pb-3.5 border-b flex items-center gap-2.5 flex-shrink-0"
         :style="{
           borderColor: 'var(--color-border-primary)',
           backgroundColor: 'var(--color-surface-elevated)',
           paddingTop: 'calc(0.875rem + env(safe-area-inset-top, 0px))'
         }"
       >
-        <div class="flex items-center gap-2.5 min-w-0">
-          <button
-            @click="$emit('close')"
-            type="button"
-            class="w-8 h-8 rounded-lg flex items-center justify-center cursor-pointer hover:bg-black/5"
-            :style="{ color: 'var(--color-text-secondary)' }"
-          >
-            ✕
-          </button>
-          <h3 class="text-sm sm:text-[15px] font-semibold truncate" :style="{ color: 'var(--color-text-primary)' }">
-            Rekap Muatan Form Muat
-          </h3>
-        </div>
-
-        <div class="flex items-center gap-2 flex-shrink-0">
-          <button type="button" @click="$emit('close')" class="btn-appsheet-cancel">Cancel</button>
-          <button type="button" @click="handleSubmit" class="btn-appsheet-save">Save</button>
-        </div>
+        <button
+          @click="$emit('close')"
+          type="button"
+          class="w-8 h-8 rounded-lg flex items-center justify-center cursor-pointer hover:bg-black/5 flex-shrink-0"
+          :style="{ color: 'var(--color-text-secondary)' }"
+        >
+          ✕
+        </button>
+        <h3 class="text-sm sm:text-[15px] font-semibold" :style="{ color: 'var(--color-text-primary)' }">
+          Rekap Muatan Form Muat
+        </h3>
       </div>
 
       <!-- FORM BODY -->
@@ -243,6 +236,19 @@
           </span>
         </div>
       </form>
+
+      <!-- BOTTOM ACTION BAR -->
+      <div
+        class="px-5 pt-3 border-t flex items-center gap-3 flex-shrink-0"
+        :style="{
+          borderColor: 'var(--color-border-primary)',
+          backgroundColor: 'var(--color-surface-elevated)',
+          paddingBottom: 'calc(0.75rem + env(safe-area-inset-bottom, 0px))'
+        }"
+      >
+        <button type="button" @click="$emit('close')" class="btn-appsheet-cancel flex-1 !py-2.5">Cancel</button>
+        <button type="button" @click="handleSubmit" class="btn-appsheet-save flex-1 !py-2.5">Save</button>
+      </div>
     </div>
   </div>
 </template>

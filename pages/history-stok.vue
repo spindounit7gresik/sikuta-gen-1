@@ -578,36 +578,23 @@
         <!-- ====== MODE 2: EDIT FULL ====== -->
         <template v-else-if="panelMode === 'EDIT_FULL'">
           <div
-            class="px-4 sm:px-5 py-3 border-b flex items-center justify-between gap-2 flex-shrink-0"
+            class="px-4 sm:px-5 py-3 border-b flex items-center gap-2.5 flex-shrink-0"
             :style="{ borderColor: 'var(--color-border-primary)' }"
           >
-            <div class="flex items-center gap-2 min-w-0">
-              <button
-                type="button"
-                @click="panelMode = 'DETAIL'"
-                class="w-8 h-8 rounded-lg flex items-center justify-center cursor-pointer hover:bg-black/5 flex-shrink-0"
-                :style="{ color: 'var(--color-text-primary)' }"
-                title="Kembali"
-              >
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
-                </svg>
-              </button>
-              <span class="text-sm sm:text-base font-semibold truncate" :style="{ color: 'var(--color-text-primary)' }">
-                Rekap Muatan Form Muat Full
-              </span>
-            </div>
-            <div class="flex items-center gap-2 flex-shrink-0">
-              <button type="button" @click="panelMode = 'DETAIL'" class="btn-appsheet-cancel">Cancel</button>
-              <button
-                type="button"
-                @click="submitEditFull"
-                :disabled="isSaving"
-                class="btn-appsheet-save disabled:opacity-60"
-              >
-                {{ isSaving ? 'Menyimpan...' : 'Save' }}
-              </button>
-            </div>
+            <button
+              type="button"
+              @click="panelMode = 'DETAIL'"
+              class="w-8 h-8 rounded-lg flex items-center justify-center cursor-pointer hover:bg-black/5 flex-shrink-0"
+              :style="{ color: 'var(--color-text-primary)' }"
+              title="Kembali"
+            >
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+              </svg>
+            </button>
+            <span class="text-sm sm:text-base font-semibold" :style="{ color: 'var(--color-text-primary)' }">
+              Rekap Muatan Form Muat Full
+            </span>
           </div>
 
           <div class="flex-1 overflow-y-auto p-5 space-y-4 text-sm">
@@ -817,6 +804,22 @@
                 <option v-for="b in ALL_BLOKS" :key="b" :value="b">{{ b }}</option>
               </select>
             </div>
+          </div>
+
+          <!-- BOTTOM ACTION BAR -->
+          <div
+            class="px-5 py-3 border-t flex items-center gap-3 flex-shrink-0"
+            :style="{ borderColor: 'var(--color-border-primary)', backgroundColor: 'var(--color-surface-elevated)' }"
+          >
+            <button type="button" @click="panelMode = 'DETAIL'" class="btn-appsheet-cancel flex-1 !py-2.5">Cancel</button>
+            <button
+              type="button"
+              @click="submitEditFull"
+              :disabled="isSaving"
+              class="btn-appsheet-save flex-1 !py-2.5 disabled:opacity-60"
+            >
+              {{ isSaving ? 'Menyimpan...' : 'Save' }}
+            </button>
           </div>
         </template>
 
