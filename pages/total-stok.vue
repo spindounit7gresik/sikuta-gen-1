@@ -109,7 +109,7 @@
 
       <div class="flex items-center gap-1.5 overflow-x-auto">
         <button
-          v-for="st in [{ v: 'IN_STOCK', l: 'Ada Stok (> 0)' }, { v: 'ALL', l: 'Semua' }, { v: 'EMPTY', l: 'Kosong (0)' }]"
+          v-for="st in [{ v: 'ALL', l: 'Semua Stok' }, { v: 'IN_STOCK', l: 'Ada Stok (> 0)' }, { v: 'EMPTY', l: 'Kosong / Minus (≤ 0)' }]"
           :key="st.v"
           type="button"
           @click="stockStatusFilter = st.v"
@@ -410,7 +410,7 @@ const { showSuccess, showError } = useToast()
 
 const searchQuery = ref('')
 const selectedGudang = ref('ALL')
-const stockStatusFilter = ref('IN_STOCK')
+const stockStatusFilter = ref('ALL')
 const selectedItemId = ref<string | null>(null)
 const toastMessage = ref('')
 

@@ -90,7 +90,7 @@
       :style="{ backgroundColor: 'var(--color-surface-secondary)', borderColor: 'var(--color-border-secondary)' }"
     >
       <button
-        v-for="st in [{ v: 'IN_STOCK', l: 'Ada Stok (> 0)' }, { v: 'ALL', l: 'Semua' }, { v: 'EMPTY', l: 'Kosong (0)' }]"
+        v-for="st in [{ v: 'ALL', l: 'Semua Stok' }, { v: 'IN_STOCK', l: 'Ada Stok (> 0)' }, { v: 'EMPTY', l: 'Kosong / Minus (≤ 0)' }]"
         :key="st.v"
         type="button"
         @click="stockStatusFilter = st.v"
@@ -429,7 +429,7 @@ const { activeOperator } = useOperator()
 const selectedGd = ref<GdOption | null>(null)
 const selectedPipeId = ref<string | null>(null)
 const searchQuery = ref('')
-const stockStatusFilter = ref('IN_STOCK')
+const stockStatusFilter = ref('ALL')
 const selectedBlokFilter = ref('ALL')
 const toastMessage = ref('')
 

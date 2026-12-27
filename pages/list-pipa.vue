@@ -348,7 +348,7 @@ const { activeOperator } = useOperator()
 const searchQuery = ref('')
 const selectedType = ref('Semua')
 const selectedGudang = ref('ALL')
-const onlyInStock = ref(true)
+const onlyInStock = ref(false)
 const selectedPipeId = ref<string | null>(null)
 const toastMessage = ref('')
 
