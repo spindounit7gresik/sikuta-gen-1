@@ -103,6 +103,9 @@ function doPost(e) {
     if (action === 'OPNAME') {
       return jsonOut_({ ok: true, action: action, result: handleOpnameDirect_(data) });
     }
+    if (action === 'ADD_PRODUCT') {
+      return jsonOut_({ ok: true, action: action, result: handleAddProduct_(data) });
+    }
 
     return jsonOut_({ ok: true, action: action, result: handleTransaction_(data) });
   } catch (err) {
@@ -760,6 +763,35 @@ function backupCustomerBaruJikaBelumAda_(namaCustomer) {
     custSheet.appendRow([Utilities.getUuid().slice(0, 8), String(namaCustomer).trim()]);
   } catch (err) {
     Logger.log('Backup customer notice: ' + err);
+  }
+}
+
+function handleAddProduct_(data) {
+  try {
+    const masterSs = SpreadsheetApp.openById(CONFIG.MASTER_SPREADSHEET_ID);
+    const sheet = masterSs.getSheetByName(CONFIG.SHEET_DATA_PRODUK);
+    if (!sheet) return 'SHEET_NOT_FOUND';
+    const kode = String(data.kode_produk || '').trim().toUpperCase();
+    if (!kode) return 'EMPTY_CODE';
+    const vals = sheet.getDataRange().getValues();
+    for (let i = 1; i < vals.length; i++) {
+      if (String(vals[i][0] || '').trim().toUpperCase() === kode) {
+        return 'ALREADY_EXISTS';
+      }
+    }
+    sheet.appendRow([
+      kode,
+      String(data.jenis || '').trim(),
+      String(data.deskripsi || '').trim(),
+      String(data.ukuran || '').trim(),
+      String(data.class || '').trim(),
+      String(data.pengerjaan || '').trim(),
+      String(data.nama_mudah || '').trim()
+    ]);
+    return 'ADDED_PRODUCT:' + kode;
+  } catch (err) {
+    Logger.log('handleAddProduct_ notice: ' + err);
+    return 'ERROR:' + String(err);
   }
 }
 

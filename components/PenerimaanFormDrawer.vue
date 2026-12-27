@@ -136,7 +136,7 @@
               Kode Material<span style="color: #E53935;">*</span>
             </label>
 
-            <div v-if="!isNewMaterialMode" class="relative">
+            <div class="relative">
               <input
                 v-model="matQuery"
                 type="text"
@@ -156,16 +156,16 @@
               </button>
             </div>
 
-            <!-- DROPDOWN KODE MATERIAL (SCREENSHOT 4: "✏️ New" + LIST) -->
+            <!-- DROPDOWN KODE MATERIAL (SCREENSHOT 1: "✎ New" + LIST) -->
             <div
-              v-if="showMatDropdown && !isNewMaterialMode"
+              v-if="showMatDropdown"
               class="mt-1 max-h-64 overflow-y-auto rounded-xl border shadow-xl z-30 divide-y"
               :style="{
                 backgroundColor: 'var(--color-surface-elevated)',
                 borderColor: 'var(--color-border-primary)'
               }"
             >
-              <!-- ✏️ New button matching Screenshot 4 -->
+              <!-- ✎ New button opens DATA Produk Form (Gambar 2) -->
               <button
                 type="button"
                 @click="activateNewMaterialMode"
@@ -173,7 +173,7 @@
                 style="color: #E53935;"
               >
                 <span>✎</span>
-                <span>New (Tambah Kode Material Baru)</span>
+                <span>New</span>
               </button>
 
               <button
@@ -198,53 +198,26 @@
               </div>
             </div>
 
-            <!-- Selected pill summary -->
-            <div
-              v-if="form.sku && !isNewMaterialMode"
-              class="mt-2 px-3 py-1.5 rounded-lg border text-xs flex items-center justify-between gap-2"
-              :style="{ backgroundColor: 'var(--color-surface-secondary)', borderColor: 'var(--color-border-primary)' }"
-            >
-              <span class="font-semibold truncate" :style="{ color: 'var(--color-text-primary)' }">
-                {{ form.name }} <span class="font-mono opacity-75">({{ form.sku }})</span>
-              </span>
-              <button
-                type="button"
-                @click="clearSelectedMaterial"
-                class="text-xs font-bold px-1.5 cursor-pointer"
-                style="color: #E53935;"
-              >
-                ✕
-              </button>
-            </div>
-          </div>
-
-          <!-- INLINE NEW MATERIAL FORM (WHEN "✎ New" IS CLICKED) -->
+          <!-- Selected pill summary -->
           <div
-            v-if="isNewMaterialMode"
-            class="p-4 rounded-xl border space-y-3"
+            v-if="form.sku"
+            class="mt-2 px-3 py-1.5 rounded-lg border text-xs flex items-center justify-between gap-2"
             :style="{ backgroundColor: 'var(--color-surface-secondary)', borderColor: 'var(--color-border-primary)' }"
           >
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-bold" style="color: #E53935;">✎ Kode Material Baru</span>
-              <button
-                type="button"
-                @click="isNewMaterialMode = false"
-                class="text-xs underline cursor-pointer"
-                :style="{ color: 'var(--color-text-secondary)' }"
-              >
-                Pilih dari daftar
-              </button>
-            </div>
-            <div>
-              <label class="block text-[11px] mb-1" :style="{ color: 'var(--color-text-tertiary)' }">Kode Produk / SKU*</label>
-              <input v-model="form.sku" type="text" placeholder="Contoh: G1B03NBC0600-06000" class="appsheet-input font-mono" />
-            </div>
-            <div>
-              <label class="block text-[11px] mb-1" :style="{ color: 'var(--color-text-tertiary)' }">Nama Mudah / Jenis &amp; Ukuran*</label>
-              <input v-model="form.name" type="text" placeholder='Contoh: PIPA GALVA NON-DRAT 8" MEDIUM' class="appsheet-input" />
-            </div>
+            <span class="font-semibold truncate" :style="{ color: 'var(--color-text-primary)' }">
+              {{ form.name }} <span class="font-mono opacity-75">({{ form.sku }})</span>
+            </span>
+            <button
+              type="button"
+              @click="clearSelectedMaterial"
+              class="text-xs font-bold px-1.5 cursor-pointer"
+              style="color: #E53935;"
+            >
+              ✕
+            </button>
           </div>
         </div>
+      </div>
 
         <!-- 4. MASUK* (STEPPER - / +) -->
         <div>
@@ -408,6 +381,135 @@
         </div>
       </form>
     </div>
+
+    <!-- DATA PRODUK FORM SLIDE-OVER (GAMBAR 2 - APPSHEET STYLE) -->
+    <div
+      v-if="isNewMaterialMode"
+      class="fixed inset-0 z-[60] flex justify-end backdrop-blur-xs"
+      :style="{ backgroundColor: 'var(--color-surface-overlay)' }"
+      @click.self="!isSavingProduct && (isNewMaterialMode = false)"
+    >
+      <div
+        class="w-full max-w-xl h-full border-l flex flex-col shadow-2xl overflow-hidden"
+        :style="{ backgroundColor: 'var(--color-surface-elevated)', borderColor: 'var(--color-border-primary)' }"
+      >
+        <div
+          class="px-5 py-3.5 border-b flex items-center justify-between gap-3 flex-shrink-0"
+          :style="{ borderColor: 'var(--color-border-primary)', backgroundColor: 'var(--color-surface-elevated)' }"
+        >
+          <div class="flex items-center gap-2.5 min-w-0">
+            <button
+              type="button"
+              :disabled="isSavingProduct"
+              @click="isNewMaterialMode = false"
+              class="w-8 h-8 rounded-lg flex items-center justify-center cursor-pointer hover:bg-black/5"
+              :style="{ color: 'var(--color-text-secondary)' }"
+            >
+              ✕
+            </button>
+            <h3 class="text-sm sm:text-[15px] font-semibold truncate" :style="{ color: 'var(--color-text-primary)' }">
+              DATA Produk Form
+            </h3>
+          </div>
+
+          <div class="flex items-center gap-2 flex-shrink-0">
+            <button
+              type="button"
+              :disabled="isSavingProduct"
+              @click="isNewMaterialMode = false"
+              class="btn-appsheet-cancel disabled:opacity-50"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              :disabled="isSavingProduct"
+              @click="saveNewMasterProduct"
+              class="btn-appsheet-save disabled:opacity-60"
+            >
+              {{ isSavingProduct ? 'Menyimpan...' : 'Save' }}
+            </button>
+          </div>
+        </div>
+
+        <form @submit.prevent="saveNewMasterProduct" class="flex-1 overflow-y-auto p-5 sm:p-6 space-y-5 text-xs sm:text-sm">
+          <!-- 1. Kode Produk* -->
+          <div>
+            <label class="block text-xs font-medium mb-1.5" :style="{ color: 'var(--color-text-secondary)' }">
+              Kode Produk<span style="color: #E53935;">*</span>
+            </label>
+            <input
+              v-model="newProdForm.kodeProduk"
+              type="text"
+              required
+              placeholder="Contoh: G1B03NBC0600-06000"
+              class="appsheet-input font-mono uppercase"
+            />
+          </div>
+
+          <!-- 2. Jenis* -->
+          <div>
+            <label class="block text-xs font-medium mb-1.5" :style="{ color: 'var(--color-text-secondary)' }">
+              Jenis<span style="color: #E53935;">*</span>
+            </label>
+            <select v-model="newProdForm.jenis" required class="appsheet-input">
+              <option value="">-- Pilih Jenis Pipa --</option>
+              <option v-for="j in jenisOptions" :key="j" :value="j">{{ j }}</option>
+            </select>
+          </div>
+
+          <!-- 3. Deskripsi* -->
+          <div>
+            <label class="block text-xs font-medium mb-1.5" :style="{ color: 'var(--color-text-secondary)' }">
+              Deskripsi<span style="color: #E53935;">*</span>
+            </label>
+            <input
+              v-model="newProdForm.deskripsi"
+              type="text"
+              required
+              placeholder='Contoh: PGB GLV EFB MP 8" 219,1x6,00x6000'
+              class="appsheet-input"
+            />
+          </div>
+
+          <!-- 4. Ukuran* -->
+          <div>
+            <label class="block text-xs font-medium mb-1.5" :style="{ color: 'var(--color-text-secondary)' }">
+              Ukuran<span style="color: #E53935;">*</span>
+            </label>
+            <input
+              v-model="newProdForm.ukuran"
+              type="text"
+              required
+              placeholder='Contoh: 4" atau 2-1/2"'
+              class="appsheet-input"
+            />
+          </div>
+
+          <!-- 5. Class* -->
+          <div>
+            <label class="block text-xs font-medium mb-1.5" :style="{ color: 'var(--color-text-secondary)' }">
+              Class<span style="color: #E53935;">*</span>
+            </label>
+            <select v-model="newProdForm.kelas" required class="appsheet-input">
+              <option value="">-- Pilih Class --</option>
+              <option v-for="c in classOptions" :key="c" :value="c">{{ c }}</option>
+            </select>
+          </div>
+
+          <!-- 6. Pengerjaan* -->
+          <div>
+            <label class="block text-xs font-medium mb-1.5" :style="{ color: 'var(--color-text-secondary)' }">
+              Pengerjaan<span style="color: #E53935;">*</span>
+            </label>
+            <select v-model="newProdForm.pengerjaan" required class="appsheet-input">
+              <option value="">-- Pilih Pengerjaan --</option>
+              <option v-for="p in pengerjaanOptions" :key="p" :value="p">{{ p }}</option>
+            </select>
+          </div>
+        </form>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -449,7 +551,7 @@ const {
   addCustomCustomer,
   addCustomProduct
 } = useMasterData()
-const { showError } = useToast()
+const { showSuccess, showError } = useToast()
 
 onMounted(() => {
   loadMasterData()
@@ -512,6 +614,43 @@ const selectKeterangan = (val: string, isNew: boolean) => {
 const matQuery = ref('')
 const showMatDropdown = ref(false)
 const isNewMaterialMode = ref(false)
+const isSavingProduct = ref(false)
+
+const newProdForm = ref({
+  kodeProduk: '',
+  jenis: '',
+  deskripsi: '',
+  ukuran: '',
+  kelas: '',
+  pengerjaan: ''
+})
+
+const jenisOptions = computed(() => {
+  const base = ['PIPA HITAM', 'PIPA HITAM GRADE B', 'PIPA HITAM BAHAN', 'PIPA GALVA NON-DRAT', 'PIPA GALVA DRAT', 'PIPA SPIRAL VARNISH', 'PIPA SPIRAL GALVA', 'PIPA KOTAK GI S', 'TIANG LISTRIK']
+  const set = new Set<string>(base)
+  for (const p of masterProducts.value) {
+    if (p.jenis && p.jenis.trim()) set.add(p.jenis.trim().toUpperCase())
+  }
+  return Array.from(set).sort()
+})
+
+const classOptions = computed(() => {
+  const base = ['MEDIUM', 'SCH-40', 'SCH-80', 'LGH', 'TEBAL', 'BS-A', 'BS-B']
+  const set = new Set<string>(base)
+  for (const p of masterProducts.value) {
+    if (p.kelas && p.kelas.trim()) set.add(p.kelas.trim().toUpperCase())
+  }
+  return Array.from(set).sort()
+})
+
+const pengerjaanOptions = computed(() => {
+  const base = ['FG', 'WIP', 'BAHAN', 'NON-DRAT', 'DRAT', 'VARNISH', 'GALVA']
+  const set = new Set<string>(base)
+  for (const p of masterProducts.value) {
+    if (p.pengerjaan && p.pengerjaan.trim()) set.add(p.pengerjaan.trim().toUpperCase())
+  }
+  return Array.from(set).sort()
+})
 
 const filteredProducts = computed(() => {
   const q = matQuery.value.trim().toLowerCase()
@@ -538,10 +677,47 @@ const clearSelectedMaterial = () => {
 }
 
 const activateNewMaterialMode = () => {
-  isNewMaterialMode.value = true
+  newProdForm.value = {
+    kodeProduk: '',
+    jenis: '',
+    deskripsi: '',
+    ukuran: '',
+    kelas: '',
+    pengerjaan: ''
+  }
   showMatDropdown.value = false
-  form.value.sku = ''
-  form.value.name = ''
+  isNewMaterialMode.value = true
+}
+
+const saveNewMasterProduct = async () => {
+  const f = newProdForm.value
+  if (!f.kodeProduk.trim() || !f.jenis || !f.deskripsi.trim() || !f.ukuran.trim() || !f.kelas || !f.pengerjaan) {
+    showError('Semua kolom bertanda * pada DATA Produk Form wajib diisi!')
+    return
+  }
+  isSavingProduct.value = true
+  try {
+    const res = await $fetch<{ ok: boolean; product: MasterProduct }>('/api/master/product', {
+      method: 'POST',
+      body: {
+        kodeProduk: f.kodeProduk.trim().toUpperCase(),
+        jenis: f.jenis,
+        deskripsi: f.deskripsi.trim(),
+        ukuran: f.ukuran.trim(),
+        kelas: f.kelas,
+        pengerjaan: f.pengerjaan
+      }
+    })
+    const created = res.product
+    addCustomProduct(created)
+    selectMasterProduct(created)
+    isNewMaterialMode.value = false
+    showSuccess(`Kode Produk ${created.kodeProduk} berhasil ditambahkan!`)
+  } catch (err: any) {
+    showError(err?.data?.statusMessage || err?.message || 'Gagal menyimpan DATA Produk baru.')
+  } finally {
+    isSavingProduct.value = false
+  }
 }
 
 const previewUrl = ref<string | null>(null)
@@ -575,21 +751,6 @@ const handleSubmit = () => {
   }
 
   addCustomCustomer(finalNotes)
-
-  if (!props.item && isNewMaterialMode.value) {
-    const skuClean = form.value.sku.trim().toUpperCase()
-    const nameClean = form.value.name.trim().toUpperCase()
-    addCustomProduct({
-      kodeProduk: skuClean,
-      namaMudah: `${nameClean} ${skuClean}`,
-      jenis: nameClean,
-      deskripsi: nameClean,
-      ukuran: '-',
-      kelas: 'MEDIUM',
-      pengerjaan: 'FG',
-      diameter: '-'
-    })
-  }
 
   emit('submit', {
     sku: props.item ? props.item.sku : form.value.sku.trim(),
