@@ -549,7 +549,8 @@ export async function fullResetAndSyncFromSikutaSheets(sql: any) {
  * Uses Google gviz `select * order by A desc limit 250` on Rekap Muatan (~25 KB instead of 2.8 MB)
  * so Cloudflare Pages Worker CPU stays < 5ms and never hits Error 1102 CPU limits.
  */
-export async function syncDeltaFromSikutaSheets(sql: any) {
+export async function syncDeltaFromSikutaSheets(sql: any, options: { forceStok?: boolean } = {}) {
+  const forceStok = Boolean(options?.forceStok)
   const [muatanCsv] = await Promise.all([
     fetchGvizCsv(TX_SHEET_ID, 'Rekap Muatan', 'select * order by A desc limit 40')
   ])
@@ -659,8 +660,8 @@ export async function syncDeltaFromSikutaSheets(sql: any) {
     }
   }
 
-  // Short-circuit: if no new or deleted rows came from AppSheet/Sheets, skip heavy Status Stok & Opname upserts completely!
-  if (addedMuatan === 0 && deletedMuatan === 0) {
+  // Short-circuit: if not forced and no new or deleted rows came from AppSheet/Sheets, skip heavy Status Stok & Opname upserts!
+  if (!forceStok && addedMuatan === 0 && deletedMuatan === 0) {
     return {
       addedMuatan: 0,
       deletedMuatan: 0,

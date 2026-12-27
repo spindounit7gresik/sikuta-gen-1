@@ -167,7 +167,11 @@ export const useWarehouse = () => {
           addedMuatan: number
           deletedMuatan: number
           totalMuatan: number
-        }>('/api/sync/sheets', { method: 'POST' })
+          updatedStok?: number
+        }>('/api/sync/sheets', {
+          method: 'POST',
+          body: { forceStok: !silent }
+        })
 
         lastSheetsSyncTs = Date.now()
         await initStore(true, true)
