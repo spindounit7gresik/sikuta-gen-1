@@ -155,7 +155,7 @@ function handleTransaction_(data) {
     });
 
     const inRow = appendRekapMuatan_(txSs, {
-      id: '',
+      id: String(data.id_in || '').trim(),
       tanggal: tanggal,
       keterangan: 'Dari gudang ' + gudangAsal + ' blok ' + blokAsal,
       masuk: qty,

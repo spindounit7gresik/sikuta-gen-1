@@ -59,6 +59,7 @@ export default defineEventHandler(async (event) => {
     const singleTransferPayload = {
       action: 'TRANSACTION',
       id: idOut,
+      id_in: idIn,
       transaction_type: 'TRANSFER',
       kode_material: sku,
       gudang_asal: asalGudang,
