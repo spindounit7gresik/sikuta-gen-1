@@ -178,8 +178,8 @@
                       class="w-4 h-4 accent-red-600 cursor-pointer align-middle"
                     />
                   </td>
-                  <td class="py-3 px-4 font-mono font-medium max-w-[220px] truncate" :style="{ color: 'var(--color-text-primary)' }" :title="getFullMaterialTitle(trx)">
-                    {{ getMaterialLabel(trx) }}
+                  <td class="py-3 px-4 font-medium max-w-[260px] truncate" :style="{ color: 'var(--color-text-primary)' }" :title="getFullMaterialTitle(trx)">
+                    {{ getFullMaterialTitle(trx) }}
                   </td>
                   <td class="py-3 px-4">
                     <StockDeltaBadge :type="trx.transaction_type" :value="getQtyValue(trx)" />
