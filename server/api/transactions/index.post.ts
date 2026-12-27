@@ -54,43 +54,29 @@ export default defineEventHandler(async (event) => {
     const ketOut = `Ke gudang ${tujuanGudang} blok ${tujuanBlok}`
     const ketIn = `Dari gudang ${asalGudang} blok ${asalBlok}`
 
-    const sheetsPayloads = [
-      {
-        action: 'TRANSACTION',
-        id: idOut,
-        transaction_type: 'OUT',
-        kode_material: sku,
-        gudang: asalGudang,
-        blok: asalBlok,
-        sloc: asalSloc,
-        quantity: qty,
-        reference_number: body.reference_number || '-',
-        transaction_date: tanggalStr,
-        timestamp_auto: nowStr,
-        tanggal_potong: tanggalPotong,
-        notes: ketOut,
-        created_by: body.created_by || ''
-      },
-      {
-        action: 'TRANSACTION',
-        id: idIn,
-        transaction_type: 'IN',
-        kode_material: sku,
-        gudang: tujuanGudang,
-        blok: tujuanBlok,
-        sloc: tujuanSloc,
-        quantity: qty,
-        reference_number: body.reference_number || '-',
-        transaction_date: tanggalStr,
-        timestamp_auto: nowStr,
-        tanggal_potong: tanggalPotong,
-        notes: ketIn,
-        created_by: body.created_by || ''
-      }
-    ]
+    // Send 1 single TRANSFER webhook -> Apps Script's built-in TRANSFER_DUAL writes BOTH OUT & IN rows
+    // in one fast execution (~3s) and updates both Kartu Stok & Rekap Opname without timeout!
+    const singleTransferPayload = {
+      action: 'TRANSACTION',
+      id: idOut,
+      transaction_type: 'TRANSFER',
+      kode_material: sku,
+      gudang_asal: asalGudang,
+      blok_asal: asalBlok,
+      gudang: tujuanGudang,
+      blok: tujuanBlok,
+      sloc: tujuanSloc,
+      quantity: qty,
+      reference_number: body.reference_number || '-',
+      transaction_date: tanggalStr,
+      timestamp_auto: nowStr,
+      tanggal_potong: tanggalPotong,
+      notes: ketOut,
+      created_by: body.created_by || ''
+    }
 
     if (!sql) {
-      forwardSequenceToAppsScript(event, sheetsPayloads)
+      forwardToAppsScript(event, singleTransferPayload)
       return { skipped: true }
     }
 
@@ -135,8 +121,7 @@ export default defineEventHandler(async (event) => {
         `
       ])
 
-      // Sequence OUT then IN in background via waitUntil -> instant UI + zero Apps Script lock collision!
-      forwardSequenceToAppsScript(event, sheetsPayloads)
+      forwardToAppsScript(event, singleTransferPayload)
       return { transaction: outRows[0], pairedIn: inRows[0] }
     } catch (err: any) {
       console.error('Neon transfer pair error:', err)
