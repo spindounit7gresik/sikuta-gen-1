@@ -13,11 +13,11 @@
 @layer base {
   :root {
     /* Surface / Background */
-    --color-surface-primary: #f1f5f9;
+    --color-surface-primary: #f5f7fb;
     --color-surface-secondary: #f8fafc;
-    --color-surface-tertiary: #e2e8f0;
+    --color-surface-tertiary: #e6ebf2;
     --color-surface-elevated: #ffffff;
-    --color-surface-overlay: rgba(15, 23, 42, 0.55);
+    --color-surface-overlay: rgba(15, 23, 42, 0.45);
 
     /* Text */
     --color-text-primary: #0f172a;
@@ -68,19 +68,21 @@
     --color-table-row-hover: rgba(229, 57, 53, 0.045);
     --color-table-divider: #eef2f6;
 
-    /* Desktop Dark Industrial Sidebar */
-    --color-desktop-sidebar-bg: #0f172a;
-    --color-desktop-sidebar-border: #1e293b;
-    --color-desktop-sidebar-text: #cbd5e1;
-    --color-desktop-sidebar-icon: #94a3b8;
-    --color-desktop-sidebar-hover: rgba(255, 255, 255, 0.06);
-    --color-desktop-sidebar-active-bg: linear-gradient(135deg, rgba(229, 57, 53, 0.22) 0%, rgba(229, 57, 53, 0.10) 100%);
-    --color-desktop-sidebar-active-text: #fca5a5;
+    /* Desktop Sidebar (Crisp Airy Light in Light Mode) */
+    --color-desktop-sidebar-bg: #ffffff;
+    --color-desktop-sidebar-border: #e5e9f2;
+    --color-desktop-sidebar-text: #334155;
+    --color-desktop-sidebar-icon: #64748b;
+    --color-desktop-sidebar-hover: #f1f5f9;
+    --color-desktop-sidebar-active-bg: linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%);
+    --color-desktop-sidebar-active-text: #b91c1c;
+    --color-desktop-sidebar-active-icon: #dc2626;
+    --color-desktop-sidebar-active-border: rgba(229, 57, 53, 0.25);
 
     /* Card */
     --color-card-bg: #ffffff;
-    --color-card-border: #e2e8f0;
-    --color-card-shadow: 0 4px 16px -4px rgba(15, 23, 42, 0.07), 0 1px 3px 0 rgba(15, 23, 42, 0.04);
+    --color-card-border: #e5e9f2;
+    --color-card-shadow: 0 8px 24px -8px rgba(15, 23, 42, 0.07), 0 1px 3px 0 rgba(15, 23, 42, 0.04);
 
     /* Input */
     --color-input-bg: #ffffff;
@@ -165,7 +167,9 @@
     --color-desktop-sidebar-icon: #64748b;
     --color-desktop-sidebar-hover: rgba(255, 255, 255, 0.06);
     --color-desktop-sidebar-active-bg: linear-gradient(135deg, rgba(239, 68, 68, 0.24) 0%, rgba(239, 68, 68, 0.10) 100%);
-    --color-desktop-sidebar-active-text: #fca5a5;
+    --color-desktop-sidebar-active-text: #ffffff;
+    --color-desktop-sidebar-active-icon: #f87171;
+    --color-desktop-sidebar-active-border: rgba(239, 68, 68, 0.34);
 
     /* Card */
     --color-card-bg: #1e293b;

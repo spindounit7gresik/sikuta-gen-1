@@ -159,20 +159,41 @@
     <!-- STEP 1 BODY: FRIENDLY GREETING + KPI SUMMARY + FORM PILIH GUDANG & BLOK -->
     <div v-if="!hasCheckedStock" class="flex-1 overflow-y-auto p-4 md:p-6 lg:p-8">
       <div class="max-w-2xl mx-auto space-y-5">
-        <!-- MODERN HERO BANNER & QUICK STATS -->
+        <!-- MODERN HERO BANNER & QUICK STATS (ADAPTIVE LIGHT & DARK) -->
         <div
-          class="rounded-2xl p-5 sm:p-6 shadow-lg relative overflow-hidden flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-white"
-          style="background: linear-gradient(135deg, #0f172a 0%, #1e293b 58%, #7f1d1d 100%);"
+          class="rounded-2xl p-5 sm:p-6 relative overflow-hidden flex flex-col sm:flex-row sm:items-center justify-between gap-4 border"
+          :style="isDark
+            ? {
+                background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 58%, #7f1d1d 100%)',
+                borderColor: 'rgba(255,255,255,0.08)',
+                boxShadow: '0 10px 28px -8px rgba(0, 0, 0, 0.45)'
+              }
+            : {
+                background: 'linear-gradient(135deg, #ffffff 0%, #fff7f7 58%, #fee2e2 100%)',
+                borderColor: '#fecaca',
+                boxShadow: '0 10px 28px -10px rgba(229, 57, 53, 0.14), 0 1px 3px rgba(15, 23, 42, 0.04)'
+              }"
         >
           <div class="relative z-10">
-            <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-white/10 text-red-200 border border-white/15">
-              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+            <div
+              class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border"
+              :style="isDark
+                ? { backgroundColor: 'rgba(255,255,255,0.1)', color: '#fecaca', borderColor: 'rgba(255,255,255,0.15)' }
+                : { backgroundColor: '#ffffff', color: '#dc2626', borderColor: '#fecaca' }"
+            >
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
               <span>Plant 7 Gresik • {{ todayLabel }}</span>
             </div>
-            <h3 class="text-lg sm:text-xl font-extrabold mt-2 tracking-tight text-white">
+            <h3
+              class="text-lg sm:text-xl font-extrabold mt-2 tracking-tight"
+              :style="{ color: isDark ? '#ffffff' : '#0f172a' }"
+            >
               Halo, {{ activeOperator || 'Dendi Setiawan' }}
             </h3>
-            <p class="text-xs mt-1 text-slate-300">
+            <p
+              class="text-xs mt-1"
+              :style="{ color: isDark ? '#cbd5e1' : '#475569' }"
+            >
               Pilih Gudang &amp; Blok di bawah untuk mengecek atau memperbarui stok pipa secara realtime.
             </p>
           </div>
@@ -180,33 +201,42 @@
           <div class="grid grid-cols-3 gap-2 sm:gap-2.5 flex-shrink-0 relative z-10">
             <NuxtLink
               to="/list-pipa"
-              class="px-3 py-2.5 rounded-xl border border-white/15 bg-white/10 backdrop-blur-xs text-center transition-all hover:bg-white/15 hover:-translate-y-0.5"
+              class="px-3 py-2.5 rounded-xl border text-center transition-all hover:-translate-y-0.5"
+              :style="isDark
+                ? { backgroundColor: 'rgba(255,255,255,0.1)', borderColor: 'rgba(255,255,255,0.15)' }
+                : { backgroundColor: 'rgba(255,255,255,0.9)', borderColor: '#e2e8f0', boxShadow: '0 2px 8px rgba(15,23,42,0.04)' }"
             >
-              <div class="text-base sm:text-lg font-extrabold tabular-nums text-white">
+              <div class="text-base sm:text-lg font-extrabold tabular-nums" :style="{ color: isDark ? '#ffffff' : '#0f172a' }">
                 {{ activeStacksCount }}
               </div>
-              <div class="text-[10px] font-medium text-slate-300">Tumpukan Aktif</div>
+              <div class="text-[10px] font-medium" :style="{ color: isDark ? '#cbd5e1' : '#64748b' }">Tumpukan Aktif</div>
             </NuxtLink>
 
             <NuxtLink
               to="/total-stok"
-              class="px-3 py-2.5 rounded-xl border border-red-400/30 bg-red-500/20 backdrop-blur-xs text-center transition-all hover:bg-red-500/30 hover:-translate-y-0.5"
+              class="px-3 py-2.5 rounded-xl border text-center transition-all hover:-translate-y-0.5"
+              :style="isDark
+                ? { backgroundColor: 'rgba(239,68,68,0.2)', borderColor: 'rgba(248,113,113,0.35)' }
+                : { backgroundColor: '#fef2f2', borderColor: '#fecaca', boxShadow: '0 2px 8px rgba(229,57,53,0.08)' }"
             >
-              <div class="text-base sm:text-lg font-extrabold tabular-nums text-red-200">
+              <div class="text-base sm:text-lg font-extrabold tabular-nums" :style="{ color: isDark ? '#fecaca' : '#dc2626' }">
                 {{ totalAllStock.toLocaleString('id-ID') }}
               </div>
-              <div class="text-[10px] font-medium text-red-100/80">Total Stok</div>
+              <div class="text-[10px] font-medium" :style="{ color: isDark ? 'rgba(254,226,226,0.85)' : '#b91c1c' }">Total Stok</div>
             </NuxtLink>
 
             <NuxtLink
               to="/history-stok"
-              class="px-3 py-2.5 rounded-xl border border-emerald-400/25 bg-emerald-500/15 backdrop-blur-xs text-center transition-all hover:bg-emerald-500/25 hover:-translate-y-0.5"
+              class="px-3 py-2.5 rounded-xl border text-center transition-all hover:-translate-y-0.5"
+              :style="isDark
+                ? { backgroundColor: 'rgba(16,185,129,0.15)', borderColor: 'rgba(52,211,153,0.25)' }
+                : { backgroundColor: '#ecfdf5', borderColor: '#a7f3d0', boxShadow: '0 2px 8px rgba(16,185,129,0.08)' }"
               :title="`Transaksi hari ini (${todayLabel}) — otomatis reset ke 0 setiap pergantian hari`"
             >
-              <div class="text-base sm:text-lg font-extrabold tabular-nums text-emerald-200">
+              <div class="text-base sm:text-lg font-extrabold tabular-nums" :style="{ color: isDark ? '#a7f3d0' : '#059669' }">
                 {{ todayTransactionsCount }}
               </div>
-              <div class="text-[10px] font-medium text-emerald-100/85">Trx Hari Ini</div>
+              <div class="text-[10px] font-medium" :style="{ color: isDark ? 'rgba(209,250,229,0.85)' : '#047857' }">Trx Hari Ini</div>
             </NuxtLink>
           </div>
         </div>
@@ -771,6 +801,7 @@ import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useWarehouse } from '~/composables/useWarehouse'
 import { useOperator } from '~/composables/useOperator'
+import { useTheme } from '~/composables/useTheme'
 import { ALL_BLOKS, useMasterData } from '~/composables/useMasterData'
 import type { InventoryItem } from '~/types/inventory'
 import { parseSikutaTimestamp, matchesSmartSearch, formatSikutaDateTime } from '~/utils/dateSort'
@@ -792,6 +823,7 @@ const {
 } = useWarehouse()
 
 const { activeOperator, isGuest } = useOperator()
+const { isDark } = useTheme()
 
 const selectedGudang = ref('A')
 const selectedBlok = ref('A1')

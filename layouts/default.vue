@@ -611,15 +611,17 @@
         <div class="flex-1 py-3 overflow-y-auto overflow-x-hidden space-y-1">
           <div
             v-if="isSidebarExpanded"
-            class="px-4 pb-1 text-[10px] font-bold uppercase tracking-widest text-slate-500"
+            class="px-4 pb-1 text-[10px] font-bold uppercase tracking-widest"
+            :style="{ color: 'var(--color-text-tertiary)' }"
           >
             Navigasi Gudang
           </div>
           <template v-for="(item, index) in menuItems" :key="item.route">
-            <div v-if="index === 9" class="my-2.5 mx-3 border-t border-slate-800"></div>
+            <div v-if="index === 9" class="my-2.5 mx-3 border-t" :style="{ borderColor: 'var(--color-desktop-sidebar-border)' }"></div>
             <div
               v-if="index === 9 && isSidebarExpanded"
-              class="px-4 pt-0.5 pb-1 text-[10px] font-bold uppercase tracking-widest text-slate-500"
+              class="px-4 pt-0.5 pb-1 text-[10px] font-bold uppercase tracking-widest"
+              :style="{ color: 'var(--color-text-tertiary)' }"
             >
               Sistem
             </div>
@@ -629,11 +631,15 @@
               class="flex items-center text-xs transition-all relative group h-10 mx-2.5 px-2.5 rounded-xl"
               :class="[
                 isActiveRoute(item.route)
-                  ? 'font-semibold shadow-sm'
-                  : 'hover:bg-white/6'
+                  ? 'font-semibold shadow-xs'
+                  : 'hover:opacity-90'
               ]"
               :style="isActiveRoute(item.route)
-                ? { background: 'var(--color-desktop-sidebar-active-bg)', color: '#ffffff', boxShadow: 'inset 0 0 0 1px rgba(239,68,68,0.32)' }
+                ? {
+                    background: 'var(--color-desktop-sidebar-active-bg)',
+                    color: 'var(--color-desktop-sidebar-active-text)',
+                    boxShadow: 'inset 0 0 0 1px var(--color-desktop-sidebar-active-border)'
+                  }
                 : { color: 'var(--color-desktop-sidebar-text)' }"
               :title="!isSidebarExpanded ? item.label : undefined"
             >
@@ -645,7 +651,7 @@
                 <div
                   class="flex items-center justify-center transition-colors"
                   :style="isActiveRoute(item.route)
-                    ? { color: '#f87171' }
+                    ? { color: 'var(--color-desktop-sidebar-active-icon)' }
                     : { color: 'var(--color-desktop-sidebar-icon)' }"
                 >
                   <svg v-if="item.icon === 'warehouse'" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
@@ -698,13 +704,22 @@
           </template>
         </div>
 
-        <div v-if="isSidebarExpanded" class="px-3 py-3 border-t border-slate-800 space-y-2">
+        <div
+          v-if="isSidebarExpanded"
+          class="px-3 py-3 border-t space-y-2"
+          :style="{ borderColor: 'var(--color-desktop-sidebar-border)' }"
+        >
           <button
             @click="cycleTheme"
-            class="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium transition-colors cursor-pointer bg-slate-800/80 hover:bg-slate-800 text-slate-200 border border-slate-700/60"
+            class="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium transition-colors cursor-pointer border hover:opacity-90"
+            :style="{
+              backgroundColor: 'var(--color-surface-secondary)',
+              borderColor: 'var(--color-border-primary)',
+              color: 'var(--color-text-primary)'
+            }"
           >
             <span class="flex items-center gap-2">
-              <svg v-if="themeMode === 'light'" class="w-4 h-4 text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <svg v-if="themeMode === 'light'" class="w-4 h-4 text-amber-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
               </svg>
               <svg v-else class="w-4 h-4 text-sky-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -712,7 +727,7 @@
               </svg>
               <span>{{ themeMode === 'dark' ? 'Mode Gelap' : 'Mode Terang' }}</span>
             </span>
-            <span class="text-[10px] font-mono text-slate-400">v1.3.0</span>
+            <span class="text-[10px] font-mono" :style="{ color: 'var(--color-text-tertiary)' }">v1.3.0</span>
           </button>
         </div>
       </aside>
