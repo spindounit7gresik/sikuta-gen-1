@@ -447,15 +447,60 @@
             />
           </div>
 
-          <!-- 2. Jenis* -->
-          <div>
+          <!-- 2. Jenis* (Add or search combobox) -->
+          <div class="relative">
             <label class="block text-xs font-medium mb-1.5" :style="{ color: 'var(--color-text-secondary)' }">
               Jenis<span style="color: #E53935;">*</span>
             </label>
-            <select v-model="newProdForm.jenis" required class="appsheet-input">
-              <option value="">-- Pilih Jenis Pipa --</option>
-              <option v-for="j in jenisOptions" :key="j" :value="j">{{ j }}</option>
-            </select>
+            <div class="relative">
+              <input
+                v-model="newProdForm.jenis"
+                type="text"
+                required
+                placeholder="Add or search"
+                @focus="openProdDropdown('jenis')"
+                @keydown.enter.prevent="confirmProdOption('jenis')"
+                class="appsheet-input pr-9"
+              />
+              <button
+                type="button"
+                @click="toggleProdDropdown('jenis')"
+                class="absolute inset-y-0 right-0 px-3 flex items-center cursor-pointer"
+                :style="{ color: 'var(--color-text-tertiary)' }"
+              >
+                <svg class="w-4 h-4 transition-transform" :class="{ 'rotate-180': activeProdDropdown === 'jenis' }" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+                </svg>
+              </button>
+            </div>
+            <div
+              v-if="activeProdDropdown === 'jenis'"
+              class="mt-1 max-h-56 overflow-y-auto rounded-xl border shadow-xl z-40 divide-y"
+              :style="{ backgroundColor: 'var(--color-surface-elevated)', borderColor: 'var(--color-border-primary)' }"
+            >
+              <button
+                v-if="newProdForm.jenis.trim() && !exactJenisMatch"
+                type="button"
+                @click="selectProdOption('jenis', newProdForm.jenis.trim())"
+                class="w-full text-left px-4 py-2.5 text-xs sm:text-sm font-semibold flex items-center gap-2 hover:bg-red-50/50 cursor-pointer"
+                style="color: #E53935;"
+              >
+                <span>＋</span>
+                <span>Add '{{ newProdForm.jenis.trim() }}'</span>
+              </button>
+              <button
+                v-for="j in filteredJenisOptions"
+                :key="j"
+                type="button"
+                @click="selectProdOption('jenis', j)"
+                class="w-full text-left px-4 py-2.5 text-xs sm:text-sm transition-colors hover:bg-black/5 cursor-pointer"
+                :style="newProdForm.jenis.trim().toLowerCase() === j.toLowerCase()
+                  ? { backgroundColor: 'var(--color-accent-light)', color: 'var(--color-accent-text)', fontWeight: '600' }
+                  : { color: 'var(--color-text-primary)' }"
+              >
+                {{ j }}
+              </button>
+            </div>
           </div>
 
           <!-- 3. Deskripsi* -->
@@ -467,6 +512,7 @@
               v-model="newProdForm.deskripsi"
               type="text"
               required
+              @focus="activeProdDropdown = null"
               placeholder='Contoh: PGB GLV EFB MP 8" 219,1x6,00x6000'
               class="appsheet-input"
             />
@@ -481,31 +527,122 @@
               v-model="newProdForm.ukuran"
               type="text"
               required
+              @focus="activeProdDropdown = null"
               placeholder='Contoh: 4" atau 2-1/2"'
               class="appsheet-input"
             />
           </div>
 
-          <!-- 5. Class* -->
-          <div>
+          <!-- 5. Class* (Add or search combobox) -->
+          <div class="relative">
             <label class="block text-xs font-medium mb-1.5" :style="{ color: 'var(--color-text-secondary)' }">
               Class<span style="color: #E53935;">*</span>
             </label>
-            <select v-model="newProdForm.kelas" required class="appsheet-input">
-              <option value="">-- Pilih Class --</option>
-              <option v-for="c in classOptions" :key="c" :value="c">{{ c }}</option>
-            </select>
+            <div class="relative">
+              <input
+                v-model="newProdForm.kelas"
+                type="text"
+                required
+                placeholder="Add or search"
+                @focus="openProdDropdown('kelas')"
+                @keydown.enter.prevent="confirmProdOption('kelas')"
+                class="appsheet-input pr-9"
+              />
+              <button
+                type="button"
+                @click="toggleProdDropdown('kelas')"
+                class="absolute inset-y-0 right-0 px-3 flex items-center cursor-pointer"
+                :style="{ color: 'var(--color-text-tertiary)' }"
+              >
+                <svg class="w-4 h-4 transition-transform" :class="{ 'rotate-180': activeProdDropdown === 'kelas' }" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+                </svg>
+              </button>
+            </div>
+            <div
+              v-if="activeProdDropdown === 'kelas'"
+              class="mt-1 max-h-56 overflow-y-auto rounded-xl border shadow-xl z-40 divide-y"
+              :style="{ backgroundColor: 'var(--color-surface-elevated)', borderColor: 'var(--color-border-primary)' }"
+            >
+              <button
+                v-if="newProdForm.kelas.trim() && !exactClassMatch"
+                type="button"
+                @click="selectProdOption('kelas', newProdForm.kelas.trim())"
+                class="w-full text-left px-4 py-2.5 text-xs sm:text-sm font-semibold flex items-center gap-2 hover:bg-red-50/50 cursor-pointer"
+                style="color: #E53935;"
+              >
+                <span>＋</span>
+                <span>Add '{{ newProdForm.kelas.trim() }}'</span>
+              </button>
+              <button
+                v-for="c in filteredClassOptions"
+                :key="c"
+                type="button"
+                @click="selectProdOption('kelas', c)"
+                class="w-full text-left px-4 py-2.5 text-xs sm:text-sm transition-colors hover:bg-black/5 cursor-pointer"
+                :style="newProdForm.kelas.trim().toLowerCase() === c.toLowerCase()
+                  ? { backgroundColor: 'var(--color-accent-light)', color: 'var(--color-accent-text)', fontWeight: '600' }
+                  : { color: 'var(--color-text-primary)' }"
+              >
+                {{ c }}
+              </button>
+            </div>
           </div>
 
-          <!-- 6. Pengerjaan* -->
-          <div>
+          <!-- 6. Pengerjaan* (Add or search combobox) -->
+          <div class="relative pb-24">
             <label class="block text-xs font-medium mb-1.5" :style="{ color: 'var(--color-text-secondary)' }">
               Pengerjaan<span style="color: #E53935;">*</span>
             </label>
-            <select v-model="newProdForm.pengerjaan" required class="appsheet-input">
-              <option value="">-- Pilih Pengerjaan --</option>
-              <option v-for="p in pengerjaanOptions" :key="p" :value="p">{{ p }}</option>
-            </select>
+            <div class="relative">
+              <input
+                v-model="newProdForm.pengerjaan"
+                type="text"
+                required
+                placeholder="Add or search"
+                @focus="openProdDropdown('pengerjaan')"
+                @keydown.enter.prevent="confirmProdOption('pengerjaan')"
+                class="appsheet-input pr-9"
+              />
+              <button
+                type="button"
+                @click="toggleProdDropdown('pengerjaan')"
+                class="absolute inset-y-0 right-0 px-3 flex items-center cursor-pointer"
+                :style="{ color: 'var(--color-text-tertiary)' }"
+              >
+                <svg class="w-4 h-4 transition-transform" :class="{ 'rotate-180': activeProdDropdown === 'pengerjaan' }" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+                </svg>
+              </button>
+            </div>
+            <div
+              v-if="activeProdDropdown === 'pengerjaan'"
+              class="mt-1 max-h-56 overflow-y-auto rounded-xl border shadow-xl z-40 divide-y"
+              :style="{ backgroundColor: 'var(--color-surface-elevated)', borderColor: 'var(--color-border-primary)' }"
+            >
+              <button
+                v-if="newProdForm.pengerjaan.trim() && !exactPengerjaanMatch"
+                type="button"
+                @click="selectProdOption('pengerjaan', newProdForm.pengerjaan.trim())"
+                class="w-full text-left px-4 py-2.5 text-xs sm:text-sm font-semibold flex items-center gap-2 hover:bg-red-50/50 cursor-pointer"
+                style="color: #E53935;"
+              >
+                <span>＋</span>
+                <span>Add '{{ newProdForm.pengerjaan.trim() }}'</span>
+              </button>
+              <button
+                v-for="p in filteredPengerjaanOptions"
+                :key="p"
+                type="button"
+                @click="selectProdOption('pengerjaan', p)"
+                class="w-full text-left px-4 py-2.5 text-xs sm:text-sm transition-colors hover:bg-black/5 cursor-pointer"
+                :style="newProdForm.pengerjaan.trim().toLowerCase() === p.toLowerCase()
+                  ? { backgroundColor: 'var(--color-accent-light)', color: 'var(--color-accent-text)', fontWeight: '600' }
+                  : { color: 'var(--color-text-primary)' }"
+              >
+                {{ p }}
+              </button>
+            </div>
           </div>
         </form>
       </div>
@@ -625,31 +762,105 @@ const newProdForm = ref({
   pengerjaan: ''
 })
 
+const activeProdDropdown = ref<'jenis' | 'kelas' | 'pengerjaan' | null>(null)
+const customJenisList = ref<string[]>([])
+const customClassList = ref<string[]>([])
+const customPengerjaanList = ref<string[]>([])
+
+const openProdDropdown = (field: 'jenis' | 'kelas' | 'pengerjaan') => {
+  activeProdDropdown.value = field
+}
+
+const toggleProdDropdown = (field: 'jenis' | 'kelas' | 'pengerjaan') => {
+  activeProdDropdown.value = activeProdDropdown.value === field ? null : field
+}
+
+const selectProdOption = (field: 'jenis' | 'kelas' | 'pengerjaan', val: string) => {
+  const clean = val.trim()
+  if (!clean) return
+  newProdForm.value[field] = clean
+  if (field === 'jenis' && !jenisOptions.value.some(x => x.toLowerCase() === clean.toLowerCase())) {
+    customJenisList.value.push(clean)
+  } else if (field === 'kelas' && !classOptions.value.some(x => x.toLowerCase() === clean.toLowerCase())) {
+    customClassList.value.push(clean)
+  } else if (field === 'pengerjaan' && !pengerjaanOptions.value.some(x => x.toLowerCase() === clean.toLowerCase())) {
+    customPengerjaanList.value.push(clean)
+  }
+  activeProdDropdown.value = null
+}
+
+const confirmProdOption = (field: 'jenis' | 'kelas' | 'pengerjaan') => {
+  const clean = newProdForm.value[field].trim()
+  if (clean) selectProdOption(field, clean)
+}
+
 const jenisOptions = computed(() => {
   const base = ['PIPA HITAM', 'PIPA HITAM GRADE B', 'PIPA HITAM BAHAN', 'PIPA GALVA NON-DRAT', 'PIPA GALVA DRAT', 'PIPA SPIRAL VARNISH', 'PIPA SPIRAL GALVA', 'PIPA KOTAK GI S', 'TIANG LISTRIK']
-  const set = new Set<string>(base)
-  for (const p of masterProducts.value) {
-    if (p.jenis && p.jenis.trim()) set.add(p.jenis.trim().toUpperCase())
+  const map = new Map<string, string>()
+  for (const item of [...base, ...customJenisList.value]) {
+    if (item.trim()) map.set(item.trim().toLowerCase(), item.trim())
   }
-  return Array.from(set).sort()
+  for (const p of masterProducts.value) {
+    if (p.jenis && p.jenis.trim()) map.set(p.jenis.trim().toLowerCase(), p.jenis.trim())
+  }
+  return Array.from(map.values()).sort()
 })
 
 const classOptions = computed(() => {
-  const base = ['MEDIUM', 'SCH-40', 'SCH-80', 'LGH', 'TEBAL', 'BS-A', 'BS-B']
-  const set = new Set<string>(base)
-  for (const p of masterProducts.value) {
-    if (p.kelas && p.kelas.trim()) set.add(p.kelas.trim().toUpperCase())
+  const base = ['MEDIUM', 'SCH-40', 'LGH', 'TEBAL', 'GI S', 'TIPIS', 'PANJANG KHUSUS', 'KHUSUS', 'BSA', 'SCH-40 GRB', 'SCH 10', 'SCH-80', 'Reducer']
+  const map = new Map<string, string>()
+  for (const item of [...base, ...customClassList.value]) {
+    if (item.trim()) map.set(item.trim().toLowerCase(), item.trim())
   }
-  return Array.from(set).sort()
+  for (const p of masterProducts.value) {
+    if (p.kelas && p.kelas.trim()) map.set(p.kelas.trim().toLowerCase(), p.kelas.trim())
+  }
+  return Array.from(map.values())
 })
 
 const pengerjaanOptions = computed(() => {
   const base = ['FG', 'WIP', 'BAHAN', 'NON-DRAT', 'DRAT', 'VARNISH', 'GALVA']
-  const set = new Set<string>(base)
-  for (const p of masterProducts.value) {
-    if (p.pengerjaan && p.pengerjaan.trim()) set.add(p.pengerjaan.trim().toUpperCase())
+  const map = new Map<string, string>()
+  for (const item of [...base, ...customPengerjaanList.value]) {
+    if (item.trim()) map.set(item.trim().toLowerCase(), item.trim())
   }
-  return Array.from(set).sort()
+  for (const p of masterProducts.value) {
+    if (p.pengerjaan && p.pengerjaan.trim()) map.set(p.pengerjaan.trim().toLowerCase(), p.pengerjaan.trim())
+  }
+  return Array.from(map.values())
+})
+
+const filteredJenisOptions = computed(() => {
+  const q = newProdForm.value.jenis.trim().toLowerCase()
+  if (!q) return jenisOptions.value
+  return jenisOptions.value.filter(x => x.toLowerCase().includes(q))
+})
+
+const filteredClassOptions = computed(() => {
+  const q = newProdForm.value.kelas.trim().toLowerCase()
+  if (!q) return classOptions.value
+  return classOptions.value.filter(x => x.toLowerCase().includes(q))
+})
+
+const filteredPengerjaanOptions = computed(() => {
+  const q = newProdForm.value.pengerjaan.trim().toLowerCase()
+  if (!q) return pengerjaanOptions.value
+  return pengerjaanOptions.value.filter(x => x.toLowerCase().includes(q))
+})
+
+const exactJenisMatch = computed(() => {
+  const q = newProdForm.value.jenis.trim().toLowerCase()
+  return !!q && jenisOptions.value.some(x => x.toLowerCase() === q)
+})
+
+const exactClassMatch = computed(() => {
+  const q = newProdForm.value.kelas.trim().toLowerCase()
+  return !!q && classOptions.value.some(x => x.toLowerCase() === q)
+})
+
+const exactPengerjaanMatch = computed(() => {
+  const q = newProdForm.value.pengerjaan.trim().toLowerCase()
+  return !!q && pengerjaanOptions.value.some(x => x.toLowerCase() === q)
 })
 
 const filteredProducts = computed(() => {
@@ -685,13 +896,14 @@ const activateNewMaterialMode = () => {
     kelas: '',
     pengerjaan: ''
   }
+  activeProdDropdown.value = null
   showMatDropdown.value = false
   isNewMaterialMode.value = true
 }
 
 const saveNewMasterProduct = async () => {
   const f = newProdForm.value
-  if (!f.kodeProduk.trim() || !f.jenis || !f.deskripsi.trim() || !f.ukuran.trim() || !f.kelas || !f.pengerjaan) {
+  if (!f.kodeProduk.trim() || !f.jenis.trim() || !f.deskripsi.trim() || !f.ukuran.trim() || !f.kelas.trim() || !f.pengerjaan.trim()) {
     showError('Semua kolom bertanda * pada DATA Produk Form wajib diisi!')
     return
   }
@@ -701,11 +913,11 @@ const saveNewMasterProduct = async () => {
       method: 'POST',
       body: {
         kodeProduk: f.kodeProduk.trim().toUpperCase(),
-        jenis: f.jenis,
+        jenis: f.jenis.trim(),
         deskripsi: f.deskripsi.trim(),
         ukuran: f.ukuran.trim(),
-        kelas: f.kelas,
-        pengerjaan: f.pengerjaan
+        kelas: f.kelas.trim(),
+        pengerjaan: f.pengerjaan.trim()
       }
     })
     const created = res.product
