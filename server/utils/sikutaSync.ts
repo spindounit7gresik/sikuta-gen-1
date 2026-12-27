@@ -650,13 +650,19 @@ export async function syncDeltaFromSikutaSheets(sql: any) {
     `
   }
 
-  // Delete rows removed from Sheets (safety guard: only if Sheets returned >= 100 valid rows)
+  // Delete rows removed from Sheets (safety guard: only if Sheets returned >= 100 valid rows
+  // AND only delete rows older than 5 minutes so newly-created SIKUTA GEN 1 rows are never deleted due to Google gviz CSV cache lag)
   let deletedMuatan = 0
   if (seenMuat.size >= 100) {
     const deletedIds = Array.from(neonIds).filter((id) => !seenMuat.has(id))
     if (deletedIds.length > 0 && deletedIds.length < 500) {
-      await sql`DELETE FROM public.rekap_muatan WHERE id = ANY(${deletedIds}::text[])`
-      deletedMuatan = deletedIds.length
+      const delRes = await sql`
+        DELETE FROM public.rekap_muatan
+        WHERE id = ANY(${deletedIds}::text[])
+          AND created_at < NOW() - INTERVAL '5 minutes'
+        RETURNING id
+      `
+      deletedMuatan = delRes.length
     }
   }
 
@@ -806,8 +812,7 @@ export async function syncDeltaFromSikutaSheets(sql: any) {
         total_opname = EXCLUDED.total_opname,
         tanggal_opname = EXCLUDED.tanggal_opname,
         selisih = EXCLUDED.selisih,
-        operator = EXCLUDED.operator,
-        updated_at = NOW()
+        operator = EXCLUDED.operator
     `
   }
 

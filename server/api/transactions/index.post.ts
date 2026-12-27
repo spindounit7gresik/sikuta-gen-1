@@ -41,7 +41,7 @@ export default defineEventHandler(async (event) => {
   const nowStr = wib.dateTime
 
   // Forward transaction to Google Sheets & Kartu Stok via Apps Script Web App (dual-write)
-  const forwardToGoogleSheets = () => {
+  const forwardToGoogleSheets = () =>
     forwardToAppsScript(event, {
       action: 'TRANSACTION',
       id,
@@ -62,11 +62,10 @@ export default defineEventHandler(async (event) => {
       created_by: body.created_by || '',
       gambar: body.gambar || ''
     })
-  }
 
   if (!sql) {
-    forwardToGoogleSheets()
-    return { skipped: true }
+    const sheetsResult = await forwardToGoogleSheets()
+    return { skipped: true, sheetsResult }
   }
 
   try {
@@ -161,8 +160,8 @@ export default defineEventHandler(async (event) => {
       `
     }
 
-    forwardToGoogleSheets()
-    return { transaction: rows[0] }
+    const sheetsResult = await forwardToGoogleSheets()
+    return { transaction: rows[0], sheetsResult }
   } catch (err: any) {
     throw createError({
       statusCode: 500,
