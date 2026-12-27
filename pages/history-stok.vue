@@ -1480,7 +1480,15 @@ const confirmDeleteTransaction = async () => {
     await fetchServerHistory(true)
     scheduleSilentSync(200)
   } catch (err: any) {
-    showError(err?.data?.statusMessage || err?.message || 'Gagal menghapus transaksi.')
+    if (err?.statusCode === 404 || err?.response?.status === 404) {
+      showDeleteConfirm.value = false
+      selectedTrxId.value = null
+      panelMode.value = 'DETAIL'
+      showSuccess('Transaksi tersebut sudah tidak ada — daftar diperbarui.')
+      await fetchServerHistory(true)
+    } else {
+      showError(err?.data?.statusMessage || err?.message || 'Gagal menghapus transaksi.')
+    }
   } finally {
     isSaving.value = false
   }

@@ -33,12 +33,12 @@ export default defineEventHandler(async (event) => {
       `
     }
 
-    forwardToAppsScript(event, {
+    const sheetsResult = await forwardToAppsScript(event, {
       action: 'DELETE_TRANSACTION',
       id
     })
 
-    return { ok: true, id }
+    return { ok: true, id, sheetsResult }
   } catch (err: any) {
     if (err?.statusCode) throw err
     throw createError({
