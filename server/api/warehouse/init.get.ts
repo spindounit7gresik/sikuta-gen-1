@@ -31,9 +31,20 @@ export default defineEventHandler(async (event) => {
 
     const [gudangRows, stokRows, muatanRows, opnameRows] = await Promise.all([
       sql`SELECT id, gudang FROM public.data_gudang ORDER BY id ASC`,
-      sql`SELECT * FROM public.rekap_status_stok`,
       sql`
-        SELECT * FROM public.rekap_muatan
+        SELECT
+          computed_key, kode_material, gudang, blok, sloc_sap,
+          jenis_pipa, ukuran, kelas, status, deskripsi,
+          total_stok, tonase_kg, jumlah_bendel, max_stock_pc, max_stock_kg,
+          tanggal_masuk_tumpukan, status_fifo, hari_penyimpanan
+        FROM public.rekap_status_stok
+      `,
+      sql`
+        SELECT
+          id, tanggal, keterangan, masuk, keluar, petugas,
+          kode_material, gudang, blok, nomor_dokumen, status,
+          perubahan_stok, sloc, created_at
+        FROM public.rekap_muatan
         ORDER BY
           CASE
             WHEN tanggal ~ '^[0-9]{4}-[0-9]{1,2}-[0-9]{1,2}' THEN substring(tanggal from 1 for 19)
@@ -46,9 +57,14 @@ export default defineEventHandler(async (event) => {
           END DESC,
           created_at DESC,
           id DESC
-        LIMIT 100
+        LIMIT 60
       `,
-      sql`SELECT * FROM public.rekap_opname`
+      sql`
+        SELECT
+          id, kode_material, gudang, blok, sloc, jenis, diameter, class,
+          total_stok, tanggal_update, total_opname, tanggal_opname, selisih, operator
+        FROM public.rekap_opname
+      `
     ])
 
     const warehouses = gudangRows.map((g: any) => ({

@@ -550,13 +550,11 @@ export async function fullResetAndSyncFromSikutaSheets(sql: any) {
  * so Cloudflare Pages Worker CPU stays < 5ms and never hits Error 1102 CPU limits.
  */
 export async function syncDeltaFromSikutaSheets(sql: any) {
-  const [muatanCsv, stokCsv, opnameCsv] = await Promise.all([
-    fetchGvizCsv(TX_SHEET_ID, 'Rekap Muatan', 'select * order by A desc limit 250'),
-    fetchGvizCsv(TX_SHEET_ID, 'Rekap Status Stok'),
-    fetchGvizCsv(TX_SHEET_ID, 'Rekap Opname')
+  const [muatanCsv] = await Promise.all([
+    fetchGvizCsv(TX_SHEET_ID, 'Rekap Muatan', 'select * order by A desc limit 40')
   ])
 
-  // 1. Parse latest 250 Rekap Muatan rows from Sheets
+  // 1. Parse latest 40 Rekap Muatan rows from Sheets (~4 KB)
   const seenMuat = new Set<string>()
   const sheetMuatan: any[] = []
   for (let i = 1; i < muatanCsv.length; i++) {
@@ -603,46 +601,52 @@ export async function syncDeltaFromSikutaSheets(sql: any) {
     const batchIds = sheetMuatan.map((r) => r.id)
     const existing = await sql`SELECT id FROM public.rekap_muatan WHERE id = ANY(${batchIds}::text[])`
     const existingSet = new Set<string>(existing.map((r: any) => String(r.id)))
-    addedMuatan = sheetMuatan.filter((r) => !existingSet.has(r.id)).length
+    const newOnly = sheetMuatan.filter((r) => !existingSet.has(r.id))
+    addedMuatan = newOnly.length
 
-    await sql`
-      INSERT INTO public.rekap_muatan (
-        id, tanggal, timestamp_auto, keterangan, masuk, keluar, petugas, kode_material,
-        gudang, blok, gambar, tanggal_potong, verifikasi_kasie, tanggal_verifikasi_kasie,
-        komentar_kasie, verifikasi_kadep, tanggal_verifikasi_kadep, komentar_kadep,
-        tanggal_formatted, nomor_dokumen, status, perubahan_stok, sloc
-      )
-      SELECT
-        id, tanggal, timestamp_auto, keterangan, masuk, keluar, petugas, kode_material,
-        gudang, blok, gambar, tanggal_potong, verifikasi_kasie, tanggal_verifikasi_kasie,
-        komentar_kasie, verifikasi_kadep, tanggal_verifikasi_kadep, komentar_kadep,
-        tanggal_formatted, nomor_dokumen, status, perubahan_stok, sloc
-      FROM jsonb_to_recordset(${JSON.stringify(sheetMuatan)}::jsonb) AS x(
-        id text, tanggal text, timestamp_auto text, keterangan text, masuk numeric, keluar numeric, petugas text, kode_material text,
-        gudang text, blok text, gambar text, tanggal_potong text, verifikasi_kasie text, tanggal_verifikasi_kasie text,
-        komentar_kasie text, verifikasi_kadep text, tanggal_verifikasi_kadep text, komentar_kadep text,
-        tanggal_formatted text, nomor_dokumen text, status text, perubahan_stok numeric, sloc text
-      )
-      ON CONFLICT (id) DO UPDATE SET
-        tanggal = EXCLUDED.tanggal,
-        keterangan = EXCLUDED.keterangan,
-        masuk = EXCLUDED.masuk,
-        keluar = EXCLUDED.keluar,
-        petugas = EXCLUDED.petugas,
-        kode_material = EXCLUDED.kode_material,
-        gudang = EXCLUDED.gudang,
-        blok = EXCLUDED.blok,
-        nomor_dokumen = EXCLUDED.nomor_dokumen,
-        perubahan_stok = EXCLUDED.perubahan_stok,
-        sloc = EXCLUDED.sloc,
-        verifikasi_kasie = EXCLUDED.verifikasi_kasie,
-        komentar_kasie = EXCLUDED.komentar_kasie,
-        verifikasi_kadep = EXCLUDED.verifikasi_kadep,
-        komentar_kadep = EXCLUDED.komentar_kadep
-    `
+    // ONLY write to Neon if there are actually NEW rows from AppSheet/Sheets (0 bytes wasted on self-callbacks!)
+    if (newOnly.length > 0) {
+      await sql`
+        INSERT INTO public.rekap_muatan (
+          id, tanggal, timestamp_auto, keterangan, masuk, keluar, petugas, kode_material,
+          gudang, blok, gambar, tanggal_potong, verifikasi_kasie, tanggal_verifikasi_kasie,
+          komentar_kasie, verifikasi_kadep, tanggal_verifikasi_kadep, komentar_kadep,
+          tanggal_formatted, nomor_dokumen, status, perubahan_stok, sloc
+        )
+        SELECT
+          id, tanggal, timestamp_auto, keterangan, masuk, keluar, petugas, kode_material,
+          gudang, blok, gambar, tanggal_potong, verifikasi_kasie, tanggal_verifikasi_kasie,
+          komentar_kasie, verifikasi_kadep, tanggal_verifikasi_kadep, komentar_kadep,
+          tanggal_formatted, nomor_dokumen, status, perubahan_stok, sloc
+        FROM jsonb_to_recordset(${JSON.stringify(newOnly)}::jsonb) AS x(
+          id text, tanggal text, timestamp_auto text, keterangan text, masuk numeric, keluar numeric, petugas text, kode_material text,
+          gudang text, blok text, gambar text, tanggal_potong text, verifikasi_kasie text, tanggal_verifikasi_kasie text,
+          komentar_kasie text, verifikasi_kadep text, tanggal_verifikasi_kadep text, komentar_kadep text,
+          tanggal_formatted text, nomor_dokumen text, status text, perubahan_stok numeric, sloc text
+        )
+        ON CONFLICT (id) DO NOTHING
+      `
+    }
   }
 
   const deletedMuatan = 0
+
+  // Short-circuit: if no new rows came from AppSheet/Sheets, skip heavy Status Stok & Opname upserts completely!
+  if (addedMuatan === 0) {
+    return {
+      addedMuatan: 0,
+      deletedMuatan: 0,
+      totalMuatan: sheetMuatan.length,
+      updatedStok: 0,
+      updatedOpname: 0
+    }
+  }
+
+  // Only fetch & upsert Status Stok + Opname when new AppSheet/Sheets rows were detected
+  const [stokCsv, opnameCsv] = await Promise.all([
+    fetchGvizCsv(TX_SHEET_ID, 'Rekap Status Stok'),
+    fetchGvizCsv(TX_SHEET_ID, 'Rekap Opname')
+  ])
 
   // 2. Upsert Rekap Status Stok so current stock matches Sheets 100%
   const seenStok = new Set<string>()

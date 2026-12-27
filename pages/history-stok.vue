@@ -333,7 +333,7 @@
                 class="px-3 py-1 rounded-full font-semibold text-xs text-white transition-all cursor-pointer hover:opacity-90 disabled:opacity-50"
                 style="background-color: #E53935;"
               >
-                {{ isLoadingHistory ? 'Memuat...' : 'Muat +300 Lagi' }}
+                {{ isLoadingHistory ? 'Memuat...' : 'Muat +100 Lagi' }}
               </button>
               <span v-else class="text-[11px] font-medium text-emerald-600">
                 ✓ Semua data ditampilkan
@@ -1014,7 +1014,7 @@ const fetchServerHistory = async (reset = true) => {
     }>('/api/transactions/history', {
       query: {
         page: currentPage.value,
-        limit: 300,
+        limit: 100,
         type: selectedType.value,
         gudang: selectedGudang.value,
         search: searchQuery.value.trim()

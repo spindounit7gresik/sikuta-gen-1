@@ -259,7 +259,6 @@ export const useWarehouse = () => {
       try {
         await $fetch('/api/items', { method: 'POST', body: item })
         showSuccess(`Barang "${item.name || item.sku}" sudah tersimpan ke Neon!`)
-        scheduleSilentSync()
       } catch (e: any) {
         const msg = extractErrorMessage(e, 'Gagal menyimpan barang ke Neon PostgreSQL')
         console.error('Neon item insert error:', e)
@@ -289,7 +288,6 @@ export const useWarehouse = () => {
             body: updatedData
           })
           showSuccess('Perubahan barang sudah tersimpan!')
-          scheduleSilentSync()
         } catch (e: any) {
           const msg = extractErrorMessage(e, 'Gagal memperbarui barang di Neon')
           console.error('Neon item update error:', e)
@@ -364,7 +362,6 @@ export const useWarehouse = () => {
       try {
         await $fetch('/api/transactions', { method: 'POST', body: trx })
         showSuccess(`Transaksi ${trx.transaction_type} sudah tersimpan ke Neon!`)
-        scheduleSilentSync()
       } catch (e: any) {
         const msg = extractErrorMessage(e, 'Gagal mencatat transaksi ke Neon')
         console.error('Neon trx insert error:', e)
