@@ -200,41 +200,32 @@ export const usePipeActions = () => {
       })
     }
 
-    // 1. BARIS KELUAR (-qty) pada Gudang/Blok ASAL: "Ke gudang {tujuan} blok {blokTujuan}"
-    await addTransaction({
-      transaction_type: 'OUT',
-      source_warehouse_id: asalGudang,
-      reference_number: payload.docNumber,
-      transaction_date: trxTimestamp,
-      status: 'completed',
-      notes: `Ke gudang ${targetGudang} blok ${targetBlok}`,
-      created_by: activeOperator.value,
-      kode_material: `${pipe.name} ${pipe.sku}`,
-      gudang: asalGudang,
-      blok: asalBlok,
-      sloc: asalSloc,
-      items: [{ item_id: pipe.id, quantity: payload.quantity, unit_cost: pipe.unit_cost }]
+    // Atomic 1-request TRANSFER_PAIR: writes BOTH OUT (asal) and IN (tujuan) in 1 Neon transaction
+    // and sequences both Apps Script webhooks in background (instant response, zero lock collision)
+    await $fetch('/api/transactions', {
+      method: 'POST',
+      body: {
+        transaction_type: 'TRANSFER_PAIR',
+        reference_number: payload.docNumber,
+        transaction_date: trxTimestamp,
+        status: 'completed',
+        created_by: activeOperator.value,
+        kode_material: `${pipe.name} ${pipe.sku}`,
+        sku: pipe.sku,
+        gudang_asal: asalGudang,
+        blok_asal: asalBlok,
+        sloc_asal: asalSloc,
+        gudang: targetGudang,
+        blok: targetBlok,
+        sloc: targetSloc,
+        quantity: payload.quantity
+      }
     })
 
-    // 2. BARIS MASUK (+qty) pada Gudang/Blok TUJUAN: "Dari gudang {asal} blok {blokAsal}"
-    await addTransaction({
-      transaction_type: 'IN',
-      target_warehouse_id: targetGudang,
-      reference_number: payload.docNumber,
-      transaction_date: trxTimestamp,
-      status: 'completed',
-      notes: `Dari gudang ${asalGudang} blok ${asalBlok}`,
-      created_by: activeOperator.value,
-      kode_material: `${pipe.name} ${pipe.sku}`,
-      gudang: targetGudang,
-      blok: targetBlok,
-      sloc: targetSloc,
-      items: [{ item_id: destStack.id, quantity: payload.quantity, unit_cost: pipe.unit_cost }]
-    })
-
-    // Sync exact tonase on source and destination stacks
-    const remaining = Math.max(0, Number(pipe.current_stock || 0))
+    // Sync exact local & Neon tonase on source and destination stacks
+    const remaining = Math.max(0, Number(pipe.current_stock || 0) - payload.quantity)
     await updateItem(pipe.id, {
+      current_stock: remaining,
       tonase_kg: Number((remaining * perPcKg).toFixed(2)),
       sloc: asalSloc
     })

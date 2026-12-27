@@ -1,6 +1,6 @@
 import { getNeonClient } from '~/server/utils/db'
 import { computeNewSlocServer } from '~/server/utils/sikutaSync'
-import { forwardToAppsScript } from '~/server/utils/gsheetWebhook'
+import { forwardToAppsScript, forwardSequenceToAppsScript } from '~/server/utils/gsheetWebhook'
 
 export default defineEventHandler(async (event) => {
   const sql = getNeonClient(event)
@@ -40,7 +40,114 @@ export default defineEventHandler(async (event) => {
   const tanggalPotong = tanggalStr.match(/^(\d{2}\/\d{2}\/\d{4})/)?.[1] || wib.dateOnly
   const nowStr = wib.dateTime
 
-  // Forward transaction to Google Sheets & Kartu Stok via Apps Script Web App (dual-write)
+  // === ATOMIC PAIRED TRANSFER (OUT asal + IN tujuan in 1 fast request + sequential Sheets sync) ===
+  if (body.transaction_type === 'TRANSFER_PAIR') {
+    const asalGudang = String(body.gudang_asal || gudang).trim().toUpperCase()
+    const asalBlok = String(body.blok_asal || blok).trim().toUpperCase()
+    const asalSloc = String(body.sloc_asal || '').trim() || computeNewSlocServer(asalGudang, asalBlok)
+    const tujuanGudang = gudang
+    const tujuanBlok = blok
+    const tujuanSloc = sloc
+
+    const idOut = `${wib.idPrefix}-${Math.random().toString(16).slice(2, 10)}`
+    const idIn = `${wib.idPrefix}-${Math.random().toString(16).slice(2, 10)}`
+    const ketOut = `Ke gudang ${tujuanGudang} blok ${tujuanBlok}`
+    const ketIn = `Dari gudang ${asalGudang} blok ${asalBlok}`
+
+    const sheetsPayloads = [
+      {
+        action: 'TRANSACTION',
+        id: idOut,
+        transaction_type: 'OUT',
+        kode_material: sku,
+        gudang: asalGudang,
+        blok: asalBlok,
+        sloc: asalSloc,
+        quantity: qty,
+        reference_number: body.reference_number || '-',
+        transaction_date: tanggalStr,
+        timestamp_auto: nowStr,
+        tanggal_potong: tanggalPotong,
+        notes: ketOut,
+        created_by: body.created_by || ''
+      },
+      {
+        action: 'TRANSACTION',
+        id: idIn,
+        transaction_type: 'IN',
+        kode_material: sku,
+        gudang: tujuanGudang,
+        blok: tujuanBlok,
+        sloc: tujuanSloc,
+        quantity: qty,
+        reference_number: body.reference_number || '-',
+        transaction_date: tanggalStr,
+        timestamp_auto: nowStr,
+        tanggal_potong: tanggalPotong,
+        notes: ketIn,
+        created_by: body.created_by || ''
+      }
+    ]
+
+    if (!sql) {
+      forwardSequenceToAppsScript(event, sheetsPayloads)
+      return { skipped: true }
+    }
+
+    try {
+      const asalKey = `${sku}:${asalGudang}:${asalBlok}`
+      const tujuanKey = `${sku}:${tujuanGudang}:${tujuanBlok}`
+
+      const [outRows, inRows] = await sql.transaction([
+        sql`
+          INSERT INTO public.rekap_muatan (
+            id, tanggal, timestamp_auto, keterangan, masuk, keluar,
+            petugas, kode_material, gudang, blok, tanggal_potong, nomor_dokumen,
+            status, perubahan_stok, sloc
+          ) VALUES (
+            ${idOut}, ${tanggalStr}, ${nowStr}, ${ketOut}, 0, ${qty},
+            ${body.created_by || ''}, ${sku}, ${asalGudang}, ${asalBlok},
+            ${tanggalPotong}, ${body.reference_number || '-'}, 'completed', ${-qty}, ${asalSloc}
+          )
+          RETURNING *
+        `,
+        sql`
+          INSERT INTO public.rekap_muatan (
+            id, tanggal, timestamp_auto, keterangan, masuk, keluar,
+            petugas, kode_material, gudang, blok, tanggal_potong, nomor_dokumen,
+            status, perubahan_stok, sloc
+          ) VALUES (
+            ${idIn}, ${tanggalStr}, ${nowStr}, ${ketIn}, ${qty}, 0,
+            ${body.created_by || ''}, ${sku}, ${tujuanGudang}, ${tujuanBlok},
+            ${tanggalPotong}, ${body.reference_number || '-'}, 'completed', ${qty}, ${tujuanSloc}
+          )
+          RETURNING *
+        `,
+        sql`
+          UPDATE public.rekap_status_stok
+          SET total_stok = total_stok - ${qty}, updated_at = timezone('utc'::text, now())
+          WHERE computed_key = ${asalKey}
+        `,
+        sql`
+          UPDATE public.rekap_status_stok
+          SET total_stok = total_stok + ${qty}, updated_at = timezone('utc'::text, now())
+          WHERE computed_key = ${tujuanKey}
+        `
+      ])
+
+      // Sequence OUT then IN in background via waitUntil -> instant UI + zero Apps Script lock collision!
+      forwardSequenceToAppsScript(event, sheetsPayloads)
+      return { transaction: outRows[0], pairedIn: inRows[0] }
+    } catch (err: any) {
+      console.error('Neon transfer pair error:', err)
+      throw createError({
+        statusCode: 500,
+        statusMessage: err?.message || 'Gagal mencatat transfer blok ke Neon'
+      })
+    }
+  }
+
+  // Forward transaction to Google Sheets & Kartu Stok via Apps Script Web App (non-blocking via waitUntil)
   const forwardToGoogleSheets = () =>
     forwardToAppsScript(event, {
       action: 'TRANSACTION',
@@ -64,8 +171,8 @@ export default defineEventHandler(async (event) => {
     })
 
   if (!sql) {
-    const sheetsResult = await forwardToGoogleSheets()
-    return { skipped: true, sheetsResult }
+    forwardToGoogleSheets()
+    return { skipped: true }
   }
 
   try {
@@ -160,8 +267,8 @@ export default defineEventHandler(async (event) => {
       `
     }
 
-    const sheetsResult = await forwardToGoogleSheets()
-    return { transaction: rows[0], sheetsResult }
+    forwardToGoogleSheets()
+    return { transaction: rows[0] }
   } catch (err: any) {
     throw createError({
       statusCode: 500,

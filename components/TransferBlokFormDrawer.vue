@@ -248,8 +248,10 @@
           paddingBottom: 'calc(0.75rem + env(safe-area-inset-bottom, 0px))'
         }"
       >
-        <button type="button" @click="$emit('close')" class="btn-appsheet-cancel flex-1 !py-2.5">Cancel</button>
-        <button type="button" @click="handleSubmit" class="btn-appsheet-save flex-1 !py-2.5">Save</button>
+        <button type="button" :disabled="isSubmitting" @click="$emit('close')" class="btn-appsheet-cancel flex-1 !py-2.5 disabled:opacity-50">Cancel</button>
+        <button type="button" :disabled="isSubmitting" @click="handleSubmit" class="btn-appsheet-save flex-1 !py-2.5 disabled:opacity-60">
+          {{ isSubmitting ? 'Menyimpan...' : 'Save' }}
+        </button>
       </div>
     </div>
   </div>
@@ -307,10 +309,14 @@ const onFileChange = (e: Event, which: 'asal' | 'tujuan') => {
   }
 }
 
+const isSubmitting = ref(false)
+
 const handleSubmit = () => {
+  if (isSubmitting.value) return
   const qty = Number(form.value.jumlah || 0)
   if (qty <= 0 || !form.value.targetBlok.trim() || !form.value.nomorDokumen.trim()) return
 
+  isSubmitting.value = true
   emit('submit', {
     quantity: qty,
     targetGudang: form.value.targetGudang,

@@ -1,14 +1,20 @@
 import type { H3Event } from 'h3'
 
+export function registerBackgroundTask(event: H3Event, promise: Promise<any>) {
+  const cfCtx = (event?.context?.cloudflare as any)?.context
+  if (cfCtx && typeof cfCtx.waitUntil === 'function') {
+    cfCtx.waitUntil(promise)
+  } else if (typeof (event as any).waitUntil === 'function') {
+    (event as any).waitUntil(promise)
+  }
+}
+
 /**
- * Forward write events (Penerimaan, Pengiriman/Muat, Transfer Blok, Edit, Verifikasi, Delete, Opname)
- * to the Google Apps Script Web App (`GSHEET_WEBHOOK_URL`) so Google Sheets & Kartu Stok
- * stay automatically in sync with Neon PostgreSQL.
- *
- * Returns a Promise so callers can `await` it cleanly (preventing Cloudflare Workers from killing
- * un-awaited background fetches) while also registering `waitUntil` for fire-and-forget callers.
+ * Send a single payload to the Google Apps Script Web App (`GSHEET_WEBHOOK_URL`).
+ * Uses native `fetch` with `Content-Type: text/plain;charset=utf-8` and `redirect: 'follow'`
+ * which Google Apps Script `doPost(e)` handles reliably across 302 redirects.
  */
-export function forwardToAppsScript(
+export function sendToAppsScriptNow(
   event: H3Event,
   payload: Record<string, any>
 ): Promise<{ ok: boolean; skipped?: boolean; error?: string }> {
@@ -28,9 +34,9 @@ export function forwardToAppsScript(
   ).trim()
 
   const controller = new AbortController()
-  const timeout = setTimeout(() => controller.abort(), 12000)
+  const timeout = setTimeout(() => controller.abort(), 25000)
 
-  const reqPromise = fetch(webhookUrl, {
+  return fetch(webhookUrl, {
     method: 'POST',
     redirect: 'follow',
     headers: {
@@ -56,14 +62,34 @@ export function forwardToAppsScript(
       console.warn('Apps Script sync notice:', err?.message || err)
       return { ok: false, error: String(err?.message || err) }
     })
+}
 
-  // Also register waitUntil so fire-and-forget callers stay alive on Cloudflare Pages Workers
-  const cfCtx = (event?.context?.cloudflare as any)?.context
-  if (cfCtx && typeof cfCtx.waitUntil === 'function') {
-    cfCtx.waitUntil(reqPromise)
-  } else if (typeof (event as any).waitUntil === 'function') {
-    (event as any).waitUntil(reqPromise)
-  }
-
+/**
+ * Fire-and-forget wrapper that registers the Apps Script call with Cloudflare `waitUntil`
+ * so the API responds to the user immediately (< 300ms) while Sheets sync finishes cleanly in background.
+ */
+export function forwardToAppsScript(
+  event: H3Event,
+  payload: Record<string, any>
+): Promise<{ ok: boolean; skipped?: boolean; error?: string }> {
+  const reqPromise = sendToAppsScriptNow(event, payload)
+  registerBackgroundTask(event, reqPromise)
   return reqPromise
+}
+
+/**
+ * Send multiple payloads sequentially in ONE `waitUntil` background task
+ * (e.g., Transfer Blok OUT row followed by IN row) so Apps Script never collides on spreadsheet locks.
+ */
+export function forwardSequenceToAppsScript(
+  event: H3Event,
+  payloads: Record<string, any>[]
+) {
+  const seqPromise = (async () => {
+    for (const p of payloads) {
+      await sendToAppsScriptNow(event, p)
+    }
+  })()
+  registerBackgroundTask(event, seqPromise)
+  return seqPromise
 }
