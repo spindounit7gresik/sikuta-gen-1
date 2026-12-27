@@ -5,7 +5,26 @@ import { forwardToAppsScript } from '~/server/utils/gsheetWebhook'
 export default defineEventHandler(async (event) => {
   const sql = getNeonClient(event)
   const body = await readBody(event)
-  const id = body.id || `${new Date().toISOString().replace(/\D/g, '').slice(0, 14)}-${Math.random().toString(16).slice(2, 10)}`
+  // Format current WIB (Asia/Jakarta) time identically to SIKUTA Sheets: "27/12/2026 21.40.47"
+  const getWibParts = (d = new Date()) => {
+    const wib = new Date(d.getTime() + 7 * 60 * 60 * 1000)
+    const pad = (n: number) => String(n).padStart(2, '0')
+    const dd = pad(wib.getUTCDate())
+    const mm = pad(wib.getUTCMonth() + 1)
+    const yyyy = wib.getUTCFullYear()
+    const hh = pad(wib.getUTCHours())
+    const mi = pad(wib.getUTCMinutes())
+    const ss = pad(wib.getUTCSeconds())
+    return {
+      idPrefix: `${yyyy}${mm}${dd}${hh}${mi}${ss}`,
+      dateTime: `${dd}/${mm}/${yyyy} ${hh}.${mi}.${ss}`,
+      dateOnly: `${dd}/${mm}/${yyyy}`,
+      isoFormatted: `${yyyy}-${mm}-${dd} ${hh}:${mi}:${ss}`
+    }
+  }
+
+  const wib = getWibParts()
+  const id = body.id || `${wib.idPrefix}-${Math.random().toString(16).slice(2, 10)}`
 
   const qty = Array.isArray(body.items) ? Number(body.items[0]?.quantity || 0) : Number(body.quantity || 0)
   const gudang = String(body.gudang || 'A').trim().toUpperCase()
@@ -16,7 +35,10 @@ export default defineEventHandler(async (event) => {
   const rawKode = String(body.sku || body.kode_material || '').trim()
   const tokens = rawKode.split(/\s+/)
   const sku = tokens[tokens.length - 1] || rawKode
-  const nowStr = new Date().toLocaleString('id-ID')
+
+  const tanggalStr = String(body.transaction_date || wib.dateTime).trim()
+  const tanggalPotong = tanggalStr.match(/^(\d{2}\/\d{2}\/\d{4})/)?.[1] || wib.dateOnly
+  const nowStr = wib.dateTime
 
   // Forward transaction to Google Sheets & Kartu Stok via Apps Script Web App (dual-write)
   const forwardToGoogleSheets = () => {
@@ -33,7 +55,9 @@ export default defineEventHandler(async (event) => {
       blok_asal: body.blok_asal || '',
       quantity: qty,
       reference_number: body.reference_number || '',
-      transaction_date: body.transaction_date || nowStr,
+      transaction_date: tanggalStr,
+      timestamp_auto: nowStr,
+      tanggal_potong: tanggalPotong,
       notes: body.notes || '',
       created_by: body.created_by || '',
       gambar: body.gambar || ''
@@ -70,11 +94,11 @@ export default defineEventHandler(async (event) => {
     const rows = await sql`
       INSERT INTO public.rekap_muatan (
         id, tanggal, timestamp_auto, keterangan, masuk, keluar,
-        petugas, kode_material, gudang, blok, nomor_dokumen,
+        petugas, kode_material, gudang, blok, tanggal_potong, nomor_dokumen,
         status, perubahan_stok, sloc
       ) VALUES (
         ${id},
-        ${body.transaction_date || nowStr},
+        ${tanggalStr},
         ${nowStr},
         ${body.notes || ''},
         ${masuk},
@@ -83,6 +107,7 @@ export default defineEventHandler(async (event) => {
         ${sku},
         ${gudang},
         ${blok},
+        ${tanggalPotong},
         ${body.reference_number || '-'},
         ${body.status || 'completed'},
         ${perubahan},
