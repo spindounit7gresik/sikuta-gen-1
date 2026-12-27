@@ -255,7 +255,7 @@ export const useWarehouse = () => {
       if (document.visibilityState === 'visible' && navigator.onLine && !isSyncing.value) {
         syncFromSheets(true)
       }
-    }, 60000)
+    }, 120000)
   }
 
   // Ensure connection status is known before writing

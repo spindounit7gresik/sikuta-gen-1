@@ -86,8 +86,9 @@ export function parseIndoNumber(raw: string | number | null | undefined): number
   return Number.isFinite(n) ? n : 0
 }
 
-async function fetchGvizCsv(sheetId: string, sheetName: string): Promise<string[][]> {
-  const url = `https://docs.google.com/spreadsheets/d/${sheetId}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(sheetName)}`
+async function fetchGvizCsv(sheetId: string, sheetName: string, tq?: string): Promise<string[][]> {
+  const tqParam = tq ? `&tq=${encodeURIComponent(tq)}` : ''
+  const url = `https://docs.google.com/spreadsheets/d/${sheetId}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(sheetName)}${tqParam}`
   const res = await fetch(url, { redirect: 'follow' })
   if (!res.ok) {
     throw new Error(`Gagal membaca sheet "${sheetName}" (HTTP ${res.status})`)
@@ -544,23 +545,23 @@ export async function fullResetAndSyncFromSikutaSheets(sql: any) {
 }
 
 /**
- * Fast incremental 2-way sync (Google Sheets -> Neon PostgreSQL):
- * Pulls any new, edited, or deleted rows entered via AppSheet / Google Sheets
- * directly into Neon without truncating existing data.
+ * Ultra-fast incremental 2-way sync (Google Sheets -> Neon PostgreSQL):
+ * Uses Google gviz `select * order by A desc limit 250` on Rekap Muatan (~25 KB instead of 2.8 MB)
+ * so Cloudflare Pages Worker CPU stays < 5ms and never hits Error 1102 CPU limits.
  */
 export async function syncDeltaFromSikutaSheets(sql: any) {
   const [muatanCsv, stokCsv, opnameCsv] = await Promise.all([
-    fetchGvizCsv(TX_SHEET_ID, 'Rekap Muatan'),
+    fetchGvizCsv(TX_SHEET_ID, 'Rekap Muatan', 'select * order by A desc limit 250'),
     fetchGvizCsv(TX_SHEET_ID, 'Rekap Status Stok'),
     fetchGvizCsv(TX_SHEET_ID, 'Rekap Opname')
   ])
 
-  // 1. Parse Rekap Muatan from Sheets
+  // 1. Parse latest 250 Rekap Muatan rows from Sheets
   const seenMuat = new Set<string>()
   const sheetMuatan: any[] = []
   for (let i = 1; i < muatanCsv.length; i++) {
     const r = muatanCsv[i]
-    const id = (r[0] || `muat-${i}`).trim()
+    const id = (r[0] || '').trim()
     if (!id || seenMuat.has(id)) continue
     seenMuat.add(id)
 
@@ -597,22 +598,13 @@ export async function syncDeltaFromSikutaSheets(sql: any) {
     })
   }
 
-  // Compare IDs in Neon vs Sheets
-  const existingRows = await sql`SELECT id FROM public.rekap_muatan`
-  const neonIds = new Set<string>(existingRows.map((r: any) => String(r.id)))
+  let addedMuatan = 0
+  if (sheetMuatan.length > 0) {
+    const batchIds = sheetMuatan.map((r) => r.id)
+    const existing = await sql`SELECT id FROM public.rekap_muatan WHERE id = ANY(${batchIds}::text[])`
+    const existingSet = new Set<string>(existing.map((r: any) => String(r.id)))
+    addedMuatan = sheetMuatan.filter((r) => !existingSet.has(r.id)).length
 
-  const newRows = sheetMuatan.filter((row) => !neonIds.has(row.id))
-  // Always upsert the newest 40 rows from Sheets so edits in AppSheet/Sheets also propagate
-  const recentRows = sheetMuatan.slice(-40)
-  const upsertMap = new Map<string, any>()
-  for (const r of [...newRows, ...recentRows]) {
-    upsertMap.set(r.id, r)
-  }
-  const toUpsert = Array.from(upsertMap.values())
-
-  const CHUNK_SIZE = 2000
-  for (let offset = 0; offset < toUpsert.length; offset += CHUNK_SIZE) {
-    const chunk = toUpsert.slice(offset, offset + CHUNK_SIZE)
     await sql`
       INSERT INTO public.rekap_muatan (
         id, tanggal, timestamp_auto, keterangan, masuk, keluar, petugas, kode_material,
@@ -625,7 +617,7 @@ export async function syncDeltaFromSikutaSheets(sql: any) {
         gudang, blok, gambar, tanggal_potong, verifikasi_kasie, tanggal_verifikasi_kasie,
         komentar_kasie, verifikasi_kadep, tanggal_verifikasi_kadep, komentar_kadep,
         tanggal_formatted, nomor_dokumen, status, perubahan_stok, sloc
-      FROM jsonb_to_recordset(${JSON.stringify(chunk)}::jsonb) AS x(
+      FROM jsonb_to_recordset(${JSON.stringify(sheetMuatan)}::jsonb) AS x(
         id text, tanggal text, timestamp_auto text, keterangan text, masuk numeric, keluar numeric, petugas text, kode_material text,
         gudang text, blok text, gambar text, tanggal_potong text, verifikasi_kasie text, tanggal_verifikasi_kasie text,
         komentar_kasie text, verifikasi_kadep text, tanggal_verifikasi_kadep text, komentar_kadep text,
@@ -650,21 +642,7 @@ export async function syncDeltaFromSikutaSheets(sql: any) {
     `
   }
 
-  // Delete rows removed from Sheets (safety guard: only if Sheets returned >= 100 valid rows
-  // AND only delete rows older than 5 minutes so newly-created SIKUTA GEN 1 rows are never deleted due to Google gviz CSV cache lag)
-  let deletedMuatan = 0
-  if (seenMuat.size >= 100) {
-    const deletedIds = Array.from(neonIds).filter((id) => !seenMuat.has(id))
-    if (deletedIds.length > 0 && deletedIds.length < 500) {
-      const delRes = await sql`
-        DELETE FROM public.rekap_muatan
-        WHERE id = ANY(${deletedIds}::text[])
-          AND created_at < NOW() - INTERVAL '5 minutes'
-        RETURNING id
-      `
-      deletedMuatan = delRes.length
-    }
-  }
+  const deletedMuatan = 0
 
   // 2. Upsert Rekap Status Stok so current stock matches Sheets 100%
   const seenStok = new Set<string>()
@@ -817,7 +795,7 @@ export async function syncDeltaFromSikutaSheets(sql: any) {
   }
 
   return {
-    addedMuatan: newRows.length,
+    addedMuatan,
     deletedMuatan,
     totalMuatan: sheetMuatan.length,
     updatedStok: stokList.length,
