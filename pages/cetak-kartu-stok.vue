@@ -25,6 +25,19 @@
 
         <button
           type="button"
+          :disabled="cardsToRender.length === 0 || isLoadingHistories || isExportingExcel"
+          @click="handleExportExcel"
+          class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-white shadow-sm cursor-pointer transition-all hover:opacity-95 active:scale-95 disabled:opacity-50"
+          style="background: linear-gradient(135deg, #16a34a 0%, #15803d 100%);"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+          </svg>
+          <span>{{ isExportingExcel ? 'Membuat Excel...' : 'Export Excel (.xlsx)' }}</span>
+        </button>
+
+        <button
+          type="button"
           :disabled="cardsToRender.length === 0 || isLoadingHistories"
           @click="handlePrint"
           class="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold text-white shadow-sm cursor-pointer transition-all hover:opacity-95 active:scale-95 disabled:opacity-50"
@@ -258,7 +271,7 @@
             </div>
 
             <!-- ROW 4: OFFICIAL 2-ROW MERGED LEDGER TABLE (EXACT TIMES NEW ROMAN & CENTERED) -->
-            <table class="w-full border-collapse text-[11.5px] bg-white">
+            <table class="ks-ledger-table w-full border-collapse text-[11.5px] bg-white">
               <thead>
                 <tr class="bg-white border-b border-black text-center font-bold uppercase">
                   <th rowspan="2" class="border-r border-black py-1.5 px-2 w-[13%]">TANGGAL</th>
@@ -317,12 +330,15 @@ import { ref, computed, watch, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { useWarehouse } from '~/composables/useWarehouse'
 import { useMasterData } from '~/composables/useMasterData'
+import { useToast } from '~/composables/useToast'
 import { parseSikutaTimestamp } from '~/utils/dateSort'
+import { printKartuStokDocument, exportKartuStokExcel } from '~/utils/kartuStokExport'
 import type { InventoryItem, StockTransaction } from '~/types/inventory'
 
 const route = useRoute()
 const { items, initStore } = useWarehouse()
 const { masterProducts, loadMasterData } = useMasterData()
+const { showSuccess, showError } = useToast()
 
 const selectedGudang = ref('A')
 const selectedSlocBlok = ref('')
@@ -330,6 +346,7 @@ const selectedItemId = ref('ALL')
 const onlyActiveStock = ref(true)
 const includeBlankRows = ref(true)
 const isLoadingHistories = ref(false)
+const isExportingExcel = ref(false)
 
 // Cache of full transactions per item key (sku:gudang:blok)
 const historyCache = ref<Record<string, StockTransaction[]>>({})
@@ -481,8 +498,35 @@ const blankRowCount = (existingCount: number) => {
   return Math.max(6, 18 - existingCount)
 }
 
+const buildExportTitle = () => {
+  if (!selectedSlocBlok.value) return 'Kartu Stok SPINDO'
+  const [sloc, blok] = selectedSlocBlok.value.split('|||')
+  return `${sloc} (BLOK ${blok})`
+}
+
 const handlePrint = () => {
-  window.print()
+  if (cardsToRender.value.length === 0) return
+  printKartuStokDocument(cardsToRender.value, {
+    includeBlankRows: includeBlankRows.value,
+    title: buildExportTitle()
+  })
+}
+
+const handleExportExcel = async () => {
+  if (cardsToRender.value.length === 0 || isExportingExcel.value) return
+  isExportingExcel.value = true
+  try {
+    const filename = `${buildExportTitle()}.xlsx`
+    await exportKartuStokExcel(cardsToRender.value, filename, {
+      includeBlankRows: includeBlankRows.value
+    })
+    showSuccess(`File Excel "${filename}" (${cardsToRender.value.length} sheet) berhasil diunduh!`)
+  } catch (err) {
+    console.error('Export Excel Kartu Stok error:', err)
+    showError('Gagal membuat file Excel. Silakan coba lagi.')
+  } finally {
+    isExportingExcel.value = false
+  }
 }
 
 onMounted(async () => {
@@ -526,14 +570,32 @@ onMounted(async () => {
   max-width: 210mm;
 }
 
+.ks-ledger-table {
+  border-collapse: collapse;
+}
+
+.ks-ledger-table th,
+.ks-ledger-table td {
+  border: 1px solid #000000 !important;
+}
+
 @media print {
   .kartu-stok-sheet {
     max-width: none !important;
     width: 100% !important;
     margin: 0 !important;
-    padding: 0 !important;
+    padding: 10mm !important;
     box-shadow: none !important;
     border: none !important;
+  }
+
+  .ks-ledger-table thead {
+    display: table-header-group;
+  }
+
+  .ks-ledger-table tr {
+    page-break-inside: avoid;
+    break-inside: avoid;
   }
 
   .print-page-break {
