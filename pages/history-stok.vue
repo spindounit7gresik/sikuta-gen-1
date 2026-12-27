@@ -6,13 +6,13 @@
       :class="selectedTrx ? 'hidden lg:flex' : 'flex'"
       :style="{ backgroundColor: 'var(--color-header-bg)', borderColor: 'var(--color-header-border)' }"
     >
-      <div class="hidden md:flex items-center gap-2">
-        <h2 class="text-base font-normal" :style="{ color: 'var(--color-text-primary)' }">
+      <div class="hidden md:flex items-center gap-2.5">
+        <h2 class="text-base font-bold tracking-tight" :style="{ color: 'var(--color-text-primary)' }">
           History Stok
         </h2>
         <span
-          class="text-xs px-2 py-0.5 rounded-full font-mono font-medium"
-          :style="{ backgroundColor: 'var(--color-badge-bg)', color: 'var(--color-badge-text)' }"
+          class="text-xs px-2.5 py-0.5 rounded-full font-mono font-semibold"
+          style="background-color: rgba(229, 57, 53, 0.1); color: #dc2626;"
         >
           {{ new Intl.NumberFormat('id-ID').format(totalServerCount || filteredHistory.length) }} transaksi
         </span>
@@ -156,7 +156,7 @@
         :class="selectedTrx ? 'hidden lg:flex lg:flex-shrink-0' : 'flex-1'"
         :style="selectedTrx ? { width: `${leftPaneWidth}%` } : undefined"
       >
-        <div class="flex-1 min-h-0 md:border md:rounded-xl overflow-hidden surface-card flex flex-col">
+        <div class="flex-1 min-h-0 md:border md:rounded-2xl overflow-hidden surface-card flex flex-col">
           <div class="flex-1 overflow-auto">
             <table class="w-full text-left text-xs whitespace-nowrap">
               <thead class="sticky top-0 z-10">

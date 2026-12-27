@@ -22,7 +22,7 @@
           </h2>
         </template>
         <template v-else>
-          <h2 class="hidden md:block text-base font-normal" :style="{ color: 'var(--color-text-primary)' }">
+          <h2 class="hidden md:block text-base font-bold tracking-tight" :style="{ color: 'var(--color-text-primary)' }">
             Stock Opname
           </h2>
           <span

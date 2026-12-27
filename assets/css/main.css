@@ -64,9 +64,9 @@
     --color-header-border: #e5e7eb;
 
     /* Table */
-    --color-table-header-bg: #f9fafb;
-    --color-table-row-hover: rgba(0, 0, 0, 0.02);
-    --color-table-divider: #f3f4f6;
+    --color-table-header-bg: #f8fafc;
+    --color-table-row-hover: rgba(229, 57, 53, 0.045);
+    --color-table-divider: #eef2f6;
 
     /* Desktop Dark Industrial Sidebar */
     --color-desktop-sidebar-bg: #0f172a;
@@ -154,8 +154,8 @@
     --color-header-border: #1e293b;
 
     /* Table */
-    --color-table-header-bg: rgba(30, 41, 59, 0.6);
-    --color-table-row-hover: rgba(255, 255, 255, 0.03);
+    --color-table-header-bg: #0f172a;
+    --color-table-row-hover: rgba(239, 68, 68, 0.08);
     --color-table-divider: #1e293b;
 
     /* Desktop Dark Industrial Sidebar */
@@ -331,6 +331,36 @@
   border-color: var(--color-card-border);
   box-shadow: var(--color-card-shadow);
   transition: var(--transition-theme);
+}
+
+/* ============================================
+   MODERN GEN-1 DATA TABLE STYLING
+   ============================================ */
+.surface-card table {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.surface-card thead th {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.055em;
+  padding-top: 13px;
+  padding-bottom: 13px;
+  border-bottom: 1.5px solid var(--color-border-primary);
+  backdrop-filter: blur(8px);
+}
+
+.surface-card tbody td {
+  padding-top: 11px;
+  padding-bottom: 11px;
+  font-size: 12.5px;
+  transition: background-color 0.15s ease;
+}
+
+.surface-card tbody tr:last-child td {
+  border-bottom: none;
 }
 
 .text-primary {

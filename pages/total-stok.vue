@@ -6,13 +6,13 @@
       :class="selectedItem ? 'hidden lg:flex' : 'flex'"
       :style="{ backgroundColor: 'var(--color-header-bg)', borderColor: 'var(--color-header-border)' }"
     >
-      <div class="hidden md:flex items-center gap-2">
-        <h2 class="text-base font-normal" :style="{ color: 'var(--color-text-primary)' }">
+      <div class="hidden md:flex items-center gap-2.5">
+        <h2 class="text-base font-bold tracking-tight" :style="{ color: 'var(--color-text-primary)' }">
           Total Stok
         </h2>
         <span
-          class="text-xs px-2 py-0.5 rounded-full font-normal"
-          :style="{ backgroundColor: 'var(--color-badge-bg)', color: 'var(--color-badge-text)' }"
+          class="text-xs px-2.5 py-0.5 rounded-full font-semibold"
+          style="background-color: rgba(229, 57, 53, 0.1); color: #dc2626;"
         >
           {{ groupedMaterials.length }} material
         </span>
@@ -150,12 +150,12 @@
           : 'flex-1'"
         :style="selectedItem ? { width: `${leftPaneWidth}%` } : undefined"
       >
-        <div class="border rounded-lg overflow-hidden surface-card">
+        <div class="border rounded-2xl overflow-hidden surface-card">
           <div class="overflow-x-auto">
             <table class="w-full text-left text-xs whitespace-nowrap">
-              <thead>
+              <thead class="sticky top-0 z-10">
                 <tr
-                  class="border-b font-medium"
+                  class="border-b font-semibold"
                   :style="{ backgroundColor: 'var(--color-table-header-bg)', borderColor: 'var(--color-border-primary)', color: 'var(--color-text-secondary)' }"
                 >
                   <th class="py-3 px-4 w-24">Gudang</th>
@@ -173,15 +173,22 @@
                     :style="{ backgroundColor: 'var(--color-surface-secondary)', borderColor: 'var(--color-border-primary)' }"
                   >
                     <td colspan="5" class="py-2.5 px-4">
-                      <div class="flex items-center gap-2.5">
-                        <span class="font-medium uppercase text-xs" :style="{ color: 'var(--color-text-primary)' }">
-                          {{ group.label }}
-                        </span>
+                      <div class="flex items-center justify-between gap-2.5">
+                        <div class="flex items-center gap-2 min-w-0">
+                          <span class="w-2 h-2 rounded-full flex-shrink-0" style="background-color: #E53935;"></span>
+                          <span class="font-bold uppercase text-xs tracking-tight truncate" :style="{ color: 'var(--color-text-primary)' }">
+                            {{ group.label }}
+                          </span>
+                        </div>
                         <span
-                          class="px-2 py-0.5 rounded text-[11px] font-semibold"
-                          :style="{ backgroundColor: 'var(--color-badge-bg)', color: 'var(--color-text-primary)' }"
+                          class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold font-mono tabular-nums flex-shrink-0"
+                          :style="group.totalStock > 0
+                            ? { backgroundColor: 'var(--color-success-bg)', color: 'var(--color-success-text)' }
+                            : group.totalStock < 0
+                              ? { backgroundColor: 'var(--color-danger-bg)', color: 'var(--color-danger-text)' }
+                              : { backgroundColor: 'var(--color-badge-bg)', color: 'var(--color-badge-text)' }"
                         >
-                          {{ formatNumber(group.totalStock) }}
+                          {{ formatNumber(group.totalStock) }} PC
                         </span>
                       </div>
                     </td>
@@ -199,10 +206,15 @@
                     @mouseenter="selectedItem?.id !== row.id ? (($event.currentTarget as HTMLElement).style.backgroundColor = 'var(--color-table-row-hover)') : null"
                     @mouseleave="selectedItem?.id !== row.id ? (($event.currentTarget as HTMLElement).style.backgroundColor = 'transparent') : null"
                   >
-                    <td class="py-2.5 px-4 font-medium" :style="{ color: 'var(--color-text-primary)' }">
-                      {{ row.gudang || 'A' }}
+                    <td class="py-2.5 px-4">
+                      <span
+                        class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold"
+                        style="background-color: rgba(229, 57, 53, 0.10); color: #dc2626;"
+                      >
+                        GD {{ row.gudang || 'A' }}
+                      </span>
                     </td>
-                    <td class="py-2.5 px-4" :style="{ color: 'var(--color-text-primary)' }">
+                    <td class="py-2.5 px-4 font-semibold" :style="{ color: 'var(--color-text-primary)' }">
                       {{ row.blok || 'A1' }}
                     </td>
                     <td class="py-2.5 px-4 font-medium" :style="{ color: 'var(--color-text-primary)' }">

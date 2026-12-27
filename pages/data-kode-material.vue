@@ -5,13 +5,13 @@
       class="min-h-14 px-4 sm:px-6 py-2 border-b flex flex-wrap items-center justify-between flex-shrink-0 gap-3"
       :style="{ backgroundColor: 'var(--color-header-bg)', borderColor: 'var(--color-header-border)' }"
     >
-      <div class="flex items-center gap-2">
-        <h2 class="text-base font-normal" :style="{ color: 'var(--color-text-primary)' }">
+      <div class="flex items-center gap-2.5">
+        <h2 class="text-base font-bold tracking-tight" :style="{ color: 'var(--color-text-primary)' }">
           Data Kode Material
         </h2>
         <span
-          class="text-xs px-2 py-0.5 rounded-full font-normal"
-          :style="{ backgroundColor: 'var(--color-badge-bg)', color: 'var(--color-badge-text)' }"
+          class="text-xs px-2.5 py-0.5 rounded-full font-semibold"
+          style="background-color: rgba(229, 57, 53, 0.1); color: #dc2626;"
         >
           {{ filteredMaterials.length }} kode
         </span>
@@ -113,12 +113,12 @@
         :style="selectedMaterial ? { width: `${leftPaneWidth}%` } : undefined"
       >
         <!-- DESKTOP TABLE -->
-        <div class="hidden md:block border rounded-lg overflow-hidden surface-card shadow-2xs">
+        <div class="hidden md:block border rounded-2xl overflow-hidden surface-card">
           <div class="overflow-x-auto">
             <table class="w-full text-left text-xs whitespace-nowrap">
-              <thead>
+              <thead class="sticky top-0 z-10">
                 <tr
-                  class="border-b font-medium"
+                  class="border-b font-semibold"
                   :style="{ backgroundColor: 'var(--color-table-header-bg)', borderColor: 'var(--color-border-primary)', color: 'var(--color-text-secondary)' }"
                 >
                   <th class="py-3 px-4">Kode Produk</th>
@@ -143,17 +143,25 @@
                   @mouseenter="selectedMaterial?.kodeProduk !== mat.kodeProduk ? (($event.currentTarget as HTMLElement).style.backgroundColor = 'var(--color-table-row-hover)') : null"
                   @mouseleave="selectedMaterial?.kodeProduk !== mat.kodeProduk ? (($event.currentTarget as HTMLElement).style.backgroundColor = 'transparent') : null"
                 >
-                  <td class="py-2.5 px-4 font-mono font-medium" :style="{ color: 'var(--color-text-primary)' }">
+                  <td class="py-2.5 px-4 font-mono font-bold text-[12px]" :style="{ color: 'var(--color-text-primary)' }">
                     {{ mat.kodeProduk }}
                   </td>
-                  <td class="py-2.5 px-4 font-medium max-w-[260px] truncate" :style="{ color: 'var(--color-text-primary)' }" :title="mat.namaMudah">
+                  <td class="py-2.5 px-4 font-semibold max-w-[260px] truncate" :style="{ color: 'var(--color-text-primary)' }" :title="mat.namaMudah">
                     {{ mat.namaMudah }}
                   </td>
-                  <td class="py-2.5 px-4">{{ mat.jenis }}</td>
+                  <td class="py-2.5 px-4">
+                    <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold" :style="{ backgroundColor: 'var(--color-surface-secondary)', color: 'var(--color-text-primary)' }">
+                      {{ mat.jenis }}
+                    </span>
+                  </td>
                   <td class="py-2.5 px-4 max-w-[220px] truncate" :title="mat.deskripsi">{{ mat.deskripsi }}</td>
-                  <td class="py-2.5 px-4">{{ mat.ukuran }}</td>
-                  <td class="py-2.5 px-4">{{ mat.kelas }}</td>
-                  <td class="py-2.5 px-4">{{ mat.diameter }}</td>
+                  <td class="py-2.5 px-4 font-mono font-semibold">{{ mat.ukuran }}</td>
+                  <td class="py-2.5 px-4">
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide" style="background-color: rgba(37, 99, 235, 0.1); color: #2563eb;">
+                      {{ mat.kelas }}
+                    </span>
+                  </td>
+                  <td class="py-2.5 px-4 font-mono">{{ mat.diameter }}</td>
                   <td class="py-2.5 px-2 text-right" :style="{ color: 'var(--color-text-tertiary)' }">&gt;</td>
                 </tr>
 
@@ -174,13 +182,18 @@
             :key="mat.kodeProduk"
             type="button"
             @click="selectedKode = mat.kodeProduk"
-            class="w-full text-left border rounded-lg p-4 space-y-1.5 surface-card cursor-pointer"
+            class="w-full text-left border rounded-2xl p-4 space-y-2 surface-card cursor-pointer active:scale-[0.99] transition-all"
             :style="{ borderColor: 'var(--color-border-primary)', backgroundColor: 'var(--color-surface-elevated)' }"
           >
-            <div class="font-mono text-xs font-semibold" :style="{ color: 'var(--color-text-primary)' }">{{ mat.kodeProduk }}</div>
-            <div class="text-xs font-medium" :style="{ color: 'var(--color-text-primary)' }">{{ mat.namaMudah }}</div>
-            <div class="text-[11px]" :style="{ color: 'var(--color-text-tertiary)' }">
-              {{ mat.jenis }} • {{ mat.ukuran }} • {{ mat.kelas }}
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-mono text-xs font-bold" :style="{ color: 'var(--color-text-primary)' }">{{ mat.kodeProduk }}</span>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase" style="background-color: rgba(37, 99, 235, 0.1); color: #2563eb;">{{ mat.kelas }}</span>
+            </div>
+            <div class="text-xs font-semibold" :style="{ color: 'var(--color-text-primary)' }">{{ mat.namaMudah }}</div>
+            <div class="flex items-center gap-1.5 text-[11px]" :style="{ color: 'var(--color-text-tertiary)' }">
+              <span class="px-2 py-0.5 rounded-md font-medium" :style="{ backgroundColor: 'var(--color-surface-secondary)', color: 'var(--color-text-secondary)' }">{{ mat.jenis }}</span>
+              <span>•</span>
+              <span class="font-mono font-semibold">{{ mat.ukuran }}</span>
             </div>
           </button>
         </div>
