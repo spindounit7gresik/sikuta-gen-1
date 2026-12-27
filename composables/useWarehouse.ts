@@ -209,14 +209,49 @@ export const useWarehouse = () => {
     return activeSheetsSyncPromise
   }
 
-  // Start hemat-kuota sync: 1x initial load + instant cross-tab sync + auto-sync on every write.
-  // Polling 25s & focus/visibility re-downloads removed to save ~95% Neon Network Transfer quota.
+  // Start hemat-kuota sync: 1x initial load + instant cross-tab sync + ultra-lightweight (~100 B)
+  // version check when returning to the tab so updates from Sheets callback/other operators appear automatically!
+  let lastKnownVersion = ''
+  let lastVersionCheckTs = 0
+
+  const checkServerVersionAndRefresh = async () => {
+    if (!import.meta.client) return
+    const now = Date.now()
+    if (now - lastVersionCheckTs < 12000) return
+    lastVersionCheckTs = now
+    try {
+      const res = await $fetch<{ v?: string }>('/api/warehouse/version')
+      const nextV = String(res?.v || '')
+      if (!nextV) return
+      if (lastKnownVersion && nextV !== lastKnownVersion) {
+        lastKnownVersion = nextV
+        await initStore(true, true)
+        window.dispatchEvent(new CustomEvent('sikuta:sheets-synced', { detail: { auto: true } }))
+      } else {
+        lastKnownVersion = nextV
+      }
+    } catch {}
+  }
+
   const startAutoSync = () => {
     if (!import.meta.client || autoSyncStarted) return
     autoSyncStarted = true
 
-    // Initial load once on app open
-    initStore(false, true)
+    // Initial load once on app open + capture baseline version
+    initStore(false, true).then(() => {
+      void checkServerVersionAndRefresh()
+    })
+
+    // When returning to this tab (e.g. after editing in Google Sheets / SIKUTA lama),
+    // check the 100-byte version endpoint and auto-refresh ONLY if Neon actually changed!
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') {
+        void checkServerVersionAndRefresh()
+      }
+    })
+    window.addEventListener('focus', () => {
+      void checkServerVersionAndRefresh()
+    })
 
     // Sync across open browser tabs instantly via localStorage (0 bytes Neon transfer!)
     window.addEventListener('storage', (e) => {

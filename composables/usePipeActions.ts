@@ -235,20 +235,23 @@ export const usePipeActions = () => {
     }
 
     // Sync exact local & Neon tonase on source and destination stacks in parallel
-    const remaining = Math.max(0, Number(pipe.current_stock || 0) - payload.quantity)
-    const finalDestStock = initialDestStock + payload.quantity
-    await Promise.all([
-      updateItem(pipe.id, {
-        current_stock: remaining,
-        tonase_kg: Number((remaining * perPcKg).toFixed(2)),
-        sloc: asalSloc
-      }),
-      updateItem(destStack.id, {
-        current_stock: finalDestStock,
-        tonase_kg: Number((finalDestStock * perPcKg).toFixed(2)),
-        sloc: targetSloc
-      })
-    ])
+    // (For same-block transfer pipe.id === destStack.id, net stock change is 0 so skip overwriting current_stock)
+    if (pipe.id !== destStack.id) {
+      const remaining = Math.max(0, Number(pipe.current_stock || 0) - payload.quantity)
+      const finalDestStock = initialDestStock + payload.quantity
+      await Promise.all([
+        updateItem(pipe.id, {
+          current_stock: remaining,
+          tonase_kg: Number((remaining * perPcKg).toFixed(2)),
+          sloc: asalSloc
+        }),
+        updateItem(destStack.id, {
+          current_stock: finalDestStock,
+          tonase_kg: Number((finalDestStock * perPcKg).toFixed(2)),
+          sloc: targetSloc
+        })
+      ])
+    }
 
     return `Transfer ${payload.quantity} ${pipe.unit} dari GD ${asalGudang} Blok ${asalBlok} ke GD ${targetGudang} Blok ${targetBlok} (${targetSloc}) berhasil!`
   }
