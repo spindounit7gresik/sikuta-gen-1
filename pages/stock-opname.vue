@@ -610,8 +610,8 @@
       v-if="!selectedRow && !isCorrectionView"
       @click="isCorrectionView = true"
       type="button"
-      class="md:hidden fixed right-4 bottom-20 z-20 w-13 h-13 rounded-full text-white shadow-lg flex items-center justify-center active:scale-95 transition-transform cursor-pointer"
-      style="background-color: #E53935;"
+      class="md:hidden fixed right-4 z-30 w-13 h-13 rounded-full text-white shadow-lg flex items-center justify-center active:scale-95 transition-transform cursor-pointer"
+      style="bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px)); background: linear-gradient(135deg, #E53935 0%, #C62828 100%);"
       aria-label="Buka Correction Stock Opname"
     >
       <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
