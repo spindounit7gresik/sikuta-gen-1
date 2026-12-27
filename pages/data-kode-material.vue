@@ -98,6 +98,56 @@
       <button @click="toastMessage = ''" class="cursor-pointer">✕</button>
     </div>
 
+    <!-- BULK ACTION BAR (HIDDEN FOR GUEST) -->
+    <div
+      v-if="!isGuest && selectedCodes.length > 0"
+      class="mx-4 sm:mx-6 mt-3 px-4 py-2.5 rounded-xl border flex flex-wrap items-center justify-between gap-2.5 flex-shrink-0 shadow-xs"
+      :style="{ backgroundColor: 'var(--color-accent-light)', borderColor: 'var(--color-danger-border)' }"
+    >
+      <div class="flex items-center gap-2 text-xs font-bold" :style="{ color: 'var(--color-accent-text)' }">
+        <input
+          type="checkbox"
+          :checked="isAllSelected"
+          @change="toggleSelectAll"
+          class="w-4 h-4 accent-red-600 cursor-pointer"
+          aria-label="Pilih semua kode material"
+        />
+        <span>{{ selectedCodes.length }} kode material dipilih</span>
+      </div>
+      <div class="flex items-center gap-2 flex-wrap">
+        <button
+          type="button"
+          @click="exportSelectedMaterialsCsv"
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer transition-colors hover:border-emerald-500/60"
+          :style="{ backgroundColor: 'var(--color-surface-elevated)', borderColor: 'var(--color-border-primary)', color: 'var(--color-text-primary)' }"
+        >
+          <svg class="w-3.5 h-3.5 text-emerald-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+          </svg>
+          <span>Export Terpilih</span>
+        </button>
+        <button
+          type="button"
+          @click="showBulkDeleteModal = true"
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold text-white cursor-pointer hover:opacity-90 active:scale-95 transition-all"
+          style="background: linear-gradient(135deg, #E53935 0%, #B71C1C 100%);"
+        >
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+          </svg>
+          <span>Hapus Terpilih</span>
+        </button>
+        <button
+          type="button"
+          @click="selectedCodes = []"
+          class="px-3 py-1.5 rounded-lg border text-xs font-medium cursor-pointer"
+          :style="{ backgroundColor: 'var(--color-surface-elevated)', borderColor: 'var(--color-border-primary)', color: 'var(--color-text-secondary)' }"
+        >
+          Batal
+        </button>
+      </div>
+    </div>
+
     <!-- MAIN CONTENT: TABLE (GAMBAR 1) + SPLIT VIEW DETAIL (GAMBAR 2) -->
     <div
       ref="splitContainerRef"
@@ -121,6 +171,16 @@
                   class="border-b font-semibold"
                   :style="{ backgroundColor: 'var(--color-table-header-bg)', borderColor: 'var(--color-border-primary)', color: 'var(--color-text-secondary)' }"
                 >
+                  <th v-if="!isGuest" class="py-3 pl-4 pr-2 w-10">
+                    <input
+                      type="checkbox"
+                      :checked="isAllSelected"
+                      :indeterminate.prop="isPartiallySelected"
+                      @change="toggleSelectAll"
+                      class="w-4 h-4 accent-red-600 cursor-pointer align-middle"
+                      title="Pilih semua"
+                    />
+                  </th>
                   <th class="py-3 px-4">Kode Produk</th>
                   <th class="py-3 px-4">Nama Mudah</th>
                   <th class="py-3 px-4">Jenis</th>
@@ -137,12 +197,20 @@
                   :key="mat.kodeProduk"
                   @click="selectedKode = mat.kodeProduk"
                   class="transition-colors border-b cursor-pointer"
-                  :style="selectedMaterial?.kodeProduk === mat.kodeProduk
+                  :style="selectedMaterial?.kodeProduk === mat.kodeProduk || selectedCodes.includes(mat.kodeProduk)
                     ? { backgroundColor: 'rgba(229, 57, 53, 0.12)', borderColor: 'var(--color-table-divider)' }
                     : { borderColor: 'var(--color-table-divider)' }"
-                  @mouseenter="selectedMaterial?.kodeProduk !== mat.kodeProduk ? (($event.currentTarget as HTMLElement).style.backgroundColor = 'var(--color-table-row-hover)') : null"
-                  @mouseleave="selectedMaterial?.kodeProduk !== mat.kodeProduk ? (($event.currentTarget as HTMLElement).style.backgroundColor = 'transparent') : null"
+                  @mouseenter="selectedMaterial?.kodeProduk !== mat.kodeProduk && !selectedCodes.includes(mat.kodeProduk) ? (($event.currentTarget as HTMLElement).style.backgroundColor = 'var(--color-table-row-hover)') : null"
+                  @mouseleave="selectedMaterial?.kodeProduk !== mat.kodeProduk && !selectedCodes.includes(mat.kodeProduk) ? (($event.currentTarget as HTMLElement).style.backgroundColor = 'transparent') : null"
                 >
+                  <td v-if="!isGuest" class="py-2.5 pl-4 pr-2" @click.stop>
+                    <input
+                      type="checkbox"
+                      :checked="selectedCodes.includes(mat.kodeProduk)"
+                      @change="toggleSelectCode(mat.kodeProduk)"
+                      class="w-4 h-4 accent-red-600 cursor-pointer align-middle"
+                    />
+                  </td>
                   <td class="py-2.5 px-4 font-mono font-bold text-[12px]" :style="{ color: 'var(--color-text-primary)' }">
                     {{ mat.kodeProduk }}
                   </td>
@@ -166,7 +234,7 @@
                 </tr>
 
                 <tr v-if="filteredMaterials.length === 0">
-                  <td colspan="8" class="py-10 text-center text-xs" :style="{ color: 'var(--color-text-tertiary)' }">
+                  <td :colspan="isGuest ? 8 : 9" class="py-10 text-center text-xs" :style="{ color: 'var(--color-text-tertiary)' }">
                     Tidak ada kode material yang cocok.
                   </td>
                 </tr>
@@ -177,17 +245,48 @@
 
         <!-- MOBILE CARD LIST -->
         <div class="md:hidden space-y-3">
+          <div
+            v-if="!isGuest && filteredMaterials.length > 0"
+            class="flex items-center justify-between px-3 py-2 rounded-xl border text-xs"
+            :style="{ backgroundColor: 'var(--color-surface-elevated)', borderColor: 'var(--color-border-primary)' }"
+          >
+            <label class="inline-flex items-center gap-2 font-semibold cursor-pointer" :style="{ color: 'var(--color-text-primary)' }">
+              <input
+                type="checkbox"
+                :checked="isAllSelected"
+                :indeterminate.prop="isPartiallySelected"
+                @change="toggleSelectAll"
+                class="w-4 h-4 accent-red-600 cursor-pointer"
+              />
+              <span>Pilih Semua ({{ filteredMaterials.length }})</span>
+            </label>
+            <span v-if="selectedCodes.length > 0" class="font-bold text-red-600">{{ selectedCodes.length }} dipilih</span>
+          </div>
+
           <button
             v-for="mat in filteredMaterials"
             :key="mat.kodeProduk"
             type="button"
             @click="selectedKode = mat.kodeProduk"
             class="w-full text-left border rounded-2xl p-4 space-y-2 surface-card cursor-pointer active:scale-[0.99] transition-all"
-            :style="{ borderColor: 'var(--color-border-primary)', backgroundColor: 'var(--color-surface-elevated)' }"
+            :style="{
+              borderColor: selectedCodes.includes(mat.kodeProduk) ? '#E53935' : 'var(--color-border-primary)',
+              backgroundColor: 'var(--color-surface-elevated)'
+            }"
           >
             <div class="flex items-center justify-between gap-2">
-              <span class="font-mono text-xs font-bold" :style="{ color: 'var(--color-text-primary)' }">{{ mat.kodeProduk }}</span>
-              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase" style="background-color: rgba(37, 99, 235, 0.1); color: #2563eb;">{{ mat.kelas }}</span>
+              <div class="flex items-center gap-2.5 min-w-0">
+                <input
+                  v-if="!isGuest"
+                  type="checkbox"
+                  :checked="selectedCodes.includes(mat.kodeProduk)"
+                  @click.stop
+                  @change="toggleSelectCode(mat.kodeProduk)"
+                  class="w-4 h-4 accent-red-600 cursor-pointer flex-shrink-0"
+                />
+                <span class="font-mono text-xs font-bold truncate" :style="{ color: 'var(--color-text-primary)' }">{{ mat.kodeProduk }}</span>
+              </div>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase flex-shrink-0" style="background-color: rgba(37, 99, 235, 0.1); color: #2563eb;">{{ mat.kelas }}</span>
             </div>
             <div class="text-xs font-semibold" :style="{ color: 'var(--color-text-primary)' }">{{ mat.namaMudah }}</div>
             <div class="flex items-center gap-1.5 text-[11px]" :style="{ color: 'var(--color-text-tertiary)' }">
@@ -536,6 +635,17 @@
       @cancel="pendingDeleteKode = null"
       @confirm="confirmDeleteMaterial"
     />
+
+    <!-- BULK DELETE CONFIRMATION MODAL -->
+    <ConfirmDeleteModal
+      :open="showBulkDeleteModal"
+      :title="`Hapus ${selectedCodes.length} Kode Material?`"
+      message="Seluruh kode material yang dipilih akan dihapus dari daftar lokal Anda."
+      :item-title="`${selectedCodes.length} kode material dipilih`"
+      confirm-label="Ya, Hapus Semua"
+      @cancel="showBulkDeleteModal = false"
+      @confirm="confirmBulkDeleteMaterials"
+    />
   </div>
 </template>
 
@@ -544,6 +654,7 @@ import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useMasterData, type MasterProduct } from '~/composables/useMasterData'
 import { useOperator } from '~/composables/useOperator'
 import { matchesSmartSearch } from '~/utils/dateSort'
+import { downloadCsv, formatExportDateStamp } from '~/utils/exportCsv'
 
 type MaterialMaster = MasterProduct
 
@@ -672,6 +783,54 @@ const saveForm = () => {
 }
 
 const pendingDeleteKode = ref<string | null>(null)
+const selectedCodes = ref<string[]>([])
+const showBulkDeleteModal = ref(false)
+
+const isAllSelected = computed(() =>
+  filteredMaterials.value.length > 0 &&
+  filteredMaterials.value.every(m => selectedCodes.value.includes(m.kodeProduk))
+)
+
+const isPartiallySelected = computed(() =>
+  selectedCodes.value.length > 0 && !isAllSelected.value
+)
+
+const toggleSelectAll = () => {
+  if (isAllSelected.value) {
+    selectedCodes.value = []
+  } else {
+    selectedCodes.value = filteredMaterials.value.map(m => m.kodeProduk)
+  }
+}
+
+const toggleSelectCode = (kode: string) => {
+  const idx = selectedCodes.value.indexOf(kode)
+  if (idx === -1) selectedCodes.value.push(kode)
+  else selectedCodes.value.splice(idx, 1)
+}
+
+const confirmBulkDeleteMaterials = () => {
+  if (selectedCodes.value.length === 0) return
+  const delSet = new Set(selectedCodes.value)
+  materials.value = materials.value.filter(m => !delSet.has(m.kodeProduk))
+  if (selectedKode.value && delSet.has(selectedKode.value)) selectedKode.value = null
+  if (import.meta.client) {
+    localStorage.setItem('sikuta_kode_materials', JSON.stringify(materials.value))
+  }
+  const count = delSet.size
+  selectedCodes.value = []
+  showBulkDeleteModal.value = false
+  showToast(`${count} Kode Material berhasil dihapus.`)
+}
+
+const exportSelectedMaterialsCsv = () => {
+  const rowsData = materials.value.filter(m => selectedCodes.value.includes(m.kodeProduk))
+  if (rowsData.length === 0) return
+  const headers = ['Kode Produk', 'Nama Mudah', 'Jenis', 'Deskripsi', 'Ukuran', 'Class', 'Pengerjaan', 'Diameter']
+  const rows = rowsData.map(m => [m.kodeProduk, m.namaMudah, m.jenis, m.deskripsi, m.ukuran, m.kelas, m.pengerjaan, m.diameter])
+  downloadCsv(`SIKUTA-Kode-Material-Terpilih-${formatExportDateStamp()}.csv`, headers, rows)
+  showToast(`${rows.length} Kode Material berhasil di-export!`)
+}
 
 const deleteMaterial = (kode: string) => {
   pendingDeleteKode.value = kode

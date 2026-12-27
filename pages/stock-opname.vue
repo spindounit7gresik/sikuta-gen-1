@@ -352,6 +352,49 @@
           </span>
         </div>
 
+        <!-- BULK ACTION BAR (HIDDEN FOR GUEST) -->
+        <div
+          v-if="!isGuest && selectedOpnameIds.length > 0"
+          class="px-4 py-2.5 border-b flex flex-wrap items-center justify-between gap-2 flex-shrink-0"
+          :style="{ backgroundColor: 'var(--color-accent-light)', borderColor: 'var(--color-danger-border)' }"
+        >
+          <div class="flex items-center gap-2 text-xs font-bold" :style="{ color: 'var(--color-accent-text)' }">
+            <input
+              type="checkbox"
+              :checked="isAllSelected"
+              @change="toggleSelectAll"
+              class="w-4 h-4 accent-red-600 cursor-pointer"
+            />
+            <span>{{ selectedOpnameIds.length }} item dipilih</span>
+          </div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <button
+              type="button"
+              @click="exportSelectedOpnameCsv"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer hover:border-emerald-500/60"
+              :style="{ backgroundColor: 'var(--color-surface-elevated)', borderColor: 'var(--color-border-primary)', color: 'var(--color-text-primary)' }"
+            >
+              <span>Export Terpilih</span>
+            </button>
+            <button
+              type="button"
+              @click="showBulkDeleteModal = true"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold text-white cursor-pointer hover:opacity-90 active:scale-95"
+              style="background: linear-gradient(135deg, #E53935 0%, #B71C1C 100%);"
+            >
+              <span>Hapus Terpilih</span>
+            </button>
+            <button
+              type="button"
+              @click="selectedOpnameIds = []"
+              class="px-3 py-1.5 rounded-lg border text-xs font-medium cursor-pointer"
+              :style="{ backgroundColor: 'var(--color-surface-elevated)', borderColor: 'var(--color-border-primary)', color: 'var(--color-text-secondary)' }"
+            >
+              Batal
+            </button>
+          </div>
+        </div>
+
         <!-- UNIFIED SCROLLABLE TABLE (WEB & MOBILE) -->
         <div class="flex-1 min-h-0 md:border md:rounded-2xl overflow-hidden surface-card flex flex-col">
           <div class="flex-1 overflow-auto">
@@ -361,6 +404,16 @@
                   class="border-b font-semibold"
                   :style="{ backgroundColor: 'var(--color-table-header-bg)', borderColor: 'var(--color-border-primary)', color: 'var(--color-text-secondary)' }"
                 >
+                  <th v-if="!isGuest" class="py-3 pl-4 pr-2 w-10">
+                    <input
+                      type="checkbox"
+                      :checked="isAllSelected"
+                      :indeterminate.prop="isPartiallySelected"
+                      @change="toggleSelectAll"
+                      class="w-4 h-4 accent-red-600 cursor-pointer align-middle"
+                      title="Pilih semua"
+                    />
+                  </th>
                   <th class="py-3 px-4">Gudang</th>
                   <th class="py-3 px-4">Blok</th>
                   <th class="py-3 px-4">Kode Material</th>
@@ -380,8 +433,18 @@
                     class="border-b"
                     :style="{ backgroundColor: 'var(--color-surface-secondary)', borderColor: 'var(--color-border-primary)' }"
                   >
-                    <td colspan="10" class="py-2 px-4 font-bold text-xs" :style="{ color: 'var(--color-text-primary)' }">
-                      {{ group.blok }}
+                    <td :colspan="isGuest ? 10 : 11" class="py-2 px-4 font-bold text-xs" :style="{ color: 'var(--color-text-primary)' }">
+                      <label class="inline-flex items-center gap-2 cursor-pointer">
+                        <input
+                          v-if="!isGuest"
+                          type="checkbox"
+                          :checked="isGroupAllSelected(group.rows)"
+                          @change="toggleSelectGroup(group.rows)"
+                          class="w-3.5 h-3.5 accent-red-600 cursor-pointer"
+                        />
+                        <span>{{ group.blok }}</span>
+                        <span class="text-[11px] font-normal" :style="{ color: 'var(--color-text-tertiary)' }">({{ group.rows.length }})</span>
+                      </label>
                     </td>
                   </tr>
 
@@ -391,10 +454,20 @@
                     :key="row.id"
                     @click="openRowDetail(row)"
                     class="transition-colors border-b cursor-pointer"
-                    :style="{ borderColor: 'var(--color-table-divider)' }"
-                    @mouseenter="($event.currentTarget as HTMLElement).style.backgroundColor = 'var(--color-table-row-hover)'"
-                    @mouseleave="($event.currentTarget as HTMLElement).style.backgroundColor = 'transparent'"
+                    :style="selectedOpnameIds.includes(row.id)
+                      ? { backgroundColor: 'rgba(229, 57, 53, 0.10)', borderColor: 'var(--color-table-divider)' }
+                      : { borderColor: 'var(--color-table-divider)' }"
+                    @mouseenter="!selectedOpnameIds.includes(row.id) ? (($event.currentTarget as HTMLElement).style.backgroundColor = 'var(--color-table-row-hover)') : null"
+                    @mouseleave="!selectedOpnameIds.includes(row.id) ? (($event.currentTarget as HTMLElement).style.backgroundColor = 'transparent') : null"
                   >
+                    <td v-if="!isGuest" class="py-2.5 pl-4 pr-2" @click.stop>
+                      <input
+                        type="checkbox"
+                        :checked="selectedOpnameIds.includes(row.id)"
+                        @change="toggleSelectRow(row.id)"
+                        class="w-4 h-4 accent-red-600 cursor-pointer align-middle"
+                      />
+                    </td>
                     <td class="py-2.5 px-4 font-semibold" :style="{ color: 'var(--color-text-primary)' }">{{ row.gudang }}</td>
                     <td class="py-2.5 px-4" :style="{ color: 'var(--color-text-primary)' }">{{ row.blok }}</td>
                     <td class="py-2.5 px-4 font-mono font-medium" :style="{ color: 'var(--color-text-primary)' }">{{ row.sku }}</td>
@@ -416,7 +489,7 @@
                   </tr>
                 </template>
                 <tr v-if="groupedByBlok.length === 0">
-                  <td colspan="10" class="py-10 text-center text-xs" :style="{ color: 'var(--color-text-tertiary)' }">
+                  <td :colspan="isGuest ? 10 : 11" class="py-10 text-center text-xs" :style="{ color: 'var(--color-text-tertiary)' }">
                     Belum ada data Stock Opname.
                   </td>
                 </tr>
@@ -762,6 +835,18 @@
       @cancel="showDeleteOpnameModal = false"
       @confirm="confirmDeleteOpname"
     />
+
+    <!-- BULK DELETE OPNAME MODAL -->
+    <ConfirmDeleteModal
+      :open="showBulkDeleteModal"
+      :title="`Hapus ${selectedOpnameIds.length} Data Stock Opname?`"
+      message="Seluruh baris opname yang dipilih akan dihapus dari database Neon."
+      :item-title="`${selectedOpnameIds.length} item opname dipilih`"
+      confirm-label="Ya, Hapus Semua"
+      :loading="isBulkDeleting"
+      @cancel="showBulkDeleteModal = false"
+      @confirm="confirmBulkDeleteOpname"
+    />
   </div>
 </template>
 
@@ -947,6 +1032,88 @@ const showEditDrawer = ref(false)
 const isSavingEdit = ref(false)
 const showDeleteOpnameModal = ref(false)
 const isDeletingOpname = ref(false)
+const selectedOpnameIds = ref<string[]>([])
+const showBulkDeleteModal = ref(false)
+const isBulkDeleting = ref(false)
+
+const isAllSelected = computed(() =>
+  filteredRows.value.length > 0 &&
+  filteredRows.value.every(r => selectedOpnameIds.value.includes(r.id))
+)
+
+const isPartiallySelected = computed(() =>
+  selectedOpnameIds.value.length > 0 && !isAllSelected.value
+)
+
+const toggleSelectAll = () => {
+  if (isAllSelected.value) {
+    selectedOpnameIds.value = []
+  } else {
+    selectedOpnameIds.value = filteredRows.value.map(r => r.id)
+  }
+}
+
+const toggleSelectRow = (id: string) => {
+  const idx = selectedOpnameIds.value.indexOf(id)
+  if (idx === -1) selectedOpnameIds.value.push(id)
+  else selectedOpnameIds.value.splice(idx, 1)
+}
+
+const isGroupAllSelected = (rows: any[]) =>
+  rows.length > 0 && rows.every(r => selectedOpnameIds.value.includes(r.id))
+
+const toggleSelectGroup = (rows: any[]) => {
+  const ids = rows.map(r => r.id)
+  if (isGroupAllSelected(rows)) {
+    const rm = new Set(ids)
+    selectedOpnameIds.value = selectedOpnameIds.value.filter(id => !rm.has(id))
+  } else {
+    const set = new Set([...selectedOpnameIds.value, ...ids])
+    selectedOpnameIds.value = Array.from(set)
+  }
+}
+
+const confirmBulkDeleteOpname = async () => {
+  if (selectedOpnameIds.value.length === 0 || isBulkDeleting.value) return
+  isBulkDeleting.value = true
+  const idsToDelete = [...selectedOpnameIds.value]
+  let okCount = 0
+  let failCount = 0
+  try {
+    for (const idDel of idsToDelete) {
+      try {
+        await $fetch(`/api/opname/${encodeURIComponent(idDel)}`, { method: 'DELETE' })
+        opnameRows.value = opnameRows.value.filter(r => r.id !== idDel)
+        okCount++
+      } catch {
+        failCount++
+      }
+    }
+    selectedOpnameIds.value = []
+    showBulkDeleteModal.value = false
+    if (okCount > 0) {
+      showSuccess(`${okCount} data Stock Opname berhasil dihapus!${failCount ? ` (${failCount} gagal)` : ''}`)
+      scheduleSilentSync(400)
+    } else {
+      showError('Gagal menghapus data opname yang dipilih.')
+    }
+  } finally {
+    isBulkDeleting.value = false
+  }
+}
+
+const exportSelectedOpnameCsv = () => {
+  const picked = filteredRows.value.filter(r => selectedOpnameIds.value.includes(r.id))
+  if (picked.length === 0) return
+  const headers = ['Gudang', 'Blok', 'Kode Material', 'Total Stok Sistem', 'Tanggal Update', 'Total Opname Fisik', 'Tanggal Opname', 'Selisih', 'Operator']
+  const rows = picked.map(r => [
+    r.gudang, r.blok, r.sku, r.totalStok, r.tanggalUpdate || '-',
+    r.totalOpname !== null ? r.totalOpname : '', r.tanggalOpname || '-',
+    r.totalOpname !== null ? r.totalOpname - r.totalStok : '', r.operator || '-'
+  ])
+  downloadCsv(`SIKUTA-Stock-Opname-Terpilih-${formatExportDateStamp()}.csv`, headers, rows)
+  showSuccess(`${rows.length} baris Stock Opname berhasil di-export!`)
+}
 
 const editForm = ref({
   id: '',

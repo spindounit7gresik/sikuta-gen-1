@@ -85,6 +85,49 @@
         :style="selectedTrx ? { width: `${leftPaneWidth}%` } : undefined"
       >
         <div class="flex-1 min-h-0 md:border md:rounded-2xl overflow-hidden surface-card flex flex-col">
+          <!-- BULK ACTION BAR (HIDDEN FOR GUEST) -->
+          <div
+            v-if="!isGuest && selectedTrxIds.length > 0"
+            class="px-4 py-2.5 border-b flex flex-wrap items-center justify-between gap-2 flex-shrink-0"
+            :style="{ backgroundColor: 'var(--color-accent-light)', borderColor: 'var(--color-danger-border)' }"
+          >
+            <div class="flex items-center gap-2 text-xs font-bold" :style="{ color: 'var(--color-accent-text)' }">
+              <input
+                type="checkbox"
+                :checked="isAllSelected"
+                @change="toggleSelectAll"
+                class="w-4 h-4 accent-red-600 cursor-pointer"
+              />
+              <span>{{ selectedTrxIds.length }} transaksi dipilih</span>
+            </div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <button
+                type="button"
+                @click="exportSelectedHistoryCsv"
+                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer hover:border-emerald-500/60"
+                :style="{ backgroundColor: 'var(--color-surface-elevated)', borderColor: 'var(--color-border-primary)', color: 'var(--color-text-primary)' }"
+              >
+                <span>Export Terpilih</span>
+              </button>
+              <button
+                type="button"
+                @click="showBulkDeleteModal = true"
+                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold text-white cursor-pointer hover:opacity-90 active:scale-95"
+                style="background: linear-gradient(135deg, #E53935 0%, #B71C1C 100%);"
+              >
+                <span>Hapus Terpilih</span>
+              </button>
+              <button
+                type="button"
+                @click="selectedTrxIds = []"
+                class="px-3 py-1.5 rounded-lg border text-xs font-medium cursor-pointer"
+                :style="{ backgroundColor: 'var(--color-surface-elevated)', borderColor: 'var(--color-border-primary)', color: 'var(--color-text-secondary)' }"
+              >
+                Batal
+              </button>
+            </div>
+          </div>
+
           <!-- UNIFIED HORIZONTAL-SCROLLABLE TABLE (WEB & MOBILE) -->
           <div class="flex-1 overflow-auto">
             <table class="w-full text-left text-xs whitespace-nowrap">
@@ -93,6 +136,16 @@
                   class="border-b font-semibold"
                   :style="{ backgroundColor: 'var(--color-table-header-bg)', borderColor: 'var(--color-border-primary)', color: 'var(--color-text-secondary)' }"
                 >
+                  <th v-if="!isGuest" class="py-3 pl-4 pr-2 w-10">
+                    <input
+                      type="checkbox"
+                      :checked="isAllSelected"
+                      :indeterminate.prop="isPartiallySelected"
+                      @change="toggleSelectAll"
+                      class="w-4 h-4 accent-red-600 cursor-pointer align-middle"
+                      title="Pilih semua transaksi yang ditampilkan"
+                    />
+                  </th>
                   <th class="py-3 px-4">Kode Material</th>
                   <th class="py-3 px-4">Perubahan Stok</th>
                   <th class="py-3 px-4">Tanggal ↓</th>
@@ -111,12 +164,20 @@
                   :key="trx.id"
                   @click="selectTransaction(trx)"
                   class="transition-colors border-b cursor-pointer"
-                  :style="selectedTrx?.id === trx.id
+                  :style="selectedTrx?.id === trx.id || selectedTrxIds.includes(trx.id)
                     ? { borderColor: 'var(--color-table-divider)', backgroundColor: 'var(--color-accent-light)' }
                     : { borderColor: 'var(--color-table-divider)' }"
                   @mouseenter="onRowHover($event, trx.id, true)"
                   @mouseleave="onRowHover($event, trx.id, false)"
                 >
+                  <td v-if="!isGuest" class="py-3 pl-4 pr-2" @click.stop>
+                    <input
+                      type="checkbox"
+                      :checked="selectedTrxIds.includes(trx.id)"
+                      @change="toggleSelectTrx(trx.id)"
+                      class="w-4 h-4 accent-red-600 cursor-pointer align-middle"
+                    />
+                  </td>
                   <td class="py-3 px-4 font-mono font-medium max-w-[220px] truncate" :style="{ color: 'var(--color-text-primary)' }" :title="getFullMaterialTitle(trx)">
                     {{ getMaterialLabel(trx) }}
                   </td>
@@ -150,12 +211,12 @@
                 </tr>
 
                 <tr v-if="isLoadingHistory && filteredHistory.length === 0">
-                  <td colspan="10" class="py-10 text-center text-xs" :style="{ color: 'var(--color-text-tertiary)' }">
+                  <td :colspan="isGuest ? 10 : 11" class="py-10 text-center text-xs" :style="{ color: 'var(--color-text-tertiary)' }">
                     Memuat seluruh riwayat transaksi dari Neon...
                   </td>
                 </tr>
                 <tr v-else-if="filteredHistory.length === 0">
-                  <td colspan="10" class="py-10 text-center text-xs" :style="{ color: 'var(--color-text-tertiary)' }">
+                  <td :colspan="isGuest ? 10 : 11" class="py-10 text-center text-xs" :style="{ color: 'var(--color-text-tertiary)' }">
                     Tidak ada riwayat transaksi yang cocok.
                   </td>
                 </tr>
@@ -809,6 +870,19 @@
       @cancel="showDeleteConfirm = false"
       @confirm="confirmDeleteTransaction"
     />
+
+    <!-- BULK DELETE HISTORY MODAL -->
+    <ConfirmDeleteModal
+      :open="showBulkDeleteModal"
+      :title="`Hapus ${selectedTrxIds.length} Transaksi?`"
+      message="Semua transaksi yang dipilih akan dibatalkan dan saldo stok gudang otomatis dihitung ulang."
+      :item-title="`${selectedTrxIds.length} transaksi dipilih`"
+      note="Proses penghapusan berjalan berurutan agar saldo stok tetap akurat."
+      confirm-label="Ya, Hapus Semua"
+      :loading="isBulkDeleting"
+      @cancel="showBulkDeleteModal = false"
+      @confirm="confirmBulkDeleteTransactions"
+    />
   </div>
 </template>
 
@@ -1183,6 +1257,82 @@ const submitVerifikasi = async (role: 'KASIE' | 'KADEP') => {
 }
 
 const showDeleteConfirm = ref(false)
+const selectedTrxIds = ref<string[]>([])
+const showBulkDeleteModal = ref(false)
+const isBulkDeleting = ref(false)
+
+const isAllSelected = computed(() =>
+  filteredHistory.value.length > 0 &&
+  filteredHistory.value.every(t => selectedTrxIds.value.includes(t.id))
+)
+
+const isPartiallySelected = computed(() =>
+  selectedTrxIds.value.length > 0 && !isAllSelected.value
+)
+
+const toggleSelectAll = () => {
+  if (isAllSelected.value) {
+    selectedTrxIds.value = []
+  } else {
+    selectedTrxIds.value = filteredHistory.value.map(t => t.id)
+  }
+}
+
+const toggleSelectTrx = (id: string) => {
+  const idx = selectedTrxIds.value.indexOf(id)
+  if (idx === -1) selectedTrxIds.value.push(id)
+  else selectedTrxIds.value.splice(idx, 1)
+}
+
+const confirmBulkDeleteTransactions = async () => {
+  if (selectedTrxIds.value.length === 0 || isBulkDeleting.value) return
+  isBulkDeleting.value = true
+  const ids = [...selectedTrxIds.value]
+  let okCount = 0
+  let failCount = 0
+  try {
+    for (const idDel of ids) {
+      try {
+        await $fetch(`/api/transactions/${encodeURIComponent(idDel)}`, { method: 'DELETE' })
+        okCount++
+      } catch {
+        failCount++
+      }
+    }
+    if (selectedTrxId.value && ids.includes(selectedTrxId.value)) {
+      selectedTrxId.value = null
+      panelMode.value = 'DETAIL'
+    }
+    selectedTrxIds.value = []
+    showBulkDeleteModal.value = false
+    if (okCount > 0) {
+      showSuccess(`${okCount} transaksi berhasil dihapus & stok disesuaikan!${failCount ? ` (${failCount} gagal)` : ''}`)
+      await fetchServerHistory(true)
+      scheduleSilentSync(200)
+    } else {
+      showError('Gagal menghapus transaksi yang dipilih.')
+    }
+  } finally {
+    isBulkDeleting.value = false
+  }
+}
+
+const exportSelectedHistoryCsv = () => {
+  const picked = filteredHistory.value.filter(t => selectedTrxIds.value.includes(t.id))
+  if (picked.length === 0) return
+  const headers = ['Kode Material', 'Tipe', 'Perubahan Stok', 'Tanggal', 'Keterangan', 'Gudang', 'Blok', 'SLOC', 'Nomor Dokumen', 'Petugas']
+  const rows = picked.map(t => {
+    const qty = getQtyValue(t)
+    const signed = t.transaction_type === 'OUT' ? -qty : qty
+    return [
+      getMaterialLabel(t), t.transaction_type, signed,
+      formatDateTime(t.transaction_date || t.created_at), t.notes || '-',
+      getGudang(t), getBlok(t), getSloc(t), t.reference_number || '-', t.created_by || 'Dendi Setiawan'
+    ]
+  })
+  downloadCsv(`SIKUTA-History-Stok-Terpilih-${formatExportDateStamp()}.csv`, headers, rows)
+  showSuccess(`${rows.length} transaksi berhasil di-export!`)
+}
 
 const handleDeleteTransaction = () => {
   if (!selectedTrx.value || isSaving.value) return
