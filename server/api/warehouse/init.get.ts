@@ -46,7 +46,7 @@ export default defineEventHandler(async (event) => {
           END DESC,
           created_at DESC,
           id DESC
-        LIMIT 600
+        LIMIT 100
       `,
       sql`SELECT * FROM public.rekap_opname`
     ])

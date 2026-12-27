@@ -205,32 +205,16 @@ export const useWarehouse = () => {
     return activeSheetsSyncPromise
   }
 
-  // Start automatic background sync (active-tab polling + window focus + visibility + online + cross-tab)
+  // Start hemat-kuota sync: 1x initial load + instant cross-tab sync + auto-sync on every write.
+  // Polling 25s & focus/visibility re-downloads removed to save ~95% Neon Network Transfer quota.
   const startAutoSync = () => {
     if (!import.meta.client || autoSyncStarted) return
     autoSyncStarted = true
 
-    // Initial fast Neon load immediately, then background 2-way Sheets pull
-    initStore(true, true)
-    setTimeout(() => {
-      if (navigator.onLine) syncFromSheets(true)
-    }, 1500)
+    // Initial load once on app open
+    initStore(false, true)
 
-    // Auto-sync when user returns to app/tab or internet reconnects
-    document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible') {
-        initStore(true, true)
-        syncFromSheets(true)
-      }
-    })
-    window.addEventListener('focus', () => {
-      initStore(true, true)
-    })
-    window.addEventListener('online', () => {
-      syncFromSheets(true)
-    })
-
-    // Sync across open browser tabs instantly
+    // Sync across open browser tabs instantly via localStorage (0 bytes Neon transfer!)
     window.addEventListener('storage', (e) => {
       if (e.key === 'sikuta_items' && e.newValue) {
         try {
@@ -243,19 +227,6 @@ export const useWarehouse = () => {
         } catch {}
       }
     })
-
-    // Periodic silent sync (Neon every 25s, 2-way Sheets every 60s)
-    setInterval(() => {
-      if (document.visibilityState === 'visible' && navigator.onLine && !isSyncing.value) {
-        initStore(true, true)
-      }
-    }, AUTO_SYNC_INTERVAL_MS)
-
-    setInterval(() => {
-      if (document.visibilityState === 'visible' && navigator.onLine && !isSyncing.value) {
-        syncFromSheets(true)
-      }
-    }, 120000)
   }
 
   // Ensure connection status is known before writing
