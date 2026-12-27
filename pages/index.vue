@@ -317,6 +317,133 @@
           </div>
         </div>
 
+        <!-- PERINGATAN GUDANG (#2) -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <NuxtLink
+            to="/total-stok"
+            class="border rounded-2xl p-4 surface-card flex items-center gap-3 transition-all hover:-translate-y-0.5 hover:border-amber-400/70"
+            :style="{ borderColor: 'var(--color-border-primary)', backgroundColor: 'var(--color-surface-elevated)' }"
+          >
+            <div class="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0" style="background-color: rgba(245, 158, 11, 0.14); color: #d97706;">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
+              </svg>
+            </div>
+            <div class="min-w-0">
+              <div class="text-lg font-extrabold leading-tight tabular-nums" :style="{ color: 'var(--color-text-primary)' }">
+                {{ lowStockStacksCount }}
+              </div>
+              <div class="text-[11px] font-medium truncate" :style="{ color: 'var(--color-text-tertiary)' }">
+                Stok Menipis (&le; 20 PC)
+              </div>
+            </div>
+          </NuxtLink>
+
+          <NuxtLink
+            to="/stock-opname"
+            class="border rounded-2xl p-4 surface-card flex items-center gap-3 transition-all hover:-translate-y-0.5 hover:border-red-400/70"
+            :style="{ borderColor: 'var(--color-border-primary)', backgroundColor: 'var(--color-surface-elevated)' }"
+          >
+            <div class="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0" style="background-color: rgba(229, 57, 53, 0.12); color: #dc2626;">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
+              </svg>
+            </div>
+            <div class="min-w-0">
+              <div class="text-lg font-extrabold leading-tight tabular-nums" :style="{ color: 'var(--color-text-primary)' }">
+                {{ opnameDiffCount }}
+              </div>
+              <div class="text-[11px] font-medium truncate" :style="{ color: 'var(--color-text-tertiary)' }">
+                Selisih Stock Opname
+              </div>
+            </div>
+          </NuxtLink>
+
+          <NuxtLink
+            to="/list-pipa"
+            class="border rounded-2xl p-4 surface-card flex items-center gap-3 transition-all hover:-translate-y-0.5 hover:border-blue-400/70"
+            :style="{ borderColor: 'var(--color-border-primary)', backgroundColor: 'var(--color-surface-elevated)' }"
+          >
+            <div class="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0" style="background-color: rgba(37, 99, 235, 0.12); color: #2563eb;">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
+              </svg>
+            </div>
+            <div class="min-w-0">
+              <div class="text-lg font-extrabold leading-tight tabular-nums" :style="{ color: 'var(--color-text-primary)' }">
+                {{ overstockStacksCount }}
+              </div>
+              <div class="text-[11px] font-medium truncate" :style="{ color: 'var(--color-text-tertiary)' }">
+                Overstock (&gt; Max PC)
+              </div>
+            </div>
+          </NuxtLink>
+        </div>
+
+        <!-- GRAFIK RINGKAS STOK PER GUDANG (#4) -->
+        <div
+          class="border rounded-2xl p-5 surface-card space-y-3.5"
+          :style="{ borderColor: 'var(--color-border-primary)', backgroundColor: 'var(--color-surface-elevated)' }"
+        >
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h4 class="text-sm font-bold" :style="{ color: 'var(--color-text-primary)' }">
+                Distribusi Stok per Gudang
+              </h4>
+              <p class="text-[11px]" :style="{ color: 'var(--color-text-tertiary)' }">
+                Klik gudang untuk langsung memilih di form atas
+              </p>
+            </div>
+            <span class="text-xs font-mono font-semibold" :style="{ color: 'var(--color-text-secondary)' }">
+              {{ totalAllTonase.toLocaleString('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) }} ton
+            </span>
+          </div>
+
+          <div class="space-y-3">
+            <button
+              v-for="stat in warehouseStats"
+              :key="stat.gudang"
+              type="button"
+              @click="selectGudang(stat.gudang)"
+              class="w-full text-left group cursor-pointer space-y-1.5"
+            >
+              <div class="flex items-center justify-between gap-2 text-xs">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span
+                    class="w-6 h-6 rounded-lg font-extrabold text-[11px] flex items-center justify-center text-white flex-shrink-0"
+                    :style="{ background: stat.color }"
+                  >
+                    {{ stat.gudang }}
+                  </span>
+                  <span class="font-semibold truncate group-hover:underline" :style="{ color: 'var(--color-text-primary)' }">
+                    Gudang {{ stat.gudang }}
+                  </span>
+                  <span class="text-[11px] font-mono" :style="{ color: 'var(--color-text-tertiary)' }">
+                    ({{ stat.activeStacks }} item)
+                  </span>
+                </div>
+                <div class="flex items-center gap-2 flex-shrink-0 tabular-nums">
+                  <span class="font-bold" :style="{ color: 'var(--color-text-primary)' }">
+                    {{ stat.totalPc.toLocaleString('id-ID') }} PC
+                  </span>
+                  <span class="text-[11px] font-mono" :style="{ color: 'var(--color-text-tertiary)' }">
+                    {{ stat.sharePct }}%
+                  </span>
+                </div>
+              </div>
+              <div class="h-2.5 w-full rounded-full overflow-hidden" :style="{ backgroundColor: 'var(--color-surface-tertiary)' }">
+                <div
+                  class="h-full rounded-full transition-all duration-500"
+                  :style="{ width: `${Math.max(stat.sharePct, stat.totalPc > 0 ? 3 : 0)}%`, background: stat.color }"
+                />
+              </div>
+              <div class="text-[10px] font-mono text-right" :style="{ color: 'var(--color-text-tertiary)' }">
+                {{ stat.totalTon.toLocaleString('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) }} ton
+              </div>
+            </button>
+          </div>
+        </div>
+
         <!-- TRANSAKSI TERBARU RINGKAS -->
         <div
           v-if="recentTransactions.length > 0"
@@ -656,6 +783,7 @@ const {
   warehouses,
   categories,
   transactions,
+  opnames,
   isSyncing,
   initStore,
   addItem,
@@ -729,6 +857,56 @@ const activeStacksCount = computed(() => {
 
 const totalAllStock = computed(() => {
   return items.value.reduce((sum, item) => sum + Math.max(0, Number(item.current_stock || 0)), 0)
+})
+
+const totalAllTonase = computed(() => {
+  const totalKg = items.value.reduce((sum, item) => sum + Math.max(0, Number(item.tonase_kg || 0)), 0)
+  return totalKg / 1000
+})
+
+const lowStockStacksCount = computed(() => {
+  return items.value.filter(i => {
+    const stok = Number(i.current_stock || 0)
+    return stok > 0 && stok <= 20
+  }).length
+})
+
+const overstockStacksCount = computed(() => {
+  return items.value.filter(i => {
+    const stok = Number(i.current_stock || 0)
+    const maxPc = Number(i.max_stock || 0)
+    return maxPc > 0 && stok > maxPc
+  }).length
+})
+
+const opnameDiffCount = computed(() => {
+  return (opnames.value || []).filter((o: any) => o.selisih !== null && o.selisih !== undefined && Number(o.selisih) !== 0).length
+})
+
+const WAREHOUSE_COLORS: Record<string, string> = {
+  A: 'linear-gradient(90deg, #E53935 0%, #ef5350 100%)',
+  B: 'linear-gradient(90deg, #2563eb 0%, #3b82f6 100%)',
+  C: 'linear-gradient(90deg, #059669 0%, #10b981 100%)',
+  D: 'linear-gradient(90deg, #d97706 0%, #f59e0b 100%)'
+}
+
+const warehouseStats = computed(() => {
+  const grandTotal = totalAllStock.value || 1
+  return ['A', 'B', 'C', 'D'].map((g) => {
+    const list = items.value.filter(i => (i.gudang || '').trim().toUpperCase() === g)
+    const activeStacks = list.filter(i => Number(i.current_stock || 0) > 0).length
+    const totalPc = list.reduce((s, i) => s + Math.max(0, Number(i.current_stock || 0)), 0)
+    const totalTon = list.reduce((s, i) => s + Math.max(0, Number(i.tonase_kg || 0)), 0) / 1000
+    const sharePct = Math.round((totalPc / grandTotal) * 100)
+    return {
+      gudang: g,
+      activeStacks,
+      totalPc,
+      totalTon,
+      sharePct,
+      color: WAREHOUSE_COLORS[g]
+    }
+  })
 })
 
 const getLocalDateKey = (d = new Date()) => {
