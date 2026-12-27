@@ -57,7 +57,7 @@ export default defineEventHandler(async (event) => {
         status: m.status || 'completed',
         notes: m.keterangan || '',
         created_by: m.petugas || '',
-        created_at: m.tanggal || m.timestamp_auto || m.created_at,
+        created_at: m.timestamp_auto || m.created_at || m.tanggal,
         kode_material: m.kode_material,
         gudang: m.gudang,
         blok: m.blok,
@@ -83,11 +83,12 @@ export default defineEventHandler(async (event) => {
       }
     })
 
-    // Sort strictly newest date first
+    // Sort strictly by timestamp (newest first, with ID tie-breaker for same-second precision)
     transactions.sort((a: any, b: any) => {
       const tb = parseSikutaTimestamp(b.transaction_date) || parseSikutaTimestamp(b.created_at)
       const ta = parseSikutaTimestamp(a.transaction_date) || parseSikutaTimestamp(a.created_at)
-      return tb - ta
+      if (tb !== ta) return tb - ta
+      return String(b.id || '').localeCompare(String(a.id || ''))
     })
 
     return {

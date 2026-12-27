@@ -90,6 +90,21 @@
               </button>
             </div>
 
+            <!-- SORT BY TIME TOGGLE (TERBARU / TERLAMA) -->
+            <button
+              type="button"
+              @click="sortOrder = sortOrder === 'desc' ? 'asc' : 'desc'"
+              class="px-3 py-1.5 rounded-full border text-[11px] font-semibold flex items-center gap-1 whitespace-nowrap cursor-pointer transition-colors hover:border-red-400/70 flex-shrink-0"
+              :style="{
+                backgroundColor: 'var(--color-surface-elevated)',
+                borderColor: 'var(--color-border-primary)',
+                color: 'var(--color-text-primary)'
+              }"
+              :title="sortOrder === 'desc' ? 'Urutan: Terbaru di atas (klik untuk Terlama dulu)' : 'Urutan: Terlama di atas seperti Kartu Stok (klik untuk Terbaru dulu)'"
+            >
+              <span>{{ sortOrder === 'desc' ? 'Terbaru ↓' : 'Terlama ↑' }}</span>
+            </button>
+
             <span
               v-if="isLoadingFull"
               class="text-[11px] flex items-center gap-1.5 flex-shrink-0"
@@ -819,6 +834,7 @@ const fullHistory = ref<StockTransaction[]>([])
 const isLoadingFull = ref(false)
 const isSaving = ref(false)
 const drawerSearch = ref('')
+const sortOrder = ref<'desc' | 'asc'>('desc')
 
 const selectedTrx = ref<StockTransaction | null>(null)
 const panelMode = ref<'DETAIL' | 'EDIT_FULL' | 'EDIT_KASIE' | 'EDIT_KADEP'>('DETAIL')
@@ -894,9 +910,13 @@ const mergedHistory = computed(() => {
     byId.set(t.id, t)
   }
   return Array.from(byId.values()).sort((a, b) => {
-    const tb = parseSikutaTimestamp(b.transaction_date) || parseSikutaTimestamp(b.created_at)
     const ta = parseSikutaTimestamp(a.transaction_date) || parseSikutaTimestamp(a.created_at)
-    return tb - ta
+    const tb = parseSikutaTimestamp(b.transaction_date) || parseSikutaTimestamp(b.created_at)
+    const diff = sortOrder.value === 'desc' ? tb - ta : ta - tb
+    if (diff !== 0) return diff
+    return sortOrder.value === 'desc'
+      ? String(b.id || '').localeCompare(String(a.id || ''))
+      : String(a.id || '').localeCompare(String(b.id || ''))
   })
 })
 
