@@ -1,6 +1,6 @@
 import { getRouterParam } from 'h3'
 import { getNeonClient } from '~/server/utils/db'
-import { forwardToAppsScript } from '~/server/utils/gsheetWebhook'
+import { sendToAppsScriptNow } from '~/server/utils/gsheetWebhook'
 
 export default defineEventHandler(async (event) => {
   const sql = getNeonClient(event)
@@ -33,12 +33,12 @@ export default defineEventHandler(async (event) => {
       `
     }
 
-    forwardToAppsScript(event, {
+    const sheetsResult = await sendToAppsScriptNow(event, {
       action: 'DELETE_TRANSACTION',
       id
     })
 
-    return { ok: true, id }
+    return { ok: true, id, sheetsResult }
   } catch (err: any) {
     if (err?.statusCode) throw err
     throw createError({

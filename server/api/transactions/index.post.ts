@@ -1,6 +1,6 @@
 import { getNeonClient } from '~/server/utils/db'
 import { computeNewSlocServer } from '~/server/utils/sikutaSync'
-import { forwardToAppsScript, forwardSequenceToAppsScript } from '~/server/utils/gsheetWebhook'
+import { sendToAppsScriptNow } from '~/server/utils/gsheetWebhook'
 
 export default defineEventHandler(async (event) => {
   const sql = getNeonClient(event)
@@ -76,8 +76,8 @@ export default defineEventHandler(async (event) => {
     }
 
     if (!sql) {
-      forwardToAppsScript(event, singleTransferPayload)
-      return { skipped: true }
+      const sheetsResult = await sendToAppsScriptNow(event, singleTransferPayload)
+      return { skipped: true, sheetsResult }
     }
 
     try {
@@ -121,8 +121,8 @@ export default defineEventHandler(async (event) => {
         `
       ])
 
-      forwardToAppsScript(event, singleTransferPayload)
-      return { transaction: outRows[0], pairedIn: inRows[0] }
+      const sheetsResult = await sendToAppsScriptNow(event, singleTransferPayload)
+      return { transaction: outRows[0], pairedIn: inRows[0], sheetsResult }
     } catch (err: any) {
       console.error('Neon transfer pair error:', err)
       throw createError({
@@ -132,9 +132,9 @@ export default defineEventHandler(async (event) => {
     }
   }
 
-  // Forward transaction to Google Sheets & Kartu Stok via Apps Script Web App (non-blocking via waitUntil)
+  // Forward transaction to Google Sheets & Kartu Stok via Apps Script Web App
   const forwardToGoogleSheets = () =>
-    forwardToAppsScript(event, {
+    sendToAppsScriptNow(event, {
       action: 'TRANSACTION',
       id,
       transaction_number: body.transaction_number,
@@ -156,8 +156,8 @@ export default defineEventHandler(async (event) => {
     })
 
   if (!sql) {
-    forwardToGoogleSheets()
-    return { skipped: true }
+    const sheetsResult = await forwardToGoogleSheets()
+    return { skipped: true, sheetsResult }
   }
 
   try {
@@ -252,8 +252,8 @@ export default defineEventHandler(async (event) => {
       `
     }
 
-    forwardToGoogleSheets()
-    return { transaction: rows[0] }
+    const sheetsResult = await forwardToGoogleSheets()
+    return { transaction: rows[0], sheetsResult }
   } catch (err: any) {
     throw createError({
       statusCode: 500,
