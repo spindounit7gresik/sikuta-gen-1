@@ -502,7 +502,9 @@
                     </td>
                     <td class="py-2.5 px-4 font-semibold" :style="{ color: 'var(--color-text-primary)' }">{{ row.gudang }}</td>
                     <td class="py-2.5 px-4" :style="{ color: 'var(--color-text-primary)' }">{{ row.blok }}</td>
-                    <td class="py-2.5 px-4 font-mono font-medium" :style="{ color: 'var(--color-text-primary)' }">{{ row.sku }}</td>
+                    <td class="py-2.5 px-4 font-medium max-w-[280px] truncate" :style="{ color: 'var(--color-text-primary)' }" :title="getOpnameMaterialTitle(row)">
+                      {{ getOpnameMaterialTitle(row) }}
+                    </td>
                     <td class="py-2.5 px-4 text-right tabular-nums">{{ row.totalStok }}</td>
                     <td class="py-2.5 px-4 tabular-nums" :style="{ color: 'var(--color-text-tertiary)' }">{{ row.tanggalUpdate }}</td>
                     <td class="py-2.5 px-4 text-right font-semibold tabular-nums" :style="{ color: 'var(--color-text-primary)' }">
@@ -886,7 +888,7 @@
 import { ref, computed, watch, onMounted } from 'vue'
 import { useWarehouse } from '~/composables/useWarehouse'
 import { useOperator } from '~/composables/useOperator'
-import { ALL_BLOKS, computeNewSloc } from '~/composables/useMasterData'
+import { ALL_BLOKS, computeNewSloc, useMasterData } from '~/composables/useMasterData'
 import { useToast } from '~/composables/useToast'
 import { parseSikutaTimestamp, matchesSmartSearch } from '~/utils/dateSort'
 import { downloadCsv, formatExportDateStamp } from '~/utils/exportCsv'
@@ -909,8 +911,19 @@ interface OpnameRow {
 }
 
 const { items, opnames, initStore, scheduleSilentSync } = useWarehouse()
+const { masterProducts, loadMasterData } = useMasterData()
 const { activeOperator, operators, isGuest } = useOperator()
 const { showSuccess, showError } = useToast()
+
+const getOpnameMaterialTitle = (row: OpnameRow) => {
+  const skuUpper = (row.sku || '').toUpperCase()
+  const prod = masterProducts.value.find(p => (p.kodeProduk || '').toUpperCase() === skuUpper)
+  if (prod?.namaMudah) return prod.namaMudah
+  const matched = items.value.find(i => (i.sku || '').toUpperCase() === skuUpper)
+  if (matched?.name) return `${matched.name} ${row.sku}`
+  const parts = [row.jenis, row.diameter, row.kelas, row.sku].filter(Boolean)
+  return parts.length > 1 ? parts.join(' ') : row.sku
+}
 
 const operatorNames = computed(() => operators.map(o => o.name).filter(Boolean))
 
@@ -1292,6 +1305,6 @@ const exportOpnameCsv = () => {
 }
 
 onMounted(async () => {
-  await initStore()
+  await Promise.all([initStore(), loadMasterData()])
 })
 </script>
