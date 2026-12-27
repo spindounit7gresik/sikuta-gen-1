@@ -629,10 +629,38 @@ export async function syncDeltaFromSikutaSheets(sql: any) {
     }
   }
 
-  const deletedMuatan = 0
+  // Detect deletions in the recent 40-row window (e.g. rows deleted in SIKUTA lama / Google Sheets)
+  // Uses PK index on `id` (~1.5 KB transfer) with a 10s grace period for gviz cache lag.
+  let deletedMuatan = 0
+  if (seenMuat.size >= 10) {
+    let minSheetId = sheetMuatan[0].id
+    for (let i = 1; i < sheetMuatan.length; i++) {
+      if (sheetMuatan[i].id < minSheetId) minSheetId = sheetMuatan[i].id
+    }
 
-  // Short-circuit: if no new rows came from AppSheet/Sheets, skip heavy Status Stok & Opname upserts completely!
-  if (addedMuatan === 0) {
+    const neonRecent = await sql`
+      SELECT id FROM public.rekap_muatan
+      WHERE id >= ${minSheetId}
+        AND created_at < NOW() - INTERVAL '10 seconds'
+      ORDER BY id DESC
+      LIMIT 80
+    `
+    const deletedIds = neonRecent
+      .map((r: any) => String(r.id))
+      .filter((id: string) => !seenMuat.has(id))
+
+    if (deletedIds.length > 0 && deletedIds.length <= 50) {
+      const delRes = await sql`
+        DELETE FROM public.rekap_muatan
+        WHERE id = ANY(${deletedIds}::text[])
+        RETURNING id
+      `
+      deletedMuatan = delRes.length
+    }
+  }
+
+  // Short-circuit: if no new or deleted rows came from AppSheet/Sheets, skip heavy Status Stok & Opname upserts completely!
+  if (addedMuatan === 0 && deletedMuatan === 0) {
     return {
       addedMuatan: 0,
       deletedMuatan: 0,
