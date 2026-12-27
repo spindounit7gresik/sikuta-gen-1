@@ -148,25 +148,86 @@ export const useWarehouse = () => {
     }, delayMs)
   }
 
+  let activeSheetsSyncPromise: Promise<any> | null = null
+  let lastSheetsSyncTs = 0
+
+  // 2-Way Sync: pulls latest changes from Google Sheets (AppSheet lama / manual edits) -> Neon -> UI
+  const syncFromSheets = async (silent = false) => {
+    if (!import.meta.client) return null
+    const now = Date.now()
+    // Throttle background silent polls to at most once every 30s
+    if (silent && now - lastSheetsSyncTs < 30000) return null
+    if (activeSheetsSyncPromise) return activeSheetsSyncPromise
+
+    const run = async () => {
+      isSyncing.value = true
+      try {
+        const res = await $fetch<{
+          ok: boolean
+          addedMuatan: number
+          deletedMuatan: number
+          totalMuatan: number
+        }>('/api/sync/sheets', { method: 'POST' })
+
+        lastSheetsSyncTs = Date.now()
+        await initStore(true, true)
+
+        if (import.meta.client) {
+          window.dispatchEvent(new CustomEvent('sikuta:sheets-synced', { detail: res }))
+        }
+
+        if (!silent) {
+          const added = Number(res?.addedMuatan || 0)
+          const deleted = Number(res?.deletedMuatan || 0)
+          if (added > 0 || deleted > 0) {
+            const parts = []
+            if (added > 0) parts.push(`+${added} transaksi baru`)
+            if (deleted > 0) parts.push(`${deleted} dihapus`)
+            showSuccess(`Sinkronisasi Sheets selesai (${parts.join(', ')})!`)
+          } else {
+            showSuccess('Data sudah sinkron & paling baru dengan Google Sheets!')
+          }
+        }
+        return res
+      } catch (err: any) {
+        console.error('2-way Sheets sync error:', err)
+        if (!silent) {
+          showError(err?.data?.statusMessage || 'Gagal menyinkronkan dari Google Sheets.')
+        }
+        return null
+      } finally {
+        isSyncing.value = false
+        activeSheetsSyncPromise = null
+      }
+    }
+
+    activeSheetsSyncPromise = run()
+    return activeSheetsSyncPromise
+  }
+
   // Start automatic background sync (active-tab polling + window focus + visibility + online + cross-tab)
   const startAutoSync = () => {
     if (!import.meta.client || autoSyncStarted) return
     autoSyncStarted = true
 
-    // Initial sync immediately
+    // Initial fast Neon load immediately, then background 2-way Sheets pull
     initStore(true, true)
+    setTimeout(() => {
+      if (navigator.onLine) syncFromSheets(true)
+    }, 1500)
 
     // Auto-sync when user returns to app/tab or internet reconnects
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible') {
         initStore(true, true)
+        syncFromSheets(true)
       }
     })
     window.addEventListener('focus', () => {
       initStore(true, true)
     })
     window.addEventListener('online', () => {
-      initStore(true, true)
+      syncFromSheets(true)
     })
 
     // Sync across open browser tabs instantly
@@ -183,12 +244,18 @@ export const useWarehouse = () => {
       }
     })
 
-    // Periodic silent sync only while app is open & visible
+    // Periodic silent sync (Neon every 25s, 2-way Sheets every 60s)
     setInterval(() => {
       if (document.visibilityState === 'visible' && navigator.onLine && !isSyncing.value) {
         initStore(true, true)
       }
     }, AUTO_SYNC_INTERVAL_MS)
+
+    setInterval(() => {
+      if (document.visibilityState === 'visible' && navigator.onLine && !isSyncing.value) {
+        syncFromSheets(true)
+      }
+    }, 60000)
   }
 
   // Ensure connection status is known before writing
@@ -367,6 +434,7 @@ export const useWarehouse = () => {
     isSyncing,
     lastSyncedAt,
     initStore,
+    syncFromSheets,
     startAutoSync,
     scheduleSilentSync,
     addItem,

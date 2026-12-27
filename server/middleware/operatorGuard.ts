@@ -6,7 +6,8 @@ const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
 const OPERATOR_GUARD_ALLOWLIST = new Set([
   '/api/operator/login',
   '/api/operator/logout',
-  '/api/auth/logout'
+  '/api/auth/logout',
+  '/api/sync/sheets'
 ])
 
 export default defineEventHandler(async (event) => {

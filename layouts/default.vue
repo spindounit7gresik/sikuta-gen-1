@@ -970,7 +970,7 @@ import { useAuth } from '~/composables/useAuth'
 const route = useRoute()
 const router = useRouter()
 const { activeOperator, isGuest } = useOperator()
-const { isSyncing, lastSyncedAt, initStore, startAutoSync } = useWarehouse()
+const { isSyncing, lastSyncedAt, initStore, syncFromSheets, startAutoSync } = useWarehouse()
 const { isConnected } = useDatabase()
 const { themeMode, toggleTheme } = useTheme()
 const { promptInstall } = usePwa()
@@ -1022,7 +1022,7 @@ const onPtrTouchEnd = async () => {
   if (shouldRefresh && !ptrRefreshing.value) {
     ptrRefreshing.value = true
     try {
-      await initStore(true)
+      await syncFromSheets(false)
     } finally {
       ptrRefreshing.value = false
       ptrDistance.value = 0
@@ -1104,7 +1104,7 @@ const cycleTheme = () => {
 }
 
 const triggerSync = async () => {
-  await initStore(true)
+  await syncFromSheets(false)
 }
 
 const handleShareApp = async () => {

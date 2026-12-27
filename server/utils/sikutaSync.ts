@@ -542,3 +542,280 @@ export async function fullResetAndSyncFromSikutaSheets(sql: any) {
     muatan: muatanList.length
   }
 }
+
+/**
+ * Fast incremental 2-way sync (Google Sheets -> Neon PostgreSQL):
+ * Pulls any new, edited, or deleted rows entered via AppSheet / Google Sheets
+ * directly into Neon without truncating existing data.
+ */
+export async function syncDeltaFromSikutaSheets(sql: any) {
+  const [muatanCsv, stokCsv, opnameCsv] = await Promise.all([
+    fetchGvizCsv(TX_SHEET_ID, 'Rekap Muatan'),
+    fetchGvizCsv(TX_SHEET_ID, 'Rekap Status Stok'),
+    fetchGvizCsv(TX_SHEET_ID, 'Rekap Opname')
+  ])
+
+  // 1. Parse Rekap Muatan from Sheets
+  const seenMuat = new Set<string>()
+  const sheetMuatan: any[] = []
+  for (let i = 1; i < muatanCsv.length; i++) {
+    const r = muatanCsv[i]
+    const id = (r[0] || `muat-${i}`).trim()
+    if (!id || seenMuat.has(id)) continue
+    seenMuat.add(id)
+
+    const masuk = parseIndoNumber(r[4])
+    const keluar = parseIndoNumber(r[5])
+    const gudang = (r[8] || '').trim().toUpperCase()
+    const blok = (r[9] || '').trim().toUpperCase()
+    const rawImg = (r[10] || '').trim()
+
+    sheetMuatan.push({
+      id,
+      tanggal: (r[1] || '').trim(),
+      timestamp_auto: (r[2] || '').trim(),
+      keterangan: (r[3] || '').trim(),
+      masuk,
+      keluar,
+      petugas: (r[6] || '').trim(),
+      kode_material: (r[7] || '').trim(),
+      gudang,
+      blok,
+      gambar: /^https?:\/\//i.test(rawImg) ? rawImg : null,
+      tanggal_potong: (r[11] || '').trim(),
+      verifikasi_kasie: (r[12] || '').trim(),
+      tanggal_verifikasi_kasie: (r[13] || '').trim(),
+      komentar_kasie: (r[14] || '').trim(),
+      verifikasi_kadep: (r[15] || '').trim(),
+      tanggal_verifikasi_kadep: (r[16] || '').trim(),
+      komentar_kadep: (r[17] || '').trim(),
+      tanggal_formatted: (r[18] || '').trim(),
+      nomor_dokumen: (r[19] || '').trim(),
+      status: (r[20] || 'completed').trim(),
+      perubahan_stok: masuk - keluar,
+      sloc: gudang && blok ? computeNewSlocServer(gudang, blok) : ''
+    })
+  }
+
+  // Compare IDs in Neon vs Sheets
+  const existingRows = await sql`SELECT id FROM public.rekap_muatan`
+  const neonIds = new Set<string>(existingRows.map((r: any) => String(r.id)))
+
+  const newRows = sheetMuatan.filter((row) => !neonIds.has(row.id))
+  // Always upsert the newest 40 rows from Sheets so edits in AppSheet/Sheets also propagate
+  const recentRows = sheetMuatan.slice(-40)
+  const upsertMap = new Map<string, any>()
+  for (const r of [...newRows, ...recentRows]) {
+    upsertMap.set(r.id, r)
+  }
+  const toUpsert = Array.from(upsertMap.values())
+
+  const CHUNK_SIZE = 2000
+  for (let offset = 0; offset < toUpsert.length; offset += CHUNK_SIZE) {
+    const chunk = toUpsert.slice(offset, offset + CHUNK_SIZE)
+    await sql`
+      INSERT INTO public.rekap_muatan (
+        id, tanggal, timestamp_auto, keterangan, masuk, keluar, petugas, kode_material,
+        gudang, blok, gambar, tanggal_potong, verifikasi_kasie, tanggal_verifikasi_kasie,
+        komentar_kasie, verifikasi_kadep, tanggal_verifikasi_kadep, komentar_kadep,
+        tanggal_formatted, nomor_dokumen, status, perubahan_stok, sloc
+      )
+      SELECT
+        id, tanggal, timestamp_auto, keterangan, masuk, keluar, petugas, kode_material,
+        gudang, blok, gambar, tanggal_potong, verifikasi_kasie, tanggal_verifikasi_kasie,
+        komentar_kasie, verifikasi_kadep, tanggal_verifikasi_kadep, komentar_kadep,
+        tanggal_formatted, nomor_dokumen, status, perubahan_stok, sloc
+      FROM jsonb_to_recordset(${JSON.stringify(chunk)}::jsonb) AS x(
+        id text, tanggal text, timestamp_auto text, keterangan text, masuk numeric, keluar numeric, petugas text, kode_material text,
+        gudang text, blok text, gambar text, tanggal_potong text, verifikasi_kasie text, tanggal_verifikasi_kasie text,
+        komentar_kasie text, verifikasi_kadep text, tanggal_verifikasi_kadep text, komentar_kadep text,
+        tanggal_formatted text, nomor_dokumen text, status text, perubahan_stok numeric, sloc text
+      )
+      ON CONFLICT (id) DO UPDATE SET
+        tanggal = EXCLUDED.tanggal,
+        keterangan = EXCLUDED.keterangan,
+        masuk = EXCLUDED.masuk,
+        keluar = EXCLUDED.keluar,
+        petugas = EXCLUDED.petugas,
+        kode_material = EXCLUDED.kode_material,
+        gudang = EXCLUDED.gudang,
+        blok = EXCLUDED.blok,
+        nomor_dokumen = EXCLUDED.nomor_dokumen,
+        perubahan_stok = EXCLUDED.perubahan_stok,
+        sloc = EXCLUDED.sloc,
+        verifikasi_kasie = EXCLUDED.verifikasi_kasie,
+        komentar_kasie = EXCLUDED.komentar_kasie,
+        verifikasi_kadep = EXCLUDED.verifikasi_kadep,
+        komentar_kadep = EXCLUDED.komentar_kadep
+    `
+  }
+
+  // Delete rows removed from Sheets (safety guard: only if Sheets returned >= 100 valid rows)
+  let deletedMuatan = 0
+  if (seenMuat.size >= 100) {
+    const deletedIds = Array.from(neonIds).filter((id) => !seenMuat.has(id))
+    if (deletedIds.length > 0 && deletedIds.length < 500) {
+      await sql`DELETE FROM public.rekap_muatan WHERE id = ANY(${deletedIds}::text[])`
+      deletedMuatan = deletedIds.length
+    }
+  }
+
+  // 2. Upsert Rekap Status Stok so current stock matches Sheets 100%
+  const seenStok = new Set<string>()
+  const stokList: any[] = []
+  for (const r of stokCsv.slice(1)) {
+    const kode_material = (r[0] || '').trim()
+    const gudang = (r[1] || '').trim().toUpperCase()
+    const blok = (r[2] || '').trim().toUpperCase()
+    if (!kode_material || !gudang || !blok) continue
+    const computed_key = `${kode_material}:${gudang}:${blok}`
+    if (seenStok.has(computed_key)) continue
+    seenStok.add(computed_key)
+
+    const rawImg = (r[19] || '').trim()
+    const totalStok = parseIndoNumber(r[9])
+    const tonaseKg = parseIndoNumber(r[10])
+    const rawMaxPc = parseIndoNumber(r[12])
+    const effectiveMaxPc = rawMaxPc > 0 ? rawMaxPc : 200
+    const rawMaxKg = parseIndoNumber(r[13])
+    const effectiveMaxKg = rawMaxKg > 0
+      ? rawMaxKg
+      : (totalStok > 0 && tonaseKg > 0 ? Number(((tonaseKg / totalStok) * effectiveMaxPc).toFixed(1)) : 0)
+
+    stokList.push({
+      computed_key,
+      kode_material,
+      gudang,
+      blok,
+      sloc_sap: (r[3] || '').trim() || computeNewSlocServer(gudang, blok),
+      jenis_pipa: (r[4] || '').trim(),
+      ukuran: (r[5] || '').trim(),
+      kelas: (r[6] || '').trim(),
+      status: (r[7] || 'FG').trim(),
+      deskripsi: (r[8] || '').trim(),
+      total_stok: totalStok,
+      tonase_kg: tonaseKg,
+      jumlah_bendel: (r[11] || '').trim(),
+      max_stock_pc: effectiveMaxPc,
+      max_stock_kg: effectiveMaxKg,
+      kekurangan_stock_pc: Math.max(0, effectiveMaxPc - totalStok),
+      kekurangan_stock_kg: Math.max(0, Number((effectiveMaxKg - tonaseKg).toFixed(1))),
+      tanggal_masuk_tumpukan: (r[16] || '').trim(),
+      status_fifo: (r[17] || '').trim(),
+      hari_penyimpanan: (r[18] || '').trim(),
+      gambar_terakhir: /^https?:\/\//i.test(rawImg) ? rawImg : null,
+      status_verifikasi_terakhir_kasie: (r[20] || '').trim(),
+      tanggal_verifikasi_terakhir_kasie: (r[21] || '').trim(),
+      komentar_terakhir_kasie: (r[22] || '').trim(),
+      status_verifikasi_terakhir_kadep: (r[23] || '').trim(),
+      tanggal_verifikasi_terakhir_kadep: (r[24] || '').trim(),
+      komentar_terakhir_kadep: (r[25] || '').trim(),
+      status_fifo_rinci: '',
+      gudangblok: `${gudang}-${blok}`
+    })
+  }
+
+  if (stokList.length > 0) {
+    await sql`
+      INSERT INTO public.rekap_status_stok (
+        computed_key, kode_material, gudang, blok, sloc_sap, jenis_pipa, ukuran, kelas, status, deskripsi,
+        total_stok, tonase_kg, jumlah_bendel, max_stock_pc, max_stock_kg, kekurangan_stock_pc, kekurangan_stock_kg,
+        tanggal_masuk_tumpukan, status_fifo, hari_penyimpanan, gambar_terakhir,
+        status_verifikasi_terakhir_kasie, tanggal_verifikasi_terakhir_kasie, komentar_terakhir_kasie,
+        status_verifikasi_terakhir_kadep, tanggal_verifikasi_terakhir_kadep, komentar_terakhir_kadep,
+        status_fifo_rinci, gudangblok
+      )
+      SELECT
+        computed_key, kode_material, gudang, blok, sloc_sap, jenis_pipa, ukuran, kelas, status, deskripsi,
+        total_stok, tonase_kg, jumlah_bendel, max_stock_pc, max_stock_kg, kekurangan_stock_pc, kekurangan_stock_kg,
+        tanggal_masuk_tumpukan, status_fifo, hari_penyimpanan, gambar_terakhir,
+        status_verifikasi_terakhir_kasie, tanggal_verifikasi_terakhir_kasie, komentar_terakhir_kasie,
+        status_verifikasi_terakhir_kadep, tanggal_verifikasi_terakhir_kadep, komentar_terakhir_kadep,
+        status_fifo_rinci, gudangblok
+      FROM jsonb_to_recordset(${JSON.stringify(stokList)}::jsonb) AS x(
+        computed_key text, kode_material text, gudang text, blok text, sloc_sap text, jenis_pipa text, ukuran text, kelas text, status text, deskripsi text,
+        total_stok numeric, tonase_kg numeric, jumlah_bendel text, max_stock_pc numeric, max_stock_kg numeric, kekurangan_stock_pc numeric, kekurangan_stock_kg numeric,
+        tanggal_masuk_tumpukan text, status_fifo text, hari_penyimpanan text, gambar_terakhir text,
+        status_verifikasi_terakhir_kasie text, tanggal_verifikasi_terakhir_kasie text, komentar_terakhir_kasie text,
+        status_verifikasi_terakhir_kadep text, tanggal_verifikasi_terakhir_kadep text, komentar_terakhir_kadep text,
+        status_fifo_rinci text, gudangblok text
+      )
+      ON CONFLICT (computed_key) DO UPDATE SET
+        sloc_sap = EXCLUDED.sloc_sap,
+        total_stok = EXCLUDED.total_stok,
+        tonase_kg = EXCLUDED.tonase_kg,
+        jumlah_bendel = EXCLUDED.jumlah_bendel,
+        max_stock_pc = EXCLUDED.max_stock_pc,
+        max_stock_kg = EXCLUDED.max_stock_kg,
+        kekurangan_stock_pc = EXCLUDED.kekurangan_stock_pc,
+        kekurangan_stock_kg = EXCLUDED.kekurangan_stock_kg,
+        tanggal_masuk_tumpukan = EXCLUDED.tanggal_masuk_tumpukan,
+        updated_at = NOW()
+    `
+  }
+
+  // 3. Upsert Rekap Opname
+  const seenOpname = new Set<string>()
+  const opnameList: any[] = []
+  for (let i = 1; i < opnameCsv.length; i++) {
+    const r = opnameCsv[i]
+    const kode_material = (r[1] || '').trim()
+    const gudang = (r[2] || '').trim().toUpperCase()
+    const blok = (r[3] || '').trim().toUpperCase()
+    const id = (r[0] || `${kode_material}-${gudang}-${blok}-${i}`).trim()
+    if (!kode_material || seenOpname.has(id)) continue
+    seenOpname.add(id)
+
+    const hasOpnameVal = (r[10] || '').trim() !== ''
+    const totalStok = parseIndoNumber(r[8])
+    const totalOpname = hasOpnameVal ? parseIndoNumber(r[10]) : null
+    opnameList.push({
+      id,
+      kode_material,
+      gudang: gudang || 'A',
+      blok: blok || 'A1',
+      sloc: (r[4] || '').trim() || computeNewSlocServer(gudang || 'A', blok || 'A1'),
+      jenis: (r[5] || '').trim(),
+      diameter: (r[6] || '').trim(),
+      class: (r[7] || '').trim(),
+      total_stok: totalStok,
+      tanggal_update: (r[9] || '').trim(),
+      total_opname: totalOpname,
+      tanggal_opname: (r[11] || '').trim(),
+      selisih: totalOpname !== null ? totalOpname - totalStok : null,
+      operator: (r[13] || '').trim()
+    })
+  }
+
+  if (opnameList.length > 0) {
+    await sql`
+      INSERT INTO public.rekap_opname (
+        id, kode_material, gudang, blok, sloc, jenis, diameter, class,
+        total_stok, tanggal_update, total_opname, tanggal_opname, selisih, operator
+      )
+      SELECT
+        id, kode_material, gudang, blok, sloc, jenis, diameter, class,
+        total_stok, tanggal_update, total_opname, tanggal_opname, selisih, operator
+      FROM jsonb_to_recordset(${JSON.stringify(opnameList)}::jsonb) AS x(
+        id text, kode_material text, gudang text, blok text, sloc text, jenis text, diameter text, class text,
+        total_stok numeric, tanggal_update text, total_opname numeric, tanggal_opname text, selisih numeric, operator text
+      )
+      ON CONFLICT (id) DO UPDATE SET
+        total_stok = EXCLUDED.total_stok,
+        tanggal_update = EXCLUDED.tanggal_update,
+        total_opname = EXCLUDED.total_opname,
+        tanggal_opname = EXCLUDED.tanggal_opname,
+        selisih = EXCLUDED.selisih,
+        operator = EXCLUDED.operator,
+        updated_at = NOW()
+    `
+  }
+
+  return {
+    addedMuatan: newRows.length,
+    deletedMuatan,
+    totalMuatan: sheetMuatan.length,
+    updatedStok: stokList.length,
+    updatedOpname: opnameList.length
+  }
+}

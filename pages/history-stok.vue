@@ -1522,14 +1522,24 @@ const exportHistoryCsv = () => {
   showSuccess(`${rows.length} baris History Stok berhasil di-export ke CSV/Excel!`)
 }
 
+const onSheetsSynced = () => {
+  fetchServerHistory(true)
+}
+
 onMounted(() => {
   loadMasterData()
   initStore()
   fetchServerHistory(true)
+  if (import.meta.client) {
+    window.addEventListener('sikuta:sheets-synced', onSheetsSynced)
+  }
 })
 
 onUnmounted(() => {
   if (searchDebounceTimer) clearTimeout(searchDebounceTimer)
   stopResize()
+  if (import.meta.client) {
+    window.removeEventListener('sikuta:sheets-synced', onSheetsSynced)
+  }
 })
 </script>
