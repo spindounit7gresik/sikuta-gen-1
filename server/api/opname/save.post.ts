@@ -1,5 +1,4 @@
 import { getNeonClient } from '~/server/utils/db'
-import { forwardToAppsScript } from '~/server/utils/gsheetWebhook'
 
 export default defineEventHandler(async (event) => {
   const sql = getNeonClient(event)
@@ -68,7 +67,7 @@ export default defineEventHandler(async (event) => {
   }
 
   const opnameRow = rows[0] || null
-  forwardToAppsScript(event, {
+  const sheetsPayload = {
     action: 'OPNAME',
     id: body.id,
     sku: opnameRow?.kode_material || body.sku || '',
@@ -78,7 +77,7 @@ export default defineEventHandler(async (event) => {
     totalOpname,
     tanggalOpname: body.tanggalOpname || nowStr,
     operator: body.operator || ''
-  })
+  }
 
-  return { opname: opnameRow }
+  return { opname: opnameRow, sheetsPayload }
 })

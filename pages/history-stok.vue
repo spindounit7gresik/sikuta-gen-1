@@ -1321,14 +1321,17 @@ const submitEditFull = async () => {
   if (!selectedTrx.value) return
   isSaving.value = true
   try {
-    await $fetch(`/api/transactions/${encodeURIComponent(selectedTrx.value.id)}`, {
+    const res = await $fetch<{ sheetsPayload?: Record<string, any> }>(`/api/transactions/${encodeURIComponent(selectedTrx.value.id)}`, {
       method: 'PATCH',
       body: {
         mode: 'FULL',
         ...fullForm.value
       }
     })
-    showSuccess('Perubahan transaksi berhasil disimpan!')
+    if (res?.sheetsPayload) {
+      enqueueSheetsPush(res.sheetsPayload, 'Edit transaksi')
+    }
+    showSuccess('Perubahan transaksi tersimpan! Sinkron Sheets berjalan di latar belakang.')
     panelMode.value = 'DETAIL'
     await Promise.all([fetchServerHistory(true), initStore(true)])
   } catch (err: any) {
@@ -1347,7 +1350,7 @@ const submitVerifikasi = async (role: 'KASIE' | 'KADEP') => {
   verifError.value = ''
   isSaving.value = true
   try {
-    await $fetch(`/api/transactions/${encodeURIComponent(selectedTrx.value.id)}`, {
+    const res = await $fetch<{ sheetsPayload?: Record<string, any> }>(`/api/transactions/${encodeURIComponent(selectedTrx.value.id)}`, {
       method: 'PATCH',
       body: role === 'KASIE'
         ? {
@@ -1361,6 +1364,9 @@ const submitVerifikasi = async (role: 'KASIE' | 'KADEP') => {
             komentar_kadep: verifForm.value.komentar
           }
     })
+    if (res?.sheetsPayload) {
+      enqueueSheetsPush(res.sheetsPayload, `Verifikasi ${role}`)
+    }
     showSuccess(`Verifikasi ${role === 'KASIE' ? 'Kasie' : 'Kadep'} (${verifForm.value.status}) tersimpan!`)
     panelMode.value = 'DETAIL'
     await Promise.all([fetchServerHistory(true), initStore(true)])

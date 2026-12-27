@@ -906,6 +906,7 @@ import { useWarehouse } from '~/composables/useWarehouse'
 import { useOperator } from '~/composables/useOperator'
 import { ALL_BLOKS, computeNewSloc, useMasterData } from '~/composables/useMasterData'
 import { useToast } from '~/composables/useToast'
+import { useSheetsQueue } from '~/composables/useSheetsQueue'
 import { parseSikutaTimestamp, matchesSmartSearch } from '~/utils/dateSort'
 import { downloadCsv, formatExportDateStamp } from '~/utils/exportCsv'
 
@@ -928,6 +929,7 @@ interface OpnameRow {
 
 const { items, opnames, initStore, scheduleSilentSync } = useWarehouse()
 const { masterProducts, loadMasterData } = useMasterData()
+const { enqueueSheetsPush } = useSheetsQueue()
 const { activeOperator, operators, isGuest } = useOperator()
 const { showSuccess, showError } = useToast()
 
@@ -1071,17 +1073,23 @@ const saveSelectedOpname = async () => {
   selectedRow.value.operator = activeOperator.value || formOperator.value || 'Dendi Setiawan'
 
   try {
-    await $fetch('/api/opname/save', {
+    const res = await $fetch<{ sheetsPayload?: Record<string, any> }>('/api/opname/save', {
       method: 'POST',
       body: {
         id: selectedRow.value.id,
+        sku: selectedRow.value.sku,
+        gudang: selectedRow.value.gudang,
+        blok: selectedRow.value.blok,
         totalStok: selectedRow.value.totalStok,
         totalOpname: selectedRow.value.totalOpname,
         tanggalOpname: selectedRow.value.tanggalOpname,
         operator: selectedRow.value.operator
       }
     })
-    showSuccess(`Data opname ${selectedRow.value.sku} sudah tersimpan ke Neon! (Selisih: ${liveSelisih.value})`)
+    if (res?.sheetsPayload) {
+      enqueueSheetsPush(res.sheetsPayload, `Opname ${selectedRow.value.sku}`)
+    }
+    showSuccess(`Data opname ${selectedRow.value.sku} tersimpan! Sinkron Sheets berjalan di latar belakang. (Selisih: ${liveSelisih.value})`)
     scheduleSilentSync()
   } catch (err: any) {
     showError(`Gagal menyimpan opname: ${err?.data?.statusMessage || err?.message || 'Error server'}`)
@@ -1236,13 +1244,16 @@ const saveEditDrawer = async () => {
   if (!selectedRow.value || isSavingEdit.value) return
   isSavingEdit.value = true
   try {
-    await $fetch('/api/opname/save', {
+    const res = await $fetch<{ sheetsPayload?: Record<string, any> }>('/api/opname/save', {
       method: 'POST',
       body: {
         fullEdit: true,
         ...editForm.value
       }
     })
+    if (res?.sheetsPayload) {
+      enqueueSheetsPush(res.sheetsPayload, `Edit Opname ${editForm.value.sku}`)
+    }
     Object.assign(selectedRow.value, {
       sku: editForm.value.sku,
       gudang: editForm.value.gudang,
