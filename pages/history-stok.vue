@@ -308,24 +308,27 @@
         class="flex-1 min-w-0 lg:min-w-[320px] min-h-0 md:border md:rounded-xl flex flex-col overflow-hidden surface-card shadow-sm"
         :style="{ borderColor: 'var(--color-border-primary)', backgroundColor: 'var(--color-surface-elevated)' }"
       >
-        <!-- ====== MODE 1: DETAIL VIEW (APPSHEET STYLE) ====== -->
+        <!-- ====== MODE 1: DETAIL VIEW (APPSHEET STYLE - GAMBAR 1) ====== -->
         <template v-if="panelMode === 'DETAIL'">
-          <!-- HEADER -->
+          <!-- HEADER: ← Details + Delete / Refresh / Prev-Next -->
           <div
             class="px-4 sm:px-5 py-3 border-b flex items-center justify-between gap-2 flex-shrink-0"
             :style="{ borderColor: 'var(--color-border-primary)' }"
           >
-            <div class="flex items-center gap-2 min-w-0">
+            <div class="flex items-center gap-2.5 min-w-0">
               <button
                 type="button"
                 @click="selectedTrxId = null"
-                class="lg:hidden px-2.5 py-1 rounded-lg border text-xs font-medium cursor-pointer flex-shrink-0"
-                :style="{ borderColor: 'var(--color-border-primary)', color: 'var(--color-text-secondary)' }"
+                class="w-8 h-8 rounded-lg flex items-center justify-center cursor-pointer hover:bg-black/5 flex-shrink-0"
+                :style="{ color: 'var(--color-text-primary)' }"
+                title="Kembali"
               >
-                ← Kembali
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+                </svg>
               </button>
-              <span class="font-mono text-xs sm:text-sm font-semibold truncate" :style="{ color: 'var(--color-text-primary)' }">
-                {{ selectedTrx.transaction_date || selectedTrx.created_at || selectedTrx.id }}
+              <span class="text-base font-semibold truncate" :style="{ color: 'var(--color-text-primary)' }">
+                Details
               </span>
             </div>
 
@@ -335,11 +338,11 @@
                 type="button"
                 @click="handleDeleteTransaction"
                 :disabled="isSaving"
-                class="w-8 h-8 rounded-lg border flex items-center justify-center cursor-pointer transition-colors hover:bg-rose-500/10"
-                style="border-color: rgba(229,57,53,0.45); color: #E53935;"
+                class="w-8 h-8 rounded-lg flex items-center justify-center cursor-pointer transition-colors hover:bg-rose-500/10"
+                :style="{ color: 'var(--color-text-primary)' }"
                 title="Hapus Transaksi"
               >
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <svg class="w-4.5 h-4.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
                 </svg>
               </button>
@@ -348,7 +351,7 @@
                 v-if="!isGuest"
                 type="button"
                 @click="startEditFull"
-                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-white cursor-pointer hover:opacity-90 active:scale-95 transition-all"
+                class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-white cursor-pointer hover:opacity-90 active:scale-95 transition-all"
                 style="background-color: #E53935;"
               >
                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
@@ -377,99 +380,50 @@
               >
                 ›
               </button>
-              <button
-                type="button"
-                @click="selectedTrxId = null"
-                class="hidden lg:flex w-7 h-7 rounded-lg items-center justify-center cursor-pointer hover:bg-black/5"
-                :style="{ color: 'var(--color-text-tertiary)' }"
-                title="Tutup panel"
-              >
-                ✕
-              </button>
             </div>
           </div>
 
-          <!-- DETAIL BODY -->
-          <div class="flex-1 overflow-y-auto p-5 space-y-4 text-sm">
-            <!-- VERIFIKASI ACTION CIRCLES (HIDDEN FOR GUEST) -->
-            <div v-if="!isGuest" class="flex items-start gap-6 pb-3.5 border-b" :style="{ borderColor: 'var(--color-border-secondary)' }">
-              <button
-                type="button"
-                @click="startEditKasie"
-                class="flex flex-col items-center gap-1.5 group cursor-pointer"
-              >
-                <span
-                  class="w-9 h-9 rounded-full text-white flex items-center justify-center shadow-sm group-hover:scale-105 transition-transform"
-                  style="background-color: #E53935;"
-                >
-                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-                  </svg>
-                </span>
-                <span class="text-[11px] font-medium text-center leading-tight" :style="{ color: 'var(--color-text-secondary)' }">
-                  Edit Verifikasi<br>Kasie
-                </span>
-              </button>
-
-              <button
-                type="button"
-                @click="startEditKadep"
-                class="flex flex-col items-center gap-1.5 group cursor-pointer"
-              >
-                <span
-                  class="w-9 h-9 rounded-full text-white flex items-center justify-center shadow-sm group-hover:scale-105 transition-transform"
-                  style="background-color: #E53935;"
-                >
-                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
-                  </svg>
-                </span>
-                <span class="text-[11px] font-medium text-center leading-tight" :style="{ color: 'var(--color-text-secondary)' }">
-                  Edit Verifikasi<br>Kadep
-                </span>
-              </button>
-            </div>
-
+          <!-- DETAIL BODY (SINGLE-COLUMN CLEAN STACK LIKE GAMBAR 1) -->
+          <div class="flex-1 overflow-y-auto px-5 py-4 pb-24 sm:pb-6 space-y-4 text-sm">
             <div>
               <div class="text-xs" :style="{ color: 'var(--color-text-tertiary)' }">Tanggal</div>
-              <div class="font-medium mt-0.5" :style="{ color: 'var(--color-text-primary)' }">
+              <div class="font-medium text-[15px] mt-0.5" :style="{ color: 'var(--color-text-primary)' }">
                 {{ formatDateTime(selectedTrx.transaction_date || selectedTrx.created_at) }}
               </div>
             </div>
 
             <div>
               <div class="text-xs" :style="{ color: 'var(--color-text-tertiary)' }">Keterangan</div>
-              <div class="font-medium mt-0.5" :style="{ color: 'var(--color-text-primary)' }">
+              <div class="font-medium text-[15px] mt-0.5" :style="{ color: 'var(--color-text-primary)' }">
                 {{ selectedTrx.notes || '-' }}
               </div>
             </div>
 
-            <div class="grid grid-cols-2 gap-4">
-              <div>
-                <div class="text-xs" :style="{ color: 'var(--color-text-tertiary)' }">Masuk</div>
-                <div class="font-mono font-semibold mt-0.5" :style="{ color: 'var(--color-text-primary)' }">
-                  {{ getMasukVal(selectedTrx) }}
-                </div>
+            <div>
+              <div class="text-xs" :style="{ color: 'var(--color-text-tertiary)' }">Masuk</div>
+              <div class="font-mono font-medium text-[15px] mt-0.5" :style="{ color: 'var(--color-text-primary)' }">
+                {{ getMasukVal(selectedTrx) }}
               </div>
-              <div>
-                <div class="text-xs" :style="{ color: 'var(--color-text-tertiary)' }">Keluar</div>
-                <div class="font-mono font-semibold mt-0.5" :style="{ color: 'var(--color-text-primary)' }">
-                  {{ getKeluarVal(selectedTrx) }}
-                </div>
+            </div>
+
+            <div>
+              <div class="text-xs" :style="{ color: 'var(--color-text-tertiary)' }">Keluar</div>
+              <div class="font-mono font-medium text-[15px] mt-0.5" :style="{ color: 'var(--color-text-primary)' }">
+                {{ getKeluarVal(selectedTrx) }}
               </div>
             </div>
 
             <div>
               <div class="text-xs" :style="{ color: 'var(--color-text-tertiary)' }">Petugas</div>
-              <div class="font-medium mt-0.5" :style="{ color: 'var(--color-text-primary)' }">
+              <div class="font-medium text-[15px] mt-0.5" :style="{ color: 'var(--color-text-primary)' }">
                 {{ selectedTrx.created_by || 'Dendi Setiawan' }}
               </div>
             </div>
 
             <div>
               <div class="text-xs" :style="{ color: 'var(--color-text-tertiary)' }">Kode Material</div>
-              <div class="flex items-center justify-between gap-2 mt-0.5">
-                <div class="font-mono text-xs sm:text-sm font-semibold uppercase" :style="{ color: 'var(--color-text-primary)' }">
+              <div class="flex items-start justify-between gap-2 mt-0.5">
+                <div class="text-[15px] font-medium uppercase leading-snug" :style="{ color: 'var(--color-text-primary)' }">
                   {{ getFullMaterialTitle(selectedTrx) }}
                 </div>
                 <button
@@ -483,18 +437,17 @@
               </div>
             </div>
 
-            <div class="grid grid-cols-2 gap-4">
-              <div>
-                <div class="text-xs" :style="{ color: 'var(--color-text-tertiary)' }">Gudang</div>
-                <div class="font-semibold mt-0.5" :style="{ color: 'var(--color-text-primary)' }">
-                  {{ getGudang(selectedTrx) }}
-                </div>
+            <div>
+              <div class="text-xs" :style="{ color: 'var(--color-text-tertiary)' }">Gudang</div>
+              <div class="font-medium text-[15px] mt-0.5" :style="{ color: 'var(--color-text-primary)' }">
+                {{ getGudang(selectedTrx) }}
               </div>
-              <div>
-                <div class="text-xs" :style="{ color: 'var(--color-text-tertiary)' }">Blok</div>
-                <div class="font-semibold mt-0.5" :style="{ color: 'var(--color-text-primary)' }">
-                  {{ getBlok(selectedTrx) }}
-                </div>
+            </div>
+
+            <div>
+              <div class="text-xs" :style="{ color: 'var(--color-text-tertiary)' }">Blok</div>
+              <div class="font-medium text-[15px] mt-0.5" :style="{ color: 'var(--color-text-primary)' }">
+                {{ getBlok(selectedTrx) }}
               </div>
             </div>
 
@@ -505,21 +458,22 @@
 
             <div>
               <div class="text-xs" :style="{ color: 'var(--color-text-tertiary)' }">Nomor Dokumen</div>
-              <div class="font-mono font-medium mt-0.5" :style="{ color: 'var(--color-text-primary)' }">
+              <div class="font-medium text-[15px] mt-0.5" :style="{ color: 'var(--color-text-primary)' }">
                 {{ selectedTrx.reference_number || '-' }}
               </div>
             </div>
 
             <div>
               <div class="text-xs" :style="{ color: 'var(--color-text-tertiary)' }">SLOC</div>
-              <div class="font-mono font-semibold mt-0.5" :style="{ color: 'var(--color-text-primary)' }">
+              <div class="font-mono font-medium text-[15px] mt-0.5" :style="{ color: 'var(--color-text-primary)' }">
                 {{ getSloc(selectedTrx) }}
               </div>
             </div>
 
             <div v-if="selectedTrx.gambar">
-              <div class="text-xs" :style="{ color: 'var(--color-text-tertiary)' }">Gambar (Link Drive)</div>
+              <div class="text-xs" :style="{ color: 'var(--color-text-tertiary)' }">Gambar</div>
               <a
+                v-if="selectedTrx.gambar.startsWith('http')"
                 :href="selectedTrx.gambar"
                 target="_blank"
                 rel="noopener noreferrer"
@@ -527,59 +481,98 @@
               >
                 {{ selectedTrx.gambar }}
               </a>
+              <div v-else class="text-xs font-medium mt-0.5" :style="{ color: 'var(--color-text-primary)' }">
+                {{ selectedTrx.gambar }}
+              </div>
             </div>
 
-            <!-- VERIFIKASI KASIE & KADEP SUMMARY -->
-            <div class="pt-4 border-t grid grid-cols-1 sm:grid-cols-2 gap-3" :style="{ borderColor: 'var(--color-border-secondary)' }">
-              <div class="p-3 rounded-xl border space-y-1" :style="{ backgroundColor: 'var(--color-surface-secondary)', borderColor: 'var(--color-border-primary)' }">
-                <div class="text-[11px] font-semibold uppercase tracking-wider" :style="{ color: 'var(--color-text-tertiary)' }">
-                  Verifikasi Kasie
+            <!-- VERIFIKASI KASIE & KADEP SUMMARY + ACTIONS -->
+            <div class="pt-4 border-t space-y-3" :style="{ borderColor: 'var(--color-border-secondary)' }">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div class="p-3 rounded-xl border space-y-1" :style="{ backgroundColor: 'var(--color-surface-secondary)', borderColor: 'var(--color-border-primary)' }">
+                  <div class="text-[11px] font-semibold uppercase tracking-wider" :style="{ color: 'var(--color-text-tertiary)' }">
+                    Verifikasi Kasie
+                  </div>
+                  <div>
+                    <span
+                      v-if="selectedTrx.verifikasi_kasie"
+                      class="inline-block px-2 py-0.5 rounded-full text-xs font-semibold"
+                      :style="selectedTrx.verifikasi_kasie === 'SESUAI'
+                        ? { backgroundColor: 'var(--color-success-bg)', color: 'var(--color-success-text)' }
+                        : { backgroundColor: 'var(--color-danger-bg)', color: 'var(--color-danger-text)' }"
+                    >
+                      {{ selectedTrx.verifikasi_kasie }}
+                    </span>
+                    <span v-else class="text-xs" :style="{ color: 'var(--color-text-tertiary)' }">Belum diverifikasi</span>
+                  </div>
+                  <div v-if="selectedTrx.komentar_kasie" class="text-xs" :style="{ color: 'var(--color-text-primary)' }">
+                    "{{ selectedTrx.komentar_kasie }}"
+                  </div>
+                  <div v-if="selectedTrx.tanggal_verifikasi_kasie" class="text-[10px] font-mono" :style="{ color: 'var(--color-text-tertiary)' }">
+                    {{ selectedTrx.tanggal_verifikasi_kasie }}
+                  </div>
                 </div>
-                <div>
-                  <span
-                    v-if="selectedTrx.verifikasi_kasie"
-                    class="inline-block px-2 py-0.5 rounded-full text-xs font-semibold"
-                    :style="selectedTrx.verifikasi_kasie === 'SESUAI'
-                      ? { backgroundColor: 'var(--color-success-bg)', color: 'var(--color-success-text)' }
-                      : { backgroundColor: 'var(--color-danger-bg)', color: 'var(--color-danger-text)' }"
-                  >
-                    {{ selectedTrx.verifikasi_kasie }}
-                  </span>
-                  <span v-else class="text-xs" :style="{ color: 'var(--color-text-tertiary)' }">Belum diverifikasi</span>
-                </div>
-                <div v-if="selectedTrx.komentar_kasie" class="text-xs" :style="{ color: 'var(--color-text-primary)' }">
-                  "{{ selectedTrx.komentar_kasie }}"
-                </div>
-                <div v-if="selectedTrx.tanggal_verifikasi_kasie" class="text-[10px] font-mono" :style="{ color: 'var(--color-text-tertiary)' }">
-                  {{ selectedTrx.tanggal_verifikasi_kasie }}
+
+                <div class="p-3 rounded-xl border space-y-1" :style="{ backgroundColor: 'var(--color-surface-secondary)', borderColor: 'var(--color-border-primary)' }">
+                  <div class="text-[11px] font-semibold uppercase tracking-wider" :style="{ color: 'var(--color-text-tertiary)' }">
+                    Verifikasi Kadep
+                  </div>
+                  <div>
+                    <span
+                      v-if="selectedTrx.verifikasi_kadep"
+                      class="inline-block px-2 py-0.5 rounded-full text-xs font-semibold"
+                      :style="selectedTrx.verifikasi_kadep === 'SESUAI'
+                        ? { backgroundColor: 'var(--color-success-bg)', color: 'var(--color-success-text)' }
+                        : { backgroundColor: 'var(--color-danger-bg)', color: 'var(--color-danger-text)' }"
+                    >
+                      {{ selectedTrx.verifikasi_kadep }}
+                    </span>
+                    <span v-else class="text-xs" :style="{ color: 'var(--color-text-tertiary)' }">Belum diverifikasi</span>
+                  </div>
+                  <div v-if="selectedTrx.komentar_kadep" class="text-xs" :style="{ color: 'var(--color-text-primary)' }">
+                    "{{ selectedTrx.komentar_kadep }}"
+                  </div>
+                  <div v-if="selectedTrx.tanggal_verifikasi_kadep" class="text-[10px] font-mono" :style="{ color: 'var(--color-text-tertiary)' }">
+                    {{ selectedTrx.tanggal_verifikasi_kadep }}
+                  </div>
                 </div>
               </div>
 
-              <div class="p-3 rounded-xl border space-y-1" :style="{ backgroundColor: 'var(--color-surface-secondary)', borderColor: 'var(--color-border-primary)' }">
-                <div class="text-[11px] font-semibold uppercase tracking-wider" :style="{ color: 'var(--color-text-tertiary)' }">
-                  Verifikasi Kadep
-                </div>
-                <div>
-                  <span
-                    v-if="selectedTrx.verifikasi_kadep"
-                    class="inline-block px-2 py-0.5 rounded-full text-xs font-semibold"
-                    :style="selectedTrx.verifikasi_kadep === 'SESUAI'
-                      ? { backgroundColor: 'var(--color-success-bg)', color: 'var(--color-success-text)' }
-                      : { backgroundColor: 'var(--color-danger-bg)', color: 'var(--color-danger-text)' }"
-                  >
-                    {{ selectedTrx.verifikasi_kadep }}
-                  </span>
-                  <span v-else class="text-xs" :style="{ color: 'var(--color-text-tertiary)' }">Belum diverifikasi</span>
-                </div>
-                <div v-if="selectedTrx.komentar_kadep" class="text-xs" :style="{ color: 'var(--color-text-primary)' }">
-                  "{{ selectedTrx.komentar_kadep }}"
-                </div>
-                <div v-if="selectedTrx.tanggal_verifikasi_kadep" class="text-[10px] font-mono" :style="{ color: 'var(--color-text-tertiary)' }">
-                  {{ selectedTrx.tanggal_verifikasi_kadep }}
-                </div>
+              <div v-if="!isGuest" class="flex items-center gap-2 pt-1">
+                <button
+                  type="button"
+                  @click="startEditKasie"
+                  class="flex-1 py-2 px-3 rounded-xl border text-xs font-semibold cursor-pointer hover:border-red-400 transition-colors"
+                  :style="{ borderColor: 'var(--color-border-primary)', backgroundColor: 'var(--color-surface-elevated)', color: 'var(--color-text-primary)' }"
+                >
+                  Edit Verifikasi Kasie
+                </button>
+                <button
+                  type="button"
+                  @click="startEditKadep"
+                  class="flex-1 py-2 px-3 rounded-xl border text-xs font-semibold cursor-pointer hover:border-red-400 transition-colors"
+                  :style="{ borderColor: 'var(--color-border-primary)', backgroundColor: 'var(--color-surface-elevated)', color: 'var(--color-text-primary)' }"
+                >
+                  Edit Verifikasi Kadep
+                </button>
               </div>
             </div>
           </div>
+
+          <!-- MOBILE FLOATING RED EDIT BUTTON (GAMBAR 1) -->
+          <button
+            v-if="!isGuest"
+            type="button"
+            @click="startEditFull"
+            class="sm:hidden fixed right-4 z-30 w-13 h-13 rounded-full text-white shadow-lg flex items-center justify-center active:scale-95 transition-transform cursor-pointer"
+            style="bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px)); background: linear-gradient(135deg, #E53935 0%, #C62828 100%);"
+            title="Edit Full"
+            aria-label="Edit Full"
+          >
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+            </svg>
+          </button>
         </template>
 
         <!-- ====== MODE 2: EDIT FULL ====== -->
