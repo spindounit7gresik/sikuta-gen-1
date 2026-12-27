@@ -88,8 +88,11 @@ export function parseIndoNumber(raw: string | number | null | undefined): number
 
 async function fetchGvizCsv(sheetId: string, sheetName: string, tq?: string): Promise<string[][]> {
   const tqParam = tq ? `&tq=${encodeURIComponent(tq)}` : ''
-  const url = `https://docs.google.com/spreadsheets/d/${sheetId}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(sheetName)}${tqParam}`
-  const res = await fetch(url, { redirect: 'follow' })
+  const url = `https://docs.google.com/spreadsheets/d/${sheetId}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(sheetName)}${tqParam}&_ts=${Date.now()}`
+  const res = await fetch(url, {
+    redirect: 'follow',
+    headers: { 'Cache-Control': 'no-cache, no-store' }
+  })
   if (!res.ok) {
     throw new Error(`Gagal membaca sheet "${sheetName}" (HTTP ${res.status})`)
   }

@@ -9,7 +9,11 @@ export default defineEventHandler(async (event) => {
   const pathname = getRequestURL(event).pathname
 
   if (!pathname.startsWith('/api/')) return
-  if (pathname.startsWith('/api/auth/') || pathname === '/api/health') return
+  if (
+    pathname.startsWith('/api/auth/') ||
+    pathname === '/api/health' ||
+    pathname === '/api/sync/sheets'
+  ) return
 
   const user = await getSessionUser(event)
   if (!user) {
