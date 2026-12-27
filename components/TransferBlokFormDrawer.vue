@@ -218,7 +218,7 @@
                 <path d="M9 2L7.17 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2h-3.17L15 2H9zm3 15c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5z" />
               </svg>
               <span class="text-[11px]" :style="{ color: 'var(--color-text-tertiary)' }">Foto Asal (opsional)</span>
-              <input type="file" accept="image/*" capture="environment" class="hidden" @change="(e) => onFileChange(e, 'asal')" />
+              <input type="file" accept="image/*" class="hidden" @change="(e) => onFileChange(e, 'asal')" />
             </label>
           </div>
 
@@ -233,7 +233,7 @@
                 <path d="M9 2L7.17 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2h-3.17L15 2H9zm3 15c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5z" />
               </svg>
               <span class="text-[11px]" :style="{ color: 'var(--color-text-tertiary)' }">Foto Penerima (opsional)</span>
-              <input type="file" accept="image/*" capture="environment" class="hidden" @change="(e) => onFileChange(e, 'tujuan')" />
+              <input type="file" accept="image/*" class="hidden" @change="(e) => onFileChange(e, 'tujuan')" />
             </label>
           </div>
         </div>

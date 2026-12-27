@@ -185,7 +185,7 @@
             <span class="text-[11px]" :style="{ color: 'var(--color-text-tertiary)' }">
               {{ previewUrl ? 'Ganti foto bukti muat' : 'Ketuk ikon kamera untuk foto bukti muat (opsional)' }}
             </span>
-            <input type="file" accept="image/*" capture="environment" class="hidden" @change="onFileChange" />
+            <input type="file" accept="image/*" class="hidden" @change="onFileChange" />
           </label>
         </div>
 
