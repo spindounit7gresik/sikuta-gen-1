@@ -158,55 +158,53 @@
     <!-- STEP 1 BODY: FRIENDLY GREETING + KPI SUMMARY + FORM PILIH GUDANG & BLOK -->
     <div v-if="!hasCheckedStock" class="flex-1 overflow-y-auto p-4 md:p-6 lg:p-8">
       <div class="max-w-2xl mx-auto space-y-5">
-        <!-- FRIENDLY GREETING & QUICK STATS -->
+        <!-- MODERN HERO BANNER & QUICK STATS -->
         <div
-          class="rounded-2xl p-5 border surface-card flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-          :style="{ borderColor: 'var(--color-border-primary)', backgroundColor: 'var(--color-surface-elevated)' }"
+          class="rounded-2xl p-5 sm:p-6 shadow-lg relative overflow-hidden flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-white"
+          style="background: linear-gradient(135deg, #0f172a 0%, #1e293b 58%, #7f1d1d 100%);"
         >
-          <div>
-            <div class="text-xs font-semibold uppercase tracking-wider" style="color: #E53935;">
-              Plant 7 Gresik • SIKUTA Gen 1
+          <div class="relative z-10">
+            <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-white/10 text-red-200 border border-white/15">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+              <span>Plant 7 Gresik • SIKUTA GEN 1</span>
             </div>
-            <h3 class="text-lg sm:text-xl font-bold mt-0.5" :style="{ color: 'var(--color-text-primary)' }">
+            <h3 class="text-lg sm:text-xl font-extrabold mt-2 tracking-tight text-white">
               Halo, {{ activeOperator || 'Dendi Setiawan' }}
             </h3>
-            <p class="text-xs mt-0.5" :style="{ color: 'var(--color-text-secondary)' }">
-              Pilih Gudang &amp; Blok di bawah untuk mengecek atau memperbarui stok pipa.
+            <p class="text-xs mt-1 text-slate-300">
+              Pilih Gudang &amp; Blok di bawah untuk mengecek atau memperbarui stok pipa secara realtime.
             </p>
           </div>
 
-          <div class="grid grid-cols-3 gap-2 sm:gap-2.5 flex-shrink-0">
+          <div class="grid grid-cols-3 gap-2 sm:gap-2.5 flex-shrink-0 relative z-10">
             <NuxtLink
               to="/list-pipa"
-              class="px-3 py-2 rounded-xl border text-center transition-all hover:-translate-y-0.5"
-              :style="{ backgroundColor: 'var(--color-surface-secondary)', borderColor: 'var(--color-border-primary)' }"
+              class="px-3 py-2.5 rounded-xl border border-white/15 bg-white/10 backdrop-blur-xs text-center transition-all hover:bg-white/15 hover:-translate-y-0.5"
             >
-              <div class="text-base sm:text-lg font-extrabold tabular-nums" :style="{ color: 'var(--color-text-primary)' }">
+              <div class="text-base sm:text-lg font-extrabold tabular-nums text-white">
                 {{ activeStacksCount }}
               </div>
-              <div class="text-[10px] font-medium" :style="{ color: 'var(--color-text-tertiary)' }">Tumpukan Aktif</div>
+              <div class="text-[10px] font-medium text-slate-300">Tumpukan Aktif</div>
             </NuxtLink>
 
             <NuxtLink
               to="/total-stok"
-              class="px-3 py-2 rounded-xl border text-center transition-all hover:-translate-y-0.5"
-              :style="{ backgroundColor: 'var(--color-surface-secondary)', borderColor: 'var(--color-border-primary)' }"
+              class="px-3 py-2.5 rounded-xl border border-red-400/30 bg-red-500/20 backdrop-blur-xs text-center transition-all hover:bg-red-500/30 hover:-translate-y-0.5"
             >
-              <div class="text-base sm:text-lg font-extrabold tabular-nums" style="color: #E53935;">
+              <div class="text-base sm:text-lg font-extrabold tabular-nums text-red-200">
                 {{ totalAllStock }}
               </div>
-              <div class="text-[10px] font-medium" :style="{ color: 'var(--color-text-tertiary)' }">Total Stok</div>
+              <div class="text-[10px] font-medium text-red-100/80">Total Stok</div>
             </NuxtLink>
 
             <NuxtLink
               to="/history-stok"
-              class="px-3 py-2 rounded-xl border text-center transition-all hover:-translate-y-0.5"
-              :style="{ backgroundColor: 'var(--color-surface-secondary)', borderColor: 'var(--color-border-primary)' }"
+              class="px-3 py-2.5 rounded-xl border border-white/15 bg-white/10 backdrop-blur-xs text-center transition-all hover:bg-white/15 hover:-translate-y-0.5"
             >
-              <div class="text-base sm:text-lg font-extrabold tabular-nums" :style="{ color: 'var(--color-text-primary)' }">
+              <div class="text-base sm:text-lg font-extrabold tabular-nums text-white">
                 {{ transactions.length }}
               </div>
-              <div class="text-[10px] font-medium" :style="{ color: 'var(--color-text-tertiary)' }">Transaksi</div>
+              <div class="text-[10px] font-medium text-slate-300">Transaksi</div>
             </NuxtLink>
           </div>
         </div>

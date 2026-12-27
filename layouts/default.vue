@@ -50,27 +50,35 @@
 
     <!-- ==================== MOBILE TOP BAR (< md) ==================== -->
     <header
-      class="md:hidden h-14 px-3 flex items-center justify-between flex-shrink-0 z-30 select-none border-b transition-colors"
+      class="md:hidden h-14 px-3 flex items-center justify-between flex-shrink-0 z-30 select-none border-b backdrop-blur-md transition-colors"
       :style="{ backgroundColor: 'var(--color-header-bg)', borderColor: 'var(--color-header-border)' }"
     >
       <!-- LEFT: STAGGERED HAMBURGER + CURRENT PAGE TITLE -->
-      <div class="flex items-center gap-3 min-w-0">
+      <div class="flex items-center gap-2.5 min-w-0">
         <button
           @click="isMobileDrawerOpen = true"
           type="button"
-          class="p-2 -ml-1 rounded-full active:bg-black/10 transition-colors cursor-pointer flex-shrink-0"
+          class="p-2 -ml-1 rounded-xl active:bg-black/10 transition-colors cursor-pointer flex-shrink-0"
           :style="{ color: 'var(--color-text-primary)' }"
           aria-label="Buka Menu"
         >
-          <!-- Staggered menu icon matching AppSheet mobile -->
-          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <!-- Staggered menu icon -->
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h11M4 18h6" />
           </svg>
         </button>
 
-        <h1 class="text-[19px] font-normal tracking-tight truncate" :style="{ color: 'var(--color-text-primary)' }">
-          {{ currentPageTitle }}
-        </h1>
+        <div class="flex items-center gap-2 min-w-0">
+          <h1 class="text-[17px] font-bold tracking-tight truncate" :style="{ color: 'var(--color-text-primary)' }">
+            {{ currentPageTitle }}
+          </h1>
+          <span
+            class="px-1.5 py-0.5 rounded-md text-[9px] font-extrabold uppercase tracking-wider flex-shrink-0"
+            style="background: linear-gradient(135deg, #E53935 0%, #B71C1C 100%); color: #ffffff;"
+          >
+            GEN 1
+          </span>
+        </div>
       </div>
 
       <!-- RIGHT: QUICK SEARCH + MORE MENU (3 DOTS) + REFRESH/SYNC -->
@@ -171,13 +179,23 @@
         </button>
 
         <div class="flex items-center gap-2.5">
-          <img src="/icon-192.png" alt="SPINDO" class="w-8 h-8 rounded-lg object-contain bg-white p-0.5 border border-gray-200 shadow-2xs" />
+          <div class="w-8 h-8 rounded-xl bg-white p-1 border shadow-xs flex items-center justify-center" style="border-color: rgba(229,57,53,0.22);">
+            <img src="/icon-192.png" alt="SPINDO" class="w-full h-full object-contain" />
+          </div>
           <div>
-            <h1 class="text-sm sm:text-[15px] font-bold tracking-tight leading-none" :style="{ color: 'var(--color-text-primary)' }">
-              SIKUTA Gen 1
-            </h1>
+            <div class="flex items-center gap-1.5">
+              <h1 class="text-sm sm:text-[15px] font-extrabold tracking-tight leading-none" :style="{ color: 'var(--color-text-primary)' }">
+                SIKUTA
+              </h1>
+              <span
+                class="px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase tracking-wider leading-none text-white"
+                style="background: linear-gradient(135deg, #E53935 0%, #B71C1C 100%);"
+              >
+                GEN 1
+              </span>
+            </div>
             <p class="text-[11px] mt-0.5 leading-none" :style="{ color: 'var(--color-text-tertiary)' }">
-              Plant 7 Gresik • Inventaris Gudang
+              Plant 7 Gresik • Smart Warehouse
             </p>
           </div>
         </div>
@@ -346,18 +364,25 @@
         class="md:hidden fixed inset-y-0 left-0 w-[82%] max-w-[310px] z-50 flex flex-col shadow-2xl select-none"
         :style="{ backgroundColor: 'var(--color-sidebar-bg)' }"
       >
-        <!-- DRAWER HEADER (APP ICON + SIKUTA GEN 1) -->
+        <!-- DRAWER HEADER (MODERN DARK SLATE-CRIMSON BANNER + SIKUTA GEN 1) -->
         <div
-          class="px-5 py-6 flex items-center gap-4 border-b"
-          :style="{ borderColor: 'var(--color-border-primary)' }"
+          class="px-5 py-6 flex items-center gap-3.5 relative overflow-hidden"
+          style="background: linear-gradient(135deg, #0f172a 0%, #1e293b 60%, #7f1d1d 100%);"
         >
-          <img src="/icon-192.png" alt="SIKUTA Spindo" class="w-11 h-11 flex-shrink-0 rounded-lg object-contain bg-white border border-gray-100" />
+          <div class="w-11 h-11 flex-shrink-0 rounded-xl bg-white p-1.5 shadow-md flex items-center justify-center">
+            <img src="/icon-192.png" alt="SIKUTA Spindo" class="w-full h-full object-contain" />
+          </div>
           <div class="min-w-0">
-            <h2 class="text-lg font-bold tracking-tight leading-snug" :style="{ color: 'var(--color-text-primary)' }">
-              SIKUTA GEN 1
-            </h2>
-            <p class="text-[11px] leading-tight mt-0.5" :style="{ color: 'var(--color-text-tertiary)' }">
-              Plant 7 Gresik • Inventaris Gudang
+            <div class="flex items-center gap-1.5">
+              <h2 class="text-base font-extrabold tracking-tight leading-snug text-white">
+                SIKUTA GEN 1
+              </h2>
+              <span class="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider bg-red-500/90 text-white">
+                NEW
+              </span>
+            </div>
+            <p class="text-[11px] leading-tight mt-0.5 text-slate-300">
+              Plant 7 Gresik • Smart Warehouse
             </p>
           </div>
         </div>
@@ -533,35 +558,51 @@
 
     <!-- ==================== BODY WRAPPER: DESKTOP SIDEBAR + CONTENT ==================== -->
     <div class="flex-1 flex overflow-hidden min-h-0">
-      <!-- DESKTOP SIDEBAR (COLLAPSIBLE, >= md) -->
+      <!-- DESKTOP SIDEBAR (MODERN DARK INDUSTRIAL RAIL, >= md) -->
       <aside
         class="hidden md:flex h-full flex-col flex-shrink-0 transition-all duration-200 ease-in-out select-none border-r"
-        :class="isSidebarExpanded ? 'w-56 sm:w-60' : 'w-14'"
-        :style="{ backgroundColor: 'var(--color-sidebar-bg)', borderColor: 'var(--color-sidebar-border)' }"
+        :class="isSidebarExpanded ? 'w-56 sm:w-60' : 'w-16'"
+        :style="{ backgroundColor: 'var(--color-desktop-sidebar-bg)', borderColor: 'var(--color-desktop-sidebar-border)' }"
       >
-        <div class="flex-1 py-2 overflow-y-auto overflow-x-hidden space-y-0.5">
+        <div class="flex-1 py-3 overflow-y-auto overflow-x-hidden space-y-1">
+          <div
+            v-if="isSidebarExpanded"
+            class="px-4 pb-1 text-[10px] font-bold uppercase tracking-widest text-slate-500"
+          >
+            Navigasi Gudang
+          </div>
           <template v-for="(item, index) in menuItems" :key="item.route">
-            <div v-if="index === 8" class="my-2 border-t" :style="{ borderColor: 'var(--color-border-primary)' }"></div>
+            <div v-if="index === 8" class="my-2.5 mx-3 border-t border-slate-800"></div>
+            <div
+              v-if="index === 8 && isSidebarExpanded"
+              class="px-4 pt-0.5 pb-1 text-[10px] font-bold uppercase tracking-widest text-slate-500"
+            >
+              Sistem
+            </div>
 
             <NuxtLink
               :to="item.route"
-              class="flex items-center text-xs transition-all relative group h-10 mx-2 px-2.5 rounded-xl"
+              class="flex items-center text-xs transition-all relative group h-10 mx-2.5 px-2.5 rounded-xl"
               :class="[
                 isActiveRoute(item.route)
-                  ? 'font-medium'
-                  : 'hover:bg-black/5'
+                  ? 'font-semibold shadow-sm'
+                  : 'hover:bg-white/6'
               ]"
               :style="isActiveRoute(item.route)
-                ? { backgroundColor: 'var(--color-sidebar-active-bg)', color: 'var(--color-accent-text)' }
-                : { color: 'var(--color-sidebar-text)' }"
+                ? { background: 'var(--color-desktop-sidebar-active-bg)', color: '#ffffff', boxShadow: 'inset 0 0 0 1px rgba(239,68,68,0.32)' }
+                : { color: 'var(--color-desktop-sidebar-text)' }"
               :title="!isSidebarExpanded ? item.label : undefined"
             >
-              <div class="w-8 h-8 flex-shrink-0 flex items-center justify-center mr-2.5">
+              <span
+                v-if="isActiveRoute(item.route)"
+                class="absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-red-500"
+              />
+              <div class="w-8 h-8 flex-shrink-0 flex items-center justify-center mr-2">
                 <div
                   class="flex items-center justify-center transition-colors"
                   :style="isActiveRoute(item.route)
-                    ? { color: 'var(--color-accent-text)' }
-                    : { color: 'var(--color-sidebar-icon)' }"
+                    ? { color: '#f87171' }
+                    : { color: 'var(--color-desktop-sidebar-icon)' }"
                 >
                   <svg v-if="item.icon === 'warehouse'" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M3 21h18M3 10h18M5 10v11M19 10v11M9 21v-6a2 2 0 012-2h2a2 2 0 012 2v6M4 10l8-7 8 7" />
@@ -610,19 +651,21 @@
           </template>
         </div>
 
-        <div v-if="isSidebarExpanded" class="px-3 py-3 border-t" :style="{ borderColor: 'var(--color-border-primary)' }">
+        <div v-if="isSidebarExpanded" class="px-3 py-3 border-t border-slate-800 space-y-2">
           <button
             @click="cycleTheme"
-            class="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-xs transition-colors cursor-pointer"
-            :style="{ color: 'var(--color-text-secondary)', backgroundColor: 'var(--color-surface-secondary)' }"
+            class="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium transition-colors cursor-pointer bg-slate-800/80 hover:bg-slate-800 text-slate-200 border border-slate-700/60"
           >
-            <svg v-if="themeMode === 'light'" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
-            </svg>
-            <svg v-else class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
-            </svg>
-            <span>{{ themeMode === 'dark' ? 'Mode Gelap' : 'Mode Terang' }}</span>
+            <span class="flex items-center gap-2">
+              <svg v-if="themeMode === 'light'" class="w-4 h-4 text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+              </svg>
+              <svg v-else class="w-4 h-4 text-sky-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+              </svg>
+              <span>{{ themeMode === 'dark' ? 'Mode Gelap' : 'Mode Terang' }}</span>
+            </span>
+            <span class="text-[10px] font-mono text-slate-400">v1.3.0</span>
           </button>
         </div>
       </aside>
