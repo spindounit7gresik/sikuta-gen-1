@@ -168,91 +168,104 @@
           class="kartu-stok-sheet mx-auto bg-white text-black border border-gray-300 shadow-lg rounded-xl p-6 sm:p-8 print:shadow-none print:border-none print:rounded-none print:p-0"
           :class="{ 'print-page-break': cardIdx < cardsToRender.length - 1 }"
         >
-          <!-- OFFICIAL HEADER -->
-          <div class="border-2 border-black">
+          <!-- OFFICIAL SPINDO TEMPLATE (WHS / S-I,II / 06) -->
+          <div class="border-2 border-black text-black">
+            <!-- ROW 1: LOGO + COMPANY NAME + FORM INFO -->
             <div class="grid grid-cols-12 border-b-2 border-black">
               <div class="col-span-3 p-2.5 border-r-2 border-black flex items-center justify-center">
-                <img src="/icon-192.png" alt="SPINDO" class="h-11 object-contain" />
+                <img src="/icon-192.png" alt="SPINDO" class="h-12 object-contain" />
               </div>
               <div class="col-span-6 p-2.5 border-r-2 border-black flex flex-col items-center justify-center text-center">
-                <div class="text-[11px] font-bold tracking-wide uppercase">
-                  PT. STEEL PIPE INDUSTRY OF INDONESIA Tbk
+                <div class="text-[12px] font-extrabold tracking-wide uppercase leading-tight">
+                  PT. STEEL PIPE INDUSTRY OF INDONESIA, Tbk
                 </div>
-                <div class="text-lg font-extrabold tracking-widest uppercase mt-0.5">
-                  KARTU STOK
-                </div>
-                <div class="text-[10px] font-semibold">
-                  PLANT 7 GRESIK — GUDANG {{ card.item.gudang || 'A' }}
+                <div class="text-[12px] font-extrabold tracking-[0.28em] uppercase mt-1">
+                  ( S P I N D O )
                 </div>
               </div>
-              <div class="col-span-3 p-2 text-[10px] flex flex-col justify-center space-y-0.5 font-mono">
-                <div><span class="font-bold">No. Form:</span> WHS/S-I,II/06</div>
-                <div><span class="font-bold">SLOC:</span> {{ card.item.sloc || '-' }}</div>
-                <div><span class="font-bold">Cetak:</span> {{ todayStr }}</div>
+              <div class="col-span-3 text-[10px] flex flex-col justify-center divide-y divide-black">
+                <div class="px-2 py-1 grid grid-cols-12">
+                  <span class="col-span-5 font-semibold">No Form</span>
+                  <span class="col-span-7 font-mono font-bold">: WHS / S-I,II / 06</span>
+                </div>
+                <div class="px-2 py-1 grid grid-cols-12">
+                  <span class="col-span-5 font-semibold">Revisi</span>
+                  <span class="col-span-7 font-mono">: 0</span>
+                </div>
+                <div class="px-2 py-1 grid grid-cols-12">
+                  <span class="col-span-5 font-semibold">Halaman</span>
+                  <span class="col-span-7 font-mono">: {{ cardIdx + 1 }} dari {{ cardsToRender.length }}</span>
+                </div>
               </div>
             </div>
 
-            <!-- MATERIAL & LOCATION METADATA -->
+            <!-- ROW 2: SUB-TITLE BANNER -->
+            <div class="px-3 py-2 border-b-2 border-black text-[11px] font-bold uppercase leading-snug tracking-wide">
+              <div>REKAPITULASI : CONTROL OF PRODUCT GOODS STOCK /</div>
+              <div>PENGENDALIAN STOCK PRODUCT GOODS</div>
+            </div>
+
+            <!-- ROW 3: MATERIAL & LOKASI METADATA -->
             <div class="grid grid-cols-12 text-[11px] border-b-2 border-black">
               <div class="col-span-7 p-2.5 border-r-2 border-black space-y-1">
                 <div class="grid grid-cols-12 gap-1">
-                  <span class="col-span-4 font-bold">Jenis</span>
-                  <span class="col-span-8">: {{ card.meta.jenis }}</span>
+                  <span class="col-span-4 font-bold uppercase">JENIS PRODUCT</span>
+                  <span class="col-span-8 font-semibold">: {{ card.meta.jenis }}</span>
                 </div>
                 <div class="grid grid-cols-12 gap-1">
-                  <span class="col-span-4 font-bold">Kode Material</span>
+                  <span class="col-span-4 font-bold uppercase">KODE MATERIAL</span>
                   <span class="col-span-8 font-mono font-bold">: {{ card.item.sku }}</span>
                 </div>
                 <div class="grid grid-cols-12 gap-1">
-                  <span class="col-span-4 font-bold">Deskripsi</span>
+                  <span class="col-span-4 font-bold uppercase">DESCRIPTION</span>
                   <span class="col-span-8">: {{ card.meta.deskripsi }}</span>
                 </div>
                 <div class="grid grid-cols-12 gap-1">
-                  <span class="col-span-4 font-bold">Ukuran</span>
-                  <span class="col-span-8">: {{ card.meta.ukuran }}</span>
+                  <span class="col-span-4 font-bold uppercase">UKURAN</span>
+                  <span class="col-span-8 font-semibold">: {{ card.meta.ukuran }}</span>
                 </div>
               </div>
 
               <div class="col-span-5 p-2.5 space-y-1">
-                <div class="grid grid-cols-12 gap-1">
-                  <span class="col-span-5 font-bold">SLOC SAP</span>
-                  <span class="col-span-7 font-mono font-bold">: {{ card.item.sloc || '-' }}</span>
+                <div class="font-extrabold uppercase tracking-wider text-center border-b border-black pb-0.5 mb-1">
+                  LOKASI
                 </div>
                 <div class="grid grid-cols-12 gap-1">
-                  <span class="col-span-5 font-bold">Gudang / Blok</span>
-                  <span class="col-span-7 font-bold">: GD {{ card.item.gudang || 'A' }} / BLOK {{ card.item.blok || 'A1' }}</span>
+                  <span class="col-span-5 font-bold uppercase">GUDANG NO.</span>
+                  <span class="col-span-7 font-mono font-bold">: {{ card.item.sloc || `GD ${card.item.gudang || 'A'}` }}</span>
                 </div>
                 <div class="grid grid-cols-12 gap-1">
-                  <span class="col-span-5 font-bold">Class</span>
-                  <span class="col-span-7">: {{ card.meta.kelas }}</span>
+                  <span class="col-span-5 font-bold uppercase">BLOK</span>
+                  <span class="col-span-7 font-bold">: {{ card.item.blok || 'A1' }}</span>
                 </div>
                 <div class="grid grid-cols-12 gap-1">
-                  <span class="col-span-5 font-bold">Stok Saat Ini</span>
-                  <span class="col-span-7 font-mono font-extrabold">: {{ card.item.current_stock }} {{ card.item.unit || 'PC' }}</span>
+                  <span class="col-span-5 font-bold uppercase">CLASS</span>
+                  <span class="col-span-7 font-semibold">: {{ card.meta.kelas }}</span>
                 </div>
               </div>
             </div>
 
-            <!-- LEDGER TABLE -->
+            <!-- ROW 4: OFFICIAL 2-ROW MERGED LEDGER TABLE -->
             <table class="w-full border-collapse text-[11px]">
               <thead>
-                <tr class="bg-gray-100 border-b-2 border-black text-center font-bold uppercase">
-                  <th class="border-r border-black py-1.5 px-1.5 w-8">No</th>
-                  <th class="border-r border-black py-1.5 px-2 w-24">Tanggal</th>
-                  <th class="border-r border-black py-1.5 px-2 text-left">Keterangan (No. Dokumen)</th>
-                  <th class="border-r border-black py-1.5 px-2 w-16">Masuk</th>
-                  <th class="border-r border-black py-1.5 px-2 w-16">Keluar</th>
-                  <th class="border-r border-black py-1.5 px-2 w-16">Saldo</th>
-                  <th class="py-1.5 px-2 w-28">Petugas</th>
+                <tr class="bg-gray-100 border-b border-black text-center font-bold uppercase">
+                  <th rowspan="2" class="border-r border-black py-1.5 px-2 w-24">TANGGAL</th>
+                  <th rowspan="2" class="border-r border-black py-1.5 px-2 tracking-[0.2em]">K E T E R A N G A N</th>
+                  <th colspan="3" class="border-r border-b border-black py-1 px-2">STOK PIPA</th>
+                  <th rowspan="2" class="py-1.5 px-2 w-28">PETUGAS</th>
+                </tr>
+                <tr class="bg-gray-100 border-b-2 border-black text-center font-bold uppercase text-[10px]">
+                  <th class="border-r border-black py-1 px-1.5 w-16">MASUK</th>
+                  <th class="border-r border-black py-1 px-1.5 w-16">KELUAR</th>
+                  <th class="border-r border-black py-1 px-1.5 w-16">SISA</th>
                 </tr>
               </thead>
               <tbody>
                 <tr
-                  v-for="(row, rIdx) in card.rows"
+                  v-for="row in card.rows"
                   :key="row.id"
                   class="border-b border-black"
                 >
-                  <td class="border-r border-black py-1 px-1.5 text-center font-mono">{{ rIdx + 1 }}</td>
                   <td class="border-r border-black py-1 px-2 text-center font-mono whitespace-nowrap">{{ row.tanggal }}</td>
                   <td class="border-r border-black py-1 px-2 break-words">{{ row.keterangan }}</td>
                   <td class="border-r border-black py-1 px-2 text-right font-mono">{{ row.masuk > 0 ? row.masuk : '' }}</td>
@@ -262,7 +275,7 @@
                 </tr>
 
                 <tr v-if="card.rows.length === 0" class="border-b border-black">
-                  <td colspan="7" class="py-3 text-center text-gray-500 italic">
+                  <td colspan="6" class="py-3 text-center text-gray-500 italic">
                     Belum ada riwayat transaksi tercatat untuk tumpukan ini.
                   </td>
                 </tr>
@@ -270,7 +283,6 @@
                 <!-- BLANK ROWS FOR MANUAL HANDWRITING -->
                 <template v-if="includeBlankRows">
                   <tr v-for="n in blankRowCount(card.rows.length)" :key="`blank-${n}`" class="border-b border-black h-6">
-                    <td class="border-r border-black"></td>
                     <td class="border-r border-black"></td>
                     <td class="border-r border-black"></td>
                     <td class="border-r border-black"></td>
