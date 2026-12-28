@@ -992,23 +992,26 @@
       </div>
       <div
         v-else-if="failedSheetsCount > 0"
-        class="fixed bottom-20 md:bottom-4 left-3 md:left-6 z-40 flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium shadow-lg border bg-rose-600 text-white border-rose-700"
+        class="fixed bottom-20 md:bottom-4 left-3 md:left-6 z-40 flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium shadow-lg border bg-rose-600 text-white border-rose-700 max-w-[92vw]"
+        :title="lastFailedSheetError || 'Gagal mengirim ke Google Sheets'"
       >
         <svg class="w-3.5 h-3.5 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
         </svg>
-        <span>{{ failedSheetsCount }} gagal kirim ke Sheets</span>
+        <span class="truncate">
+          {{ failedSheetsCount }} gagal kirim ke Sheets<template v-if="lastFailedSheetError"> ({{ lastFailedSheetError }})</template>
+        </span>
         <button
           type="button"
           @click="retryFailedJobs"
-          class="px-2 py-0.5 rounded-full bg-white text-rose-700 font-semibold text-[11px] hover:bg-rose-50 active:scale-95 transition cursor-pointer"
+          class="px-2 py-0.5 rounded-full bg-white text-rose-700 font-semibold text-[11px] hover:bg-rose-50 active:scale-95 transition cursor-pointer flex-shrink-0"
         >
           Coba Lagi
         </button>
         <button
           type="button"
           @click="dismissFailedJobs"
-          class="w-5 h-5 rounded-full flex items-center justify-center hover:bg-white/20 transition cursor-pointer"
+          class="w-5 h-5 rounded-full flex items-center justify-center hover:bg-white/20 transition cursor-pointer flex-shrink-0"
           title="Tutup"
         >
           ✕
@@ -1043,12 +1046,14 @@ const { promptInstall } = usePwa()
 const { toasts, removeToast } = useToast()
 const { user: authUser, logout } = useAuth()
 const {
+  failedJobs: failedSheetJobs,
   pendingCount: pendingSheetsCount,
   failedCount: failedSheetsCount,
   retryFailedJobs,
   dismissFailedJobs,
   resumeSheetsQueue
 } = useSheetsQueue()
+const lastFailedSheetError = computed(() => failedSheetJobs.value[0]?.lastError || '')
 
 // PULL-TO-REFRESH STATE (MOBILE & ANDROID APK)
 const PTR_THRESHOLD = 68
