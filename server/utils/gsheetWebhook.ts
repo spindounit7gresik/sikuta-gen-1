@@ -55,6 +55,22 @@ export function sendToAppsScriptNow(
         console.warn('Apps Script webhook HTTP error:', res.status, text.slice(0, 200))
         return { ok: false, error: `HTTP ${res.status}` }
       }
+      try {
+        const parsed = JSON.parse(text)
+        if (parsed && parsed.ok === false) {
+          console.warn('Apps Script webhook returned ok:false:', parsed.error)
+          return { ok: false, error: String(parsed.error || 'Apps Script error') }
+        }
+        if (parsed && typeof parsed.result === 'string' && parsed.result.includes('NOT_FOUND')) {
+          console.warn('Apps Script webhook target not found:', parsed.result)
+          return { ok: false, error: parsed.result }
+        }
+      } catch {
+        // Non-JSON response (e.g. HTML login/error page from Apps Script)
+        if (text.includes('<!DOCTYPE html') || text.includes('<html')) {
+          return { ok: false, error: 'Apps Script mengembalikan halaman HTML (cek izin deploy Anyone)' }
+        }
+      }
       return { ok: true }
     })
     .catch((err) => {
