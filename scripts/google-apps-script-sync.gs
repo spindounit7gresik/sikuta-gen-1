@@ -221,8 +221,31 @@ function handleTransaction_(data, releaseNow_) {
  * 2) Update Rekap Opname (A..D & I..J)
  * 3) Update Rekap SJAG (jika Nomor Dokumen mengandung 'sjag')
  */
+function getMatchingMuatanRows_(txSs, kodeMaterial, gudang, blok) {
+  const sheetMuatan = txSs.getSheetByName(CONFIG.SHEET_REKAP_MUATAN);
+  if (!sheetMuatan) return [];
+  const lastMuatRow = Math.max(2, sheetMuatan.getLastRow());
+  const keysHJ = sheetMuatan.getRange(2, 8, lastMuatRow - 1, 3).getValues();
+  const matchedRowNums = [];
+  for (let i = 0; i < keysHJ.length; i++) {
+    if (
+      String(keysHJ[i][0] || '').trim() === kodeMaterial &&
+      String(keysHJ[i][1] || '').trim().toUpperCase() === gudang &&
+      String(keysHJ[i][2] || '').trim().toUpperCase() === blok
+    ) {
+      matchedRowNums.push(i + 2);
+    }
+  }
+  const rows = [];
+  for (let m = 0; m < matchedRowNums.length; m++) {
+    rows.push(sheetMuatan.getRange(matchedRowNums[m], 1, 1, 20).getValues()[0]);
+  }
+  return rows;
+}
+
 function syncAllDownstream_(txSs, actionType, triggerRow, kodeMaterial, gudang, blok, nomorDokumen) {
   const prod = lookupMasterProduk_(kodeMaterial);
+  const matchingRows = getMatchingMuatanRows_(txSs, kodeMaterial, gudang, blok);
   const kartuStok = updateKartuStokSpindo_(
     txSs,
     gudang,
@@ -232,9 +255,10 @@ function syncAllDownstream_(txSs, actionType, triggerRow, kodeMaterial, gudang, 
     kodeMaterial,
     prod.deskripsi || kodeMaterial,
     prod.ukuran || '',
-    prod.kelas || ''
+    prod.kelas || '',
+    matchingRows
   );
-  const opname = updateRekapOpnameFromMuatan_(txSs, actionType, triggerRow, kodeMaterial, gudang, blok);
+  const opname = updateRekapOpnameFromMuatan_(txSs, actionType, triggerRow, kodeMaterial, gudang, blok, matchingRows);
   const sjag = updateTransferSJAG_(txSs, actionType, triggerRow, nomorDokumen, kodeMaterial);
   return { kartuStok: kartuStok, opname: opname, sjag: sjag };
 }
@@ -329,31 +353,13 @@ function appendRekapMuatan_(txSs, rowObj) {
  *    (Identik dengan script "SIKUTA Inventaris Update Kartu Stok")
  * ============================================================================
  */
-function updateKartuStokSpindo_(txSs, gudang, blok, area, jenis, kodeMaterial, deskripsi, ukuran, kelas) {
+function updateKartuStokSpindo_(txSs, gudang, blok, area, jenis, kodeMaterial, deskripsi, ukuran, kelas, preloadedRows) {
   const namaSLOC = 'A' + gudang + area;
   const namaFile = namaSLOC + ' (BLOK ' + blok + ')';
   const namaSheet = (ukuran || '') + (kelas || '') + ' ' + kodeMaterial;
 
   try {
-    const sheetMuatan = txSs.getSheetByName(CONFIG.SHEET_REKAP_MUATAN);
-    // Ultra-fast 3-column scan (H:J = Kode Material, Gudang, Blok) -> only fetches the exact matching rows (~0.8s!)
-    const lastMuatRow = Math.max(2, sheetMuatan.getLastRow());
-    const keysHJ = sheetMuatan.getRange(2, 8, lastMuatRow - 1, 3).getValues();
-    const matchedRowNums = [];
-    for (let i = 0; i < keysHJ.length; i++) {
-      if (
-        String(keysHJ[i][0] || '').trim() === kodeMaterial &&
-        String(keysHJ[i][1] || '').trim().toUpperCase() === gudang &&
-        String(keysHJ[i][2] || '').trim().toUpperCase() === blok
-      ) {
-        matchedRowNums.push(i + 2);
-      }
-    }
-
-    const filteredRows = [];
-    for (let m = 0; m < matchedRowNums.length; m++) {
-      filteredRows.push(sheetMuatan.getRange(matchedRowNums[m], 1, 1, 20).getValues()[0]);
-    }
+    const filteredRows = (Array.isArray(preloadedRows) ? preloadedRows.slice() : getMatchingMuatanRows_(txSs, kodeMaterial, gudang, blok));
     filteredRows.sort(function(a, b) {
       const da = parseToDateObj_(a[18] || a[1]).getTime();
       const db = parseToDateObj_(b[18] || b[1]).getTime();
@@ -463,42 +469,29 @@ function updateKartuStokSpindo_(txSs, gudang, blok, area, jenis, kodeMaterial, d
  * 4. OFFICIAL SPINDO REKAP OPNAME UPDATER (Identik dengan "Stock Opname Unbound")
  * ============================================================================
  */
-function updateRekapOpnameFromMuatan_(txSs, actionType, triggerRow, kodeMaterial, gudang, blok) {
+function updateRekapOpnameFromMuatan_(txSs, actionType, triggerRow, kodeMaterial, gudang, blok, preloadedRows) {
   try {
     const idUnik = kodeMaterial + '-' + gudang + '-' + blok;
-    const sheetTransaksi = txSs.getSheetByName(CONFIG.SHEET_REKAP_MUATAN);
     const sheetStok = txSs.getSheetByName(CONFIG.SHEET_REKAP_OPNAME);
-    if (!sheetTransaksi || !sheetStok) return 'SHEET_NOT_FOUND';
+    if (!sheetStok) return 'SHEET_NOT_FOUND';
 
-    const dataTrans = sheetTransaksi.getDataRange().getValues();
+    const matched = Array.isArray(preloadedRows) ? preloadedRows : getMatchingMuatanRows_(txSs, kodeMaterial, gudang, blok);
     let totalStok = 0;
     let tglUpdate = '-';
-    let foundAny = false;
-
-    for (let i = 1; i < dataTrans.length; i++) {
-      const row = dataTrans[i];
-      if (
-        String(row[7] || '').trim() === kodeMaterial &&
-        String(row[8] || '').trim().toUpperCase() === gudang &&
-        String(row[9] || '').trim().toUpperCase() === blok
-      ) {
-        totalStok += (Number(row[4]) || 0) - (Number(row[5]) || 0);
-        tglUpdate = row[1];
-        foundAny = true;
-      }
-    }
-    if (!foundAny) {
-      totalStok = 0;
-      tglUpdate = '-';
+    for (let i = 0; i < matched.length; i++) {
+      totalStok += (Number(matched[i][4]) || 0) - (Number(matched[i][5]) || 0);
+      tglUpdate = matched[i][1];
     }
 
-    const dataStok = sheetStok.getDataRange().getValues();
+    const lastOpRow = sheetStok.getLastRow();
     let rowIndex = -1;
-    for (let r = 0; r < dataStok.length; r++) {
-      if (String(dataStok[r][0] || '').trim() === idUnik) {
-        rowIndex = r + 1;
-        break;
-      }
+    if (lastOpRow >= 2) {
+      const foundOp = sheetStok
+        .getRange(2, 1, lastOpRow - 1, 1)
+        .createTextFinder(idUnik)
+        .matchEntireCell(true)
+        .findNext();
+      if (foundOp) rowIndex = foundOp.getRow();
     }
 
     const arrayDataKiri = [[idUnik, kodeMaterial, gudang, blok]]; // A..D
@@ -533,11 +526,19 @@ function updateTransferSJAG_(txSs, actionType, triggerRow, noSJAG, kodeMaterial)
     const sjagSheet = txSs.getSheetByName(CONFIG.SHEET_REKAP_SJAG);
     if (!sourceSheet || !sjagSheet) return 'SHEET_NOT_FOUND';
 
-    const dataSumber = sourceSheet.getDataRange().getValues();
-    const filteredSumber = dataSumber.filter(function(row, idx) {
-      if (idx === 0) return false;
-      return String(row[19] || '').trim() === noSJAG && String(row[7] || '').trim() === kodeMaterial;
-    });
+    const lastSrcRow = Math.max(2, sourceSheet.getLastRow());
+    const sjagMatches = sourceSheet
+      .getRange(2, 20, lastSrcRow - 1, 1)
+      .createTextFinder(noSJAG)
+      .matchEntireCell(true)
+      .findAll();
+    const filteredSumber = [];
+    for (let m = 0; m < sjagMatches.length; m++) {
+      const row = sourceSheet.getRange(sjagMatches[m].getRow(), 1, 1, 20).getValues()[0];
+      if (String(row[7] || '').trim() === kodeMaterial) {
+        filteredSumber.push(row);
+      }
+    }
 
     let gudangKe = '', blokKe = '', gudangDari = '', blokDari = '', tanggal = '', keteranganAsli = '';
     let qty = 0;
