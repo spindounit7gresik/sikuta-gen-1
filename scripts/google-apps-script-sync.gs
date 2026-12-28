@@ -428,14 +428,14 @@ function updateKartuStokSpindo_(txSs, gudang, blok, area, jenis, kodeMaterial, d
   try {
     const filteredRows = (Array.isArray(preloadedRows) ? preloadedRows.slice() : getMatchingMuatanRows_(txSs, kodeMaterial, gudang, blok));
     filteredRows.sort(function(a, b) {
-      const da = parseToDateObj_(a[18] || a[1]).getTime();
-      const db = parseToDateObj_(b[18] || b[1]).getTime();
+      const da = parseToDateObj_(a[1] || a[18]).getTime();
+      const db = parseToDateObj_(b[1] || b[18]).getTime();
       return da - db;
     });
 
     const timezone = 'Asia/Jakarta';
     const arrayDataKiri = filteredRows.map(function(row) {
-      const tglObj = parseToDateObj_(row[18] || row[1]);
+      const tglObj = parseToDateObj_(row[1] || row[18]);
       const tanggal = Utilities.formatDate(tglObj, timezone, 'dd/MM/yyyy');
       const noDok = String(row[19] || '').trim();
       const ket = String(row[3] || '').trim();
@@ -729,12 +729,15 @@ function handleEditTransaction_(data, releaseNow_) {
   const prevBlok = String(prevRow[9] || '').trim().toUpperCase();
   const prevDok = String(prevRow[19] || '').trim();
 
-  const newSku = String(data.kode_material || prevSku).trim();
+  const rawNewSku = String(data.kode_material || prevSku).trim();
+  const skuTokens = rawNewSku.split(/\s+/);
+  const newSku = skuTokens[skuTokens.length - 1] || prevSku;
   const newGd = String(data.gudang || prevGd).trim().toUpperCase();
   const newBlok = String(data.blok || prevBlok).trim().toUpperCase();
   const newDok = String(data.nomor_dokumen !== undefined ? data.nomor_dokumen : prevDok).trim();
 
-  sheet.getRange(r, 2).setValue(parseToDateObj_(data.tanggal || prevRow[1])).setNumberFormat('dd/MM/yyyy HH.mm.ss').setHorizontalAlignment('left');
+  const newDateObj = parseToDateObj_(data.tanggal || prevRow[1]);
+  sheet.getRange(r, 2).setValue(newDateObj).setNumberFormat('dd/MM/yyyy HH.mm.ss').setHorizontalAlignment('left');
   // Single batch write for D..K (8x faster than 8 individual setValue calls)
   sheet.getRange(r, 4, 1, 8).setValues([[
     data.keterangan || '',
@@ -746,6 +749,15 @@ function handleEditTransaction_(data, releaseNow_) {
     newBlok,
     data.gambar || ''
   ]]);
+  // Update Col L (Tanggal Potong) & Col S (Tanggal Formatted) jika bukan formula agar selalu cocok dengan Tanggal (Col B)
+  const colLRange = sheet.getRange(r, 12);
+  if (!colLRange.getFormula()) {
+    colLRange.setValue(newDateObj).setNumberFormat('dd/MM/yyyy').setHorizontalAlignment('left');
+  }
+  const colSRange = sheet.getRange(r, 19);
+  if (!colSRange.getFormula()) {
+    colSRange.setValue(newDateObj).setNumberFormat('dd/MM/yyyy HH.mm.ss').setHorizontalAlignment('left');
+  }
   sheet.getRange(r, 20).setNumberFormat('@').setValue(String(newDok)).setHorizontalAlignment('left');
 
   // Release ScriptLock & return immediately (~1.5s); Drive/Kartu Stok/Opname runs 1s later in background!
