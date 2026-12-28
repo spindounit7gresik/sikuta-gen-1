@@ -178,12 +178,11 @@ function handleTransaction_(data, releaseNow_) {
       gambar: gambar
     });
 
-    SpreadsheetApp.flush(); // Pastikan formula kolom L & S selesai terhitung
     if (releaseNow_) releaseNow_();
 
-    const resAsal = syncAllDownstream_(txSs, 'TRANSFER_OUT', outRow, sku, gudangAsal, blokAsal, nomorDokumen);
-    const resTujuan = syncAllDownstream_(txSs, 'TRANSFER_IN', inRow, sku, gudang, blok, nomorDokumen);
-    return { mode: 'TRANSFER_DUAL', asal: resAsal, tujuan: resTujuan };
+    enqueueDeferredDownstream_('TRANSFER_OUT', outRow, sku, gudangAsal, blokAsal, nomorDokumen);
+    enqueueDeferredDownstream_('TRANSFER_IN', inRow, sku, gudang, blok, nomorDokumen);
+    return { mode: 'TRANSFER_DUAL', outRow: outRow, inRow: inRow, downstream: 'QUEUED' };
   }
 
   // Single-side: Penerimaan (IN) atau Pengiriman/Muat (OUT)
@@ -203,16 +202,84 @@ function handleTransaction_(data, releaseNow_) {
     gambar: gambar
   });
 
-  SpreadsheetApp.flush(); // Pastikan formula kolom L (Tanggal Potong) & S (Tanggal Formatted) terhitung
   if (releaseNow_) releaseNow_();
 
-  // Backup customer/PT baru ke DATA Customer jika bukan keterangan transfer blok
-  if (notes && !/^(Dari|Ke)\s+gudang\s+/i.test(notes)) {
-    backupCustomerBaruJikaBelumAda_(notes);
+  enqueueDeferredDownstream_(type, insertedRow, sku, gudang, blok, nomorDokumen, notes);
+  return { mode: type, row: insertedRow, downstream: 'QUEUED' };
+}
+
+/**
+ * Antrekan update Kartu Stok Drive, Rekap Opname, Rekap SJAG, & Customer Baru
+ * ke trigger latar belakang Apps Script (1 detik kemudian, batas waktu 6 menit)
+ * agar `doPost` membalas ke SIKUTA GEN 1 dalam ~1.5 detik tanpa pernah kena timeout!
+ */
+function enqueueDeferredDownstream_(actionType, triggerRow, kodeMaterial, gudang, blok, nomorDokumen, notes) {
+  try {
+    const props = PropertiesService.getScriptProperties();
+    const raw = props.getProperty('SIKUTA_DOWNSTREAM_QUEUE');
+    const list = raw ? JSON.parse(raw) : [];
+    list.push({
+      actionType: actionType || 'EDIT',
+      triggerRow: triggerRow || 0,
+      kodeMaterial: String(kodeMaterial || '').trim(),
+      gudang: String(gudang || 'A').trim().toUpperCase(),
+      blok: String(blok || 'A1').trim().toUpperCase(),
+      nomorDokumen: String(nomorDokumen || '').trim(),
+      notes: String(notes || '').trim()
+    });
+    props.setProperty('SIKUTA_DOWNSTREAM_QUEUE', JSON.stringify(list.slice(-30)));
+
+    const triggers = ScriptApp.getProjectTriggers();
+    let hasRunner = false;
+    for (let i = 0; i < triggers.length; i++) {
+      if (triggers[i].getHandlerFunction() === 'runDeferredDownstream_') {
+        hasRunner = true;
+        break;
+      }
+    }
+    if (!hasRunner) {
+      ScriptApp.newTrigger('runDeferredDownstream_').timeBased().after(1000).create();
+    }
+  } catch (err) {
+    Logger.log('enqueueDeferredDownstream_ notice: ' + err);
+  }
+}
+
+function runDeferredDownstream_() {
+  // Bersihkan trigger sekali-jalan yang memicu fungsi ini
+  const triggers = ScriptApp.getProjectTriggers();
+  for (let i = 0; i < triggers.length; i++) {
+    if (triggers[i].getHandlerFunction() === 'runDeferredDownstream_') {
+      try { ScriptApp.deleteTrigger(triggers[i]); } catch (_) {}
+    }
   }
 
-  const downstream = syncAllDownstream_(txSs, type, insertedRow, sku, gudang, blok, nomorDokumen);
-  return { mode: type, row: insertedRow, downstream: downstream };
+  const props = PropertiesService.getScriptProperties();
+  const raw = props.getProperty('SIKUTA_DOWNSTREAM_QUEUE');
+  if (!raw) return;
+  props.deleteProperty('SIKUTA_DOWNSTREAM_QUEUE');
+
+  let jobs = [];
+  try { jobs = JSON.parse(raw); } catch (_) { return; }
+  if (!Array.isArray(jobs) || jobs.length === 0) return;
+
+  const txSs = SpreadsheetApp.openById(CONFIG.TX_SPREADSHEET_ID);
+  const seenKey = {};
+  for (let i = 0; i < jobs.length; i++) {
+    const j = jobs[i];
+    if (!j || !j.kodeMaterial) continue;
+    if (j.notes && !/^(Dari|Ke)\s+gudang\s+/i.test(j.notes)) {
+      backupCustomerBaruJikaBelumAda_(j.notes);
+    }
+    const dedupKey = j.kodeMaterial + '|' + j.gudang + '|' + j.blok + '|' + (j.nomorDokumen || '');
+    if (seenKey[dedupKey]) continue;
+    seenKey[dedupKey] = true;
+    try {
+      syncAllDownstream_(txSs, j.actionType, j.triggerRow, j.kodeMaterial, j.gudang, j.blok, j.nomorDokumen);
+    } catch (err) {
+      Logger.log('runDeferredDownstream_ item error: ' + err);
+    }
+  }
 }
 
 /**
@@ -682,13 +749,12 @@ function handleEditTransaction_(data, releaseNow_) {
   ]]);
   sheet.getRange(r, 20).setValue(newDok);
 
-  SpreadsheetApp.flush();
-  // Release ScriptLock BEFORE slow Drive/Kartu Stok sync so other requests NEVER hit Lock timeout!
+  // Release ScriptLock & return immediately (~1.5s); Drive/Kartu Stok/Opname runs 1s later in background!
   if (releaseNow_) releaseNow_();
 
-  syncAllDownstream_(txSs, 'EDIT', r, newSku, newGd, newBlok, newDok);
+  enqueueDeferredDownstream_('EDIT', r, newSku, newGd, newBlok, newDok);
   if (prevSku !== newSku || prevGd !== newGd || prevBlok !== newBlok) {
-    syncAllDownstream_(txSs, 'EDIT_OLD', r, prevSku, prevGd, prevBlok, prevDok);
+    enqueueDeferredDownstream_('EDIT_OLD', r, prevSku, prevGd, prevBlok, prevDok);
   }
   return 'UPDATED_FULL_ROW_' + r;
 }
@@ -717,10 +783,9 @@ function handleDeleteTransaction_(data, releaseNow_) {
   const dok = String(prevRow[19] || '').trim();
 
   sheet.deleteRow(r);
-  SpreadsheetApp.flush();
   if (releaseNow_) releaseNow_();
 
-  syncAllDownstream_(txSs, 'DELETE', r, sku, gd, blok, dok);
+  enqueueDeferredDownstream_('DELETE', r, sku, gd, blok, dok);
   return 'DELETED_ROW_' + r;
 }
 
