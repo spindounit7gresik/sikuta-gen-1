@@ -232,24 +232,24 @@ function enqueueDeferredDownstream_(actionType, triggerRow, kodeMaterial, gudang
     const triggers = ScriptApp.getProjectTriggers();
     let hasRunner = false;
     for (let i = 0; i < triggers.length; i++) {
-      if (triggers[i].getHandlerFunction() === 'runDeferredDownstream_') {
+      if (triggers[i].getHandlerFunction() === 'runDeferredDownstream') {
         hasRunner = true;
         break;
       }
     }
     if (!hasRunner) {
-      ScriptApp.newTrigger('runDeferredDownstream_').timeBased().after(1000).create();
+      ScriptApp.newTrigger('runDeferredDownstream').timeBased().after(1000).create();
     }
   } catch (err) {
     Logger.log('enqueueDeferredDownstream_ notice: ' + err);
   }
 }
 
-function runDeferredDownstream_() {
+function runDeferredDownstream() {
   // Bersihkan trigger sekali-jalan yang memicu fungsi ini
   const triggers = ScriptApp.getProjectTriggers();
   for (let i = 0; i < triggers.length; i++) {
-    if (triggers[i].getHandlerFunction() === 'runDeferredDownstream_') {
+    if (triggers[i].getHandlerFunction() === 'runDeferredDownstream') {
       try { ScriptApp.deleteTrigger(triggers[i]); } catch (_) {}
     }
   }
