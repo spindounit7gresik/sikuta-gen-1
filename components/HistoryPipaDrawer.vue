@@ -840,6 +840,7 @@ import { ALL_BLOKS, useMasterData } from '~/composables/useMasterData'
 import { useOperator } from '~/composables/useOperator'
 import { useWarehouse } from '~/composables/useWarehouse'
 import { useToast } from '~/composables/useToast'
+import { useSheetsQueue } from '~/composables/useSheetsQueue'
 import { parseSikutaTimestamp, formatSikutaDateTime, matchesSmartSearch } from '~/utils/dateSort'
 
 const props = defineProps<{
@@ -855,6 +856,7 @@ const { masterProducts, masterCustomers, loadMasterData } = useMasterData()
 const { operators, isGuest } = useOperator()
 const { scheduleSilentSync } = useWarehouse()
 const { showSuccess, showError } = useToast()
+const { enqueueSheetsPush } = useSheetsQueue()
 
 const fullHistory = ref<StockTransaction[]>([])
 const isLoadingFull = ref(false)
@@ -1032,14 +1034,17 @@ const submitEditFull = async () => {
   if (!selectedTrx.value) return
   isSaving.value = true
   try {
-    await $fetch(`/api/transactions/${encodeURIComponent(selectedTrx.value.id)}`, {
+    const res = await $fetch<{ sheetsPayload?: Record<string, any> }>(`/api/transactions/${encodeURIComponent(selectedTrx.value.id)}`, {
       method: 'PATCH',
       body: {
         mode: 'FULL',
         ...fullForm.value
       }
     })
-    showSuccess('Perubahan transaksi berhasil disimpan!')
+    if (res?.sheetsPayload) {
+      enqueueSheetsPush(res.sheetsPayload, 'Edit transaksi')
+    }
+    showSuccess('Perubahan transaksi tersimpan! Sinkron Sheets berjalan di latar belakang.')
     panelMode.value = 'DETAIL'
     await fetchCompletePipeHistory()
     scheduleSilentSync(400)
@@ -1059,7 +1064,7 @@ const submitVerifikasi = async (role: 'KASIE' | 'KADEP') => {
   verifError.value = ''
   isSaving.value = true
   try {
-    await $fetch(`/api/transactions/${encodeURIComponent(selectedTrx.value.id)}`, {
+    const res = await $fetch<{ sheetsPayload?: Record<string, any> }>(`/api/transactions/${encodeURIComponent(selectedTrx.value.id)}`, {
       method: 'PATCH',
       body: role === 'KASIE'
         ? {
@@ -1073,6 +1078,9 @@ const submitVerifikasi = async (role: 'KASIE' | 'KADEP') => {
             komentar_kadep: verifForm.value.komentar
           }
     })
+    if (res?.sheetsPayload) {
+      enqueueSheetsPush(res.sheetsPayload, `Verifikasi ${role}`)
+    }
     showSuccess(`Verifikasi ${role === 'KASIE' ? 'Kasie' : 'Kadep'} (${verifForm.value.status}) tersimpan!`)
     panelMode.value = 'DETAIL'
     await fetchCompletePipeHistory()
@@ -1096,14 +1104,17 @@ const confirmDeleteTransaction = async () => {
   isSaving.value = true
   try {
     const idToDelete = selectedTrx.value.id
-    await $fetch(`/api/transactions/${encodeURIComponent(idToDelete)}`, {
+    const res = await $fetch<{ sheetsPayload?: Record<string, any> }>(`/api/transactions/${encodeURIComponent(idToDelete)}`, {
       method: 'DELETE'
     })
+    if (res?.sheetsPayload) {
+      enqueueSheetsPush(res.sheetsPayload, 'Hapus transaksi')
+    }
     showDeleteConfirm.value = false
     fullHistory.value = fullHistory.value.filter(t => t.id !== idToDelete)
     selectedTrx.value = null
     panelMode.value = 'DETAIL'
-    showSuccess('Transaksi berhasil dihapus & stok disesuaikan!')
+    showSuccess('Transaksi terhapus! Sinkron Sheets berjalan di latar belakang.')
     scheduleSilentSync(400)
   } catch (err: any) {
     showError(err?.data?.statusMessage || err?.message || 'Gagal menghapus transaksi.')
