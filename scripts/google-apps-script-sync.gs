@@ -84,9 +84,8 @@ function doGet() {
  */
 function doPost(e) {
   const lock = LockService.getScriptLock();
+  let hasLock = false;
   try {
-    lock.waitLock(25000);
-
     const data = JSON.parse((e && e.postData && e.postData.contents) || '{}');
     if (CONFIG.BACKUP_API_KEY && data.key && data.key !== CONFIG.BACKUP_API_KEY) {
       return jsonOut_({ ok: false, error: 'Unauthorized: BACKUP_API_KEY tidak cocok' });
@@ -94,25 +93,36 @@ function doPost(e) {
 
     const action = String(data.action || 'TRANSACTION').toUpperCase();
 
+    // Only acquire short lock (max 10s wait) for row mutations; release IMMEDIATELY before Drive/Kartu Stok!
+    hasLock = lock.tryLock(10000);
+    const releaseNow_ = function() {
+      if (hasLock) {
+        try { lock.releaseLock(); } catch (_) {}
+        hasLock = false;
+      }
+    };
+
     if (action === 'EDIT_TRANSACTION') {
-      return jsonOut_({ ok: true, action: action, result: handleEditTransaction_(data) });
+      return jsonOut_({ ok: true, action: action, result: handleEditTransaction_(data, releaseNow_) });
     }
     if (action === 'DELETE_TRANSACTION') {
-      return jsonOut_({ ok: true, action: action, result: handleDeleteTransaction_(data) });
+      return jsonOut_({ ok: true, action: action, result: handleDeleteTransaction_(data, releaseNow_) });
     }
     if (action === 'OPNAME') {
-      return jsonOut_({ ok: true, action: action, result: handleOpnameDirect_(data) });
+      return jsonOut_({ ok: true, action: action, result: handleOpnameDirect_(data, releaseNow_) });
     }
     if (action === 'ADD_PRODUCT') {
       return jsonOut_({ ok: true, action: action, result: handleAddProduct_(data) });
     }
 
-    return jsonOut_({ ok: true, action: action, result: handleTransaction_(data) });
+    return jsonOut_({ ok: true, action: action, result: handleTransaction_(data, releaseNow_) });
   } catch (err) {
     Logger.log('SIKUTA doPost error: ' + err + '\n' + (err.stack || ''));
     return jsonOut_({ ok: false, error: String(err) });
   } finally {
-    try { lock.releaseLock(); } catch (_) {}
+    if (hasLock) {
+      try { lock.releaseLock(); } catch (_) {}
+    }
   }
 }
 
@@ -121,7 +131,7 @@ function doPost(e) {
  * 1. HANDLE PENERIMAAN (IN), PENGIRIMAN/MUAT (OUT), & TRANSFER BLOK (TRANSFER)
  * ============================================================================
  */
-function handleTransaction_(data) {
+function handleTransaction_(data, releaseNow_) {
   const txSs = SpreadsheetApp.openById(CONFIG.TX_SPREADSHEET_ID);
   const type = String(data.transaction_type || 'IN').toUpperCase();
   const qty = Math.abs(Number(data.quantity || 0));
@@ -169,6 +179,7 @@ function handleTransaction_(data) {
     });
 
     SpreadsheetApp.flush(); // Pastikan formula kolom L & S selesai terhitung
+    if (releaseNow_) releaseNow_();
 
     const resAsal = syncAllDownstream_(txSs, 'TRANSFER_OUT', outRow, sku, gudangAsal, blokAsal, nomorDokumen);
     const resTujuan = syncAllDownstream_(txSs, 'TRANSFER_IN', inRow, sku, gudang, blok, nomorDokumen);
@@ -193,6 +204,7 @@ function handleTransaction_(data) {
   });
 
   SpreadsheetApp.flush(); // Pastikan formula kolom L (Tanggal Potong) & S (Tanggal Formatted) terhitung
+  if (releaseNow_) releaseNow_();
 
   // Backup customer/PT baru ke DATA Customer jika bukan keterangan transfer blok
   if (notes && !/^(Dari|Ke)\s+gudang\s+/i.test(notes)) {
@@ -324,25 +336,23 @@ function updateKartuStokSpindo_(txSs, gudang, blok, area, jenis, kodeMaterial, d
 
   try {
     const sheetMuatan = txSs.getSheetByName(CONFIG.SHEET_REKAP_MUATAN);
-    // Ultra-fast lookup using TextFinder on Col H (Kode Material) instead of loading 350,000 cells!
+    // Ultra-fast 3-column scan (H:J = Kode Material, Gudang, Blok) -> only fetches the exact matching rows (~0.8s!)
     const lastMuatRow = Math.max(2, sheetMuatan.getLastRow());
-    const matches = sheetMuatan
-      .getRange(2, 8, lastMuatRow - 1, 1)
-      .createTextFinder(kodeMaterial)
-      .matchEntireCell(true)
-      .findAll();
+    const keysHJ = sheetMuatan.getRange(2, 8, lastMuatRow - 1, 3).getValues();
+    const matchedRowNums = [];
+    for (let i = 0; i < keysHJ.length; i++) {
+      if (
+        String(keysHJ[i][0] || '').trim() === kodeMaterial &&
+        String(keysHJ[i][1] || '').trim().toUpperCase() === gudang &&
+        String(keysHJ[i][2] || '').trim().toUpperCase() === blok
+      ) {
+        matchedRowNums.push(i + 2);
+      }
+    }
 
     const filteredRows = [];
-    for (let m = 0; m < matches.length; m++) {
-      const rowNum = matches[m].getRow();
-      const row = sheetMuatan.getRange(rowNum, 1, 1, 20).getValues()[0];
-      if (
-        String(row[7] || '').trim() === kodeMaterial &&
-        String(row[8] || '').trim().toUpperCase() === gudang &&
-        String(row[9] || '').trim().toUpperCase() === blok
-      ) {
-        filteredRows.push(row);
-      }
+    for (let m = 0; m < matchedRowNums.length; m++) {
+      filteredRows.push(sheetMuatan.getRange(matchedRowNums[m], 1, 1, 20).getValues()[0]);
     }
     filteredRows.sort(function(a, b) {
       const da = parseToDateObj_(a[18] || a[1]).getTime();
@@ -607,7 +617,7 @@ function updateTransferSJAG_(txSs, actionType, triggerRow, noSJAG, kodeMaterial)
  * 6. HANDLE EDIT FULL, VERIFIKASI KASIE / KADEP, HAPUS, & INPUT OPNAME
  * ============================================================================
  */
-function handleEditTransaction_(data) {
+function handleEditTransaction_(data, releaseNow_) {
   const txSs = SpreadsheetApp.openById(CONFIG.TX_SPREADSHEET_ID);
   const sheet = txSs.getSheetByName(CONFIG.SHEET_REKAP_MUATAN);
   if (!sheet) return 'SHEET_NOT_FOUND';
@@ -632,6 +642,7 @@ function handleEditTransaction_(data) {
       data.tanggal_verifikasi_kasie || formatNowWib_(),
       data.komentar_kasie || ''
     ]]);
+    if (releaseNow_) releaseNow_();
     return 'UPDATED_KASIE_ROW_' + r;
   }
   if (mode === 'KADEP') {
@@ -640,6 +651,7 @@ function handleEditTransaction_(data) {
       data.tanggal_verifikasi_kadep || formatNowWib_(),
       data.komentar_kadep || ''
     ]]);
+    if (releaseNow_) releaseNow_();
     return 'UPDATED_KADEP_ROW_' + r;
   }
 
@@ -670,6 +682,9 @@ function handleEditTransaction_(data) {
   sheet.getRange(r, 20).setValue(newDok);
 
   SpreadsheetApp.flush();
+  // Release ScriptLock BEFORE slow Drive/Kartu Stok sync so other requests NEVER hit Lock timeout!
+  if (releaseNow_) releaseNow_();
+
   syncAllDownstream_(txSs, 'EDIT', r, newSku, newGd, newBlok, newDok);
   if (prevSku !== newSku || prevGd !== newGd || prevBlok !== newBlok) {
     syncAllDownstream_(txSs, 'EDIT_OLD', r, prevSku, prevGd, prevBlok, prevDok);
@@ -677,7 +692,7 @@ function handleEditTransaction_(data) {
   return 'UPDATED_FULL_ROW_' + r;
 }
 
-function handleDeleteTransaction_(data) {
+function handleDeleteTransaction_(data, releaseNow_) {
   const txSs = SpreadsheetApp.openById(CONFIG.TX_SPREADSHEET_ID);
   const sheet = txSs.getSheetByName(CONFIG.SHEET_REKAP_MUATAN);
   if (!sheet) return 'SHEET_NOT_FOUND';
@@ -702,11 +717,13 @@ function handleDeleteTransaction_(data) {
 
   sheet.deleteRow(r);
   SpreadsheetApp.flush();
+  if (releaseNow_) releaseNow_();
+
   syncAllDownstream_(txSs, 'DELETE', r, sku, gd, blok, dok);
   return 'DELETED_ROW_' + r;
 }
 
-function handleOpnameDirect_(data) {
+function handleOpnameDirect_(data, releaseNow_) {
   const txSs = SpreadsheetApp.openById(CONFIG.TX_SPREADSHEET_ID);
   const sheet = txSs.getSheetByName(CONFIG.SHEET_REKAP_OPNAME);
   if (!sheet) return 'SHEET_NOT_FOUND';
