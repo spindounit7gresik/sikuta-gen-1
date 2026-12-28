@@ -408,8 +408,8 @@ function appendRekapMuatan_(txSs, rowObj) {
     rowObj.blok || '',
     rowObj.gambar || ''
   ]]);
-  sheet.getRange(nextRow, 2, 1, 2).setNumberFormat('dd/MM/yyyy HH.mm.ss');
-  sheet.getRange(nextRow, 20).setValue(rowObj.nomor_dokumen || '');
+  sheet.getRange(nextRow, 2, 1, 2).setNumberFormat('dd/MM/yyyy HH.mm.ss').setHorizontalAlignment('left');
+  sheet.getRange(nextRow, 20).setNumberFormat('@').setValue(String(rowObj.nomor_dokumen || '')).setHorizontalAlignment('left');
 
   return nextRow;
 }
@@ -734,8 +734,7 @@ function handleEditTransaction_(data, releaseNow_) {
   const newBlok = String(data.blok || prevBlok).trim().toUpperCase();
   const newDok = String(data.nomor_dokumen !== undefined ? data.nomor_dokumen : prevDok).trim();
 
-  sheet.getRange(r, 2).setValue(parseToDateObj_(data.tanggal || prevRow[1]));
-  sheet.getRange(r, 2).setNumberFormat('dd/MM/yyyy HH.mm.ss');
+  sheet.getRange(r, 2).setValue(parseToDateObj_(data.tanggal || prevRow[1])).setNumberFormat('dd/MM/yyyy HH.mm.ss').setHorizontalAlignment('left');
   // Single batch write for D..K (8x faster than 8 individual setValue calls)
   sheet.getRange(r, 4, 1, 8).setValues([[
     data.keterangan || '',
@@ -747,7 +746,7 @@ function handleEditTransaction_(data, releaseNow_) {
     newBlok,
     data.gambar || ''
   ]]);
-  sheet.getRange(r, 20).setValue(newDok);
+  sheet.getRange(r, 20).setNumberFormat('@').setValue(String(newDok)).setHorizontalAlignment('left');
 
   // Release ScriptLock & return immediately (~1.5s); Drive/Kartu Stok/Opname runs 1s later in background!
   if (releaseNow_) releaseNow_();
