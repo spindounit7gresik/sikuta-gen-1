@@ -210,8 +210,8 @@ function handleTransaction_(data, releaseNow_) {
 
 /**
  * Antrekan update Kartu Stok Drive, Rekap Opname, Rekap SJAG, & Customer Baru
- * ke trigger latar belakang Apps Script (1 detik kemudian, batas waktu 6 menit)
- * agar `doPost` membalas ke SIKUTA GEN 1 dalam ~1.5 detik tanpa pernah kena timeout!
+ * ke `PropertiesService` (0.05 detik) agar diproses otomatis oleh trigger 1-menitan
+ * `runDeferredDownstream` (batas waktu 6 menit penuh di server Google, anti-timeout!).
  */
 function enqueueDeferredDownstream_(actionType, triggerRow, kodeMaterial, gudang, blok, nomorDokumen, notes) {
   try {
@@ -228,32 +228,12 @@ function enqueueDeferredDownstream_(actionType, triggerRow, kodeMaterial, gudang
       notes: String(notes || '').trim()
     });
     props.setProperty('SIKUTA_DOWNSTREAM_QUEUE', JSON.stringify(list.slice(-30)));
-
-    const triggers = ScriptApp.getProjectTriggers();
-    let hasRunner = false;
-    for (let i = 0; i < triggers.length; i++) {
-      if (triggers[i].getHandlerFunction() === 'runDeferredDownstream') {
-        hasRunner = true;
-        break;
-      }
-    }
-    if (!hasRunner) {
-      ScriptApp.newTrigger('runDeferredDownstream').timeBased().after(1000).create();
-    }
   } catch (err) {
     Logger.log('enqueueDeferredDownstream_ notice: ' + err);
   }
 }
 
 function runDeferredDownstream() {
-  // Bersihkan trigger sekali-jalan yang memicu fungsi ini
-  const triggers = ScriptApp.getProjectTriggers();
-  for (let i = 0; i < triggers.length; i++) {
-    if (triggers[i].getHandlerFunction() === 'runDeferredDownstream') {
-      try { ScriptApp.deleteTrigger(triggers[i]); } catch (_) {}
-    }
-  }
-
   const props = PropertiesService.getScriptProperties();
   const raw = props.getProperty('SIKUTA_DOWNSTREAM_QUEUE');
   if (!raw) return;
@@ -277,7 +257,7 @@ function runDeferredDownstream() {
     try {
       syncAllDownstream_(txSs, j.actionType, j.triggerRow, j.kodeMaterial, j.gudang, j.blok, j.nomorDokumen);
     } catch (err) {
-      Logger.log('runDeferredDownstream_ item error: ' + err);
+      Logger.log('runDeferredDownstream item error: ' + err);
     }
   }
 }
@@ -793,10 +773,11 @@ function handleDeleteTransaction_(data, releaseNow_) {
   const blok = String(prevRow[9] || '').trim().toUpperCase();
   const dok = String(prevRow[19] || '').trim();
 
+  // Antrekan update Kartu Stok SEBELUM deleteRow agar pasti jalan walau deleteRow butuh waktu lama
+  enqueueDeferredDownstream_('DELETE', r, sku, gd, blok, dok);
   sheet.deleteRow(r);
   if (releaseNow_) releaseNow_();
 
-  enqueueDeferredDownstream_('DELETE', r, sku, gd, blok, dok);
   return 'DELETED_ROW_' + r;
 }
 
@@ -954,7 +935,8 @@ function onSpreadsheetChangeCallback(e) {
 function pasangTriggerCallback() {
   const existing = ScriptApp.getProjectTriggers();
   for (let i = 0; i < existing.length; i++) {
-    if (existing[i].getHandlerFunction() === 'onSpreadsheetChangeCallback') {
+    const fn = existing[i].getHandlerFunction();
+    if (fn === 'onSpreadsheetChangeCallback' || fn === 'runDeferredDownstream' || fn === 'runDeferredDownstream_') {
       ScriptApp.deleteTrigger(existing[i]);
     }
   }
@@ -963,5 +945,9 @@ function pasangTriggerCallback() {
     .forSpreadsheet(txSs)
     .onChange()
     .create();
-  Logger.log('✅ Trigger On Change berhasil dipasang ke Spreadsheet Rekap Muatan!');
+  ScriptApp.newTrigger('runDeferredDownstream')
+    .timeBased()
+    .everyMinutes(1)
+    .create();
+  Logger.log('✅ Trigger On Change & Trigger Kartu Stok (tiap 1 menit) berhasil dipasang!');
 }
