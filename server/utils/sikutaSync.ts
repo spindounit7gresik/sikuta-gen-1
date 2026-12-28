@@ -554,26 +554,21 @@ export async function fullResetAndSyncFromSikutaSheets(sql: any) {
  */
 export async function syncDeltaFromSikutaSheets(sql: any, options: { forceStok?: boolean } = {}) {
   const forceStok = Boolean(options?.forceStok)
-  const [muatanCsv] = await Promise.all([
-    fetchGvizCsv(TX_SHEET_ID, 'Rekap Muatan', 'select * order by A desc limit 40')
+  // Fetch latest 40 by ID (new inserts & deletes) AND latest 25 by Tanggal (edited rows from AppSheet/Sheets)
+  const [muatanByIdCsv, muatanByDateCsv] = await Promise.all([
+    fetchGvizCsv(TX_SHEET_ID, 'Rekap Muatan', 'select * order by A desc limit 40'),
+    fetchGvizCsv(TX_SHEET_ID, 'Rekap Muatan', 'select * order by B desc limit 25')
   ])
 
-  // 1. Parse latest 40 Rekap Muatan rows from Sheets (~4 KB)
-  const seenMuat = new Set<string>()
-  const sheetMuatan: any[] = []
-  for (let i = 1; i < muatanCsv.length; i++) {
-    const r = muatanCsv[i]
+  const parseMuatanRow = (r: string[]) => {
     const id = (r[0] || '').trim()
-    if (!id || seenMuat.has(id)) continue
-    seenMuat.add(id)
-
+    if (!id) return null
     const masuk = parseIndoNumber(r[4])
     const keluar = parseIndoNumber(r[5])
     const gudang = (r[8] || '').trim().toUpperCase()
     const blok = (r[9] || '').trim().toUpperCase()
     const rawImg = (r[10] || '').trim()
-
-    sheetMuatan.push({
+    return {
       id,
       tanggal: (r[1] || '').trim(),
       timestamp_auto: (r[2] || '').trim(),
@@ -597,19 +592,65 @@ export async function syncDeltaFromSikutaSheets(sql: any, options: { forceStok?:
       status: (r[20] || 'completed').trim(),
       perubahan_stok: masuk - keluar,
       sloc: gudang && blok ? computeNewSlocServer(gudang, blok) : ''
-    })
+    }
+  }
+
+  // 1. Parse latest 40 by ID (used for deletion detection window) + merge latest 25 by Tanggal (for edits)
+  const seenById = new Set<string>()
+  const sheetMuatanById: any[] = []
+  for (let i = 1; i < muatanByIdCsv.length; i++) {
+    const parsed = parseMuatanRow(muatanByIdCsv[i])
+    if (!parsed || seenById.has(parsed.id)) continue
+    seenById.add(parsed.id)
+    sheetMuatanById.push(parsed)
+  }
+
+  const seenMuat = new Set<string>(seenById)
+  const sheetMuatan: any[] = [...sheetMuatanById]
+  for (let i = 1; i < muatanByDateCsv.length; i++) {
+    const parsed = parseMuatanRow(muatanByDateCsv[i])
+    if (!parsed || seenMuat.has(parsed.id)) continue
+    seenMuat.add(parsed.id)
+    sheetMuatan.push(parsed)
   }
 
   let addedMuatan = 0
+  let updatedMuatan = 0
   if (sheetMuatan.length > 0) {
     const batchIds = sheetMuatan.map((r) => r.id)
-    const existing = await sql`SELECT id FROM public.rekap_muatan WHERE id = ANY(${batchIds}::text[])`
-    const existingSet = new Set<string>(existing.map((r: any) => String(r.id)))
-    const newOnly = sheetMuatan.filter((r) => !existingSet.has(r.id))
-    addedMuatan = newOnly.length
+    const existing = await sql`
+      SELECT id, tanggal, keterangan, masuk, keluar, petugas, kode_material, gudang, blok, nomor_dokumen
+      FROM public.rekap_muatan
+      WHERE id = ANY(${batchIds}::text[])
+    `
+    const existingMap = new Map<string, any>(existing.map((r: any) => [String(r.id), r]))
+    const toUpsert: any[] = []
 
-    // ONLY write to Neon if there are actually NEW rows from AppSheet/Sheets (0 bytes wasted on self-callbacks!)
-    if (newOnly.length > 0) {
+    for (const row of sheetMuatan) {
+      const prev = existingMap.get(row.id)
+      if (!prev) {
+        addedMuatan++
+        toUpsert.push(row)
+      } else {
+        const changed =
+          Number(prev.masuk || 0) !== Number(row.masuk || 0) ||
+          Number(prev.keluar || 0) !== Number(row.keluar || 0) ||
+          String(prev.keterangan || '').trim() !== row.keterangan ||
+          String(prev.tanggal || '').trim() !== row.tanggal ||
+          String(prev.gudang || '').trim().toUpperCase() !== row.gudang ||
+          String(prev.blok || '').trim().toUpperCase() !== row.blok ||
+          String(prev.kode_material || '').trim() !== row.kode_material ||
+          String(prev.nomor_dokumen || '').trim() !== row.nomor_dokumen ||
+          String(prev.petugas || '').trim() !== row.petugas
+        if (changed) {
+          updatedMuatan++
+          toUpsert.push(row)
+        }
+      }
+    }
+
+    // ONLY write to Neon if there are actually NEW or EDITED rows from AppSheet/Sheets (0 bytes wasted on self-callbacks!)
+    if (toUpsert.length > 0) {
       await sql`
         INSERT INTO public.rekap_muatan (
           id, tanggal, timestamp_auto, keterangan, masuk, keluar, petugas, kode_material,
@@ -622,24 +663,35 @@ export async function syncDeltaFromSikutaSheets(sql: any, options: { forceStok?:
           gudang, blok, gambar, tanggal_potong, verifikasi_kasie, tanggal_verifikasi_kasie,
           komentar_kasie, verifikasi_kadep, tanggal_verifikasi_kadep, komentar_kadep,
           tanggal_formatted, nomor_dokumen, status, perubahan_stok, sloc
-        FROM jsonb_to_recordset(${JSON.stringify(newOnly)}::jsonb) AS x(
+        FROM jsonb_to_recordset(${JSON.stringify(toUpsert)}::jsonb) AS x(
           id text, tanggal text, timestamp_auto text, keterangan text, masuk numeric, keluar numeric, petugas text, kode_material text,
           gudang text, blok text, gambar text, tanggal_potong text, verifikasi_kasie text, tanggal_verifikasi_kasie text,
           komentar_kasie text, verifikasi_kadep text, tanggal_verifikasi_kadep text, komentar_kadep text,
           tanggal_formatted text, nomor_dokumen text, status text, perubahan_stok numeric, sloc text
         )
-        ON CONFLICT (id) DO NOTHING
+        ON CONFLICT (id) DO UPDATE SET
+          tanggal = EXCLUDED.tanggal,
+          keterangan = EXCLUDED.keterangan,
+          masuk = EXCLUDED.masuk,
+          keluar = EXCLUDED.keluar,
+          perubahan_stok = EXCLUDED.perubahan_stok,
+          petugas = EXCLUDED.petugas,
+          kode_material = EXCLUDED.kode_material,
+          gudang = EXCLUDED.gudang,
+          blok = EXCLUDED.blok,
+          nomor_dokumen = EXCLUDED.nomor_dokumen,
+          sloc = EXCLUDED.sloc
       `
     }
   }
 
-  // Detect deletions in the recent 40-row window (e.g. rows deleted in SIKUTA lama / Google Sheets)
+  // Detect deletions in the recent 40-row ID window (e.g. rows deleted in SIKUTA lama / Google Sheets)
   // Uses PK index on `id` (~1.5 KB transfer) with a 45s grace period for background Sheets queue & gviz cache lag.
   let deletedMuatan = 0
-  if (seenMuat.size >= 10) {
-    let minSheetId = sheetMuatan[0].id
-    for (let i = 1; i < sheetMuatan.length; i++) {
-      if (sheetMuatan[i].id < minSheetId) minSheetId = sheetMuatan[i].id
+  if (seenById.size >= 10) {
+    let minSheetId = sheetMuatanById[0].id
+    for (let i = 1; i < sheetMuatanById.length; i++) {
+      if (sheetMuatanById[i].id < minSheetId) minSheetId = sheetMuatanById[i].id
     }
 
     const neonRecent = await sql`
@@ -651,7 +703,7 @@ export async function syncDeltaFromSikutaSheets(sql: any, options: { forceStok?:
     `
     const deletedIds = neonRecent
       .map((r: any) => String(r.id))
-      .filter((id: string) => !seenMuat.has(id))
+      .filter((id: string) => !seenById.has(id))
 
     if (deletedIds.length > 0 && deletedIds.length <= 50) {
       const delRes = await sql`
@@ -663,10 +715,11 @@ export async function syncDeltaFromSikutaSheets(sql: any, options: { forceStok?:
     }
   }
 
-  // Short-circuit: if not forced and no new or deleted rows came from AppSheet/Sheets, skip heavy Status Stok & Opname upserts!
-  if (!forceStok && addedMuatan === 0 && deletedMuatan === 0) {
+  // Short-circuit: if not forced and no new, edited, or deleted rows came from AppSheet/Sheets, skip heavy Status Stok & Opname upserts!
+  if (!forceStok && addedMuatan === 0 && updatedMuatan === 0 && deletedMuatan === 0) {
     return {
       addedMuatan: 0,
+      updatedMuatan: 0,
       deletedMuatan: 0,
       totalMuatan: sheetMuatan.length,
       updatedStok: 0,
@@ -832,6 +885,7 @@ export async function syncDeltaFromSikutaSheets(sql: any, options: { forceStok?:
 
   return {
     addedMuatan,
+    updatedMuatan,
     deletedMuatan,
     totalMuatan: sheetMuatan.length,
     updatedStok: stokList.length,

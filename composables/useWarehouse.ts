@@ -165,6 +165,7 @@ export const useWarehouse = () => {
         const res = await $fetch<{
           ok: boolean
           addedMuatan: number
+          updatedMuatan?: number
           deletedMuatan: number
           totalMuatan: number
           updatedStok?: number
@@ -182,10 +183,12 @@ export const useWarehouse = () => {
 
         if (!silent) {
           const added = Number(res?.addedMuatan || 0)
+          const updated = Number(res?.updatedMuatan || 0)
           const deleted = Number(res?.deletedMuatan || 0)
-          if (added > 0 || deleted > 0) {
+          if (added > 0 || updated > 0 || deleted > 0) {
             const parts = []
-            if (added > 0) parts.push(`+${added} transaksi baru`)
+            if (added > 0) parts.push(`+${added} baru`)
+            if (updated > 0) parts.push(`${updated} diperbarui`)
             if (deleted > 0) parts.push(`${deleted} dihapus`)
             showSuccess(`Sinkronisasi Sheets selesai (${parts.join(', ')})!`)
           } else {
