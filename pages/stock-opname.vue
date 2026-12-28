@@ -811,7 +811,7 @@
             <label class="block text-xs font-semibold" :style="{ color: 'var(--color-text-secondary)' }">
               Tanggal Update
             </label>
-            <input v-model="editForm.tanggalUpdate" type="text" class="appsheet-input font-mono" placeholder="dd/MM/yyyy HH:mm:ss" />
+            <input v-model="editForm.tanggalUpdate" type="datetime-local" class="appsheet-input font-mono" />
           </div>
 
           <div class="space-y-1">
@@ -843,7 +843,7 @@
             <label class="block text-xs font-semibold" :style="{ color: 'var(--color-text-secondary)' }">
               Tanggal Opname
             </label>
-            <input v-model="editForm.tanggalOpname" type="text" class="appsheet-input font-mono" placeholder="dd/MM/yyyy HH:mm:ss" />
+            <input v-model="editForm.tanggalOpname" type="datetime-local" class="appsheet-input font-mono" />
           </div>
 
           <div class="space-y-1">
@@ -907,7 +907,7 @@ import { useOperator } from '~/composables/useOperator'
 import { ALL_BLOKS, computeNewSloc, useMasterData } from '~/composables/useMasterData'
 import { useToast } from '~/composables/useToast'
 import { useSheetsQueue } from '~/composables/useSheetsQueue'
-import { parseSikutaTimestamp, matchesSmartSearch } from '~/utils/dateSort'
+import { parseSikutaTimestamp, matchesSmartSearch, formatDatetimeLocalToSikuta } from '~/utils/dateSort'
 import { downloadCsv, formatExportDateStamp } from '~/utils/exportCsv'
 
 interface OpnameRow {
@@ -1064,9 +1064,7 @@ const showToast = (msg: string) => {
 
 const saveSelectedOpname = async () => {
   if (!selectedRow.value) return
-  const formattedDate = formTanggalOpname.value
-    ? new Date(formTanggalOpname.value).toLocaleString('id-ID')
-    : new Date().toLocaleString('id-ID')
+  const formattedDate = formatDatetimeLocalToSikuta(formTanggalOpname.value)
 
   selectedRow.value.totalOpname = Number(formTotalOpname.value || 0)
   selectedRow.value.tanggalOpname = formattedDate
@@ -1232,9 +1230,9 @@ const openEditDrawer = () => {
     diameter: r.diameter || matched?.ukuran || '',
     kelas: r.kelas || matched?.kelas || '',
     totalStok: Number(r.totalStok ?? 0),
-    tanggalUpdate: r.tanggalUpdate || '',
+    tanggalUpdate: toLocalDatetimeInput(),
     totalOpname: Number(r.totalOpname ?? formTotalOpname.value ?? r.totalStok ?? 0),
-    tanggalOpname: r.tanggalOpname || new Date().toLocaleString('id-ID'),
+    tanggalOpname: toLocalDatetimeInput(),
     operator: r.operator || activeOperator.value || 'Dendi Setiawan'
   }
   showEditDrawer.value = true
@@ -1244,11 +1242,15 @@ const saveEditDrawer = async () => {
   if (!selectedRow.value || isSavingEdit.value) return
   isSavingEdit.value = true
   try {
+    const formattedTanggalUpdate = formatDatetimeLocalToSikuta(editForm.value.tanggalUpdate)
+    const formattedTanggalOpname = formatDatetimeLocalToSikuta(editForm.value.tanggalOpname)
     const res = await $fetch<{ sheetsPayload?: Record<string, any> }>('/api/opname/save', {
       method: 'POST',
       body: {
         fullEdit: true,
-        ...editForm.value
+        ...editForm.value,
+        tanggalUpdate: formattedTanggalUpdate,
+        tanggalOpname: formattedTanggalOpname
       }
     })
     if (res?.sheetsPayload) {
@@ -1263,9 +1265,9 @@ const saveEditDrawer = async () => {
       diameter: editForm.value.diameter,
       kelas: editForm.value.kelas,
       totalStok: Number(editForm.value.totalStok || 0),
-      tanggalUpdate: editForm.value.tanggalUpdate,
+      tanggalUpdate: formattedTanggalUpdate,
       totalOpname: Number(editForm.value.totalOpname || 0),
-      tanggalOpname: editForm.value.tanggalOpname,
+      tanggalOpname: formattedTanggalOpname,
       operator: editForm.value.operator
     })
     formTotalOpname.value = Number(editForm.value.totalOpname || 0)

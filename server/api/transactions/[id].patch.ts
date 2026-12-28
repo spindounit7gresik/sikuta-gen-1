@@ -1,6 +1,7 @@
 import { getRouterParam, readBody } from 'h3'
 import { getNeonClient } from '~/server/utils/db'
 import { computeNewSlocServer } from '~/server/utils/sikutaSync'
+import { formatNowWib } from '~/utils/dateSort'
 
 export default defineEventHandler(async (event) => {
   const sql = getNeonClient(event)
@@ -22,14 +23,7 @@ export default defineEventHandler(async (event) => {
       throw createError({ statusCode: 404, statusMessage: 'Transaksi tidak ditemukan di database.' })
     }
     const prev = existingRows[0]
-    const nowFormatted = new Date().toLocaleString('id-ID', {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit'
-    }).replace(/\./g, ':')
+    const nowFormatted = formatNowWib()
 
     if (mode === 'KASIE') {
       const verifikasi = String(body?.verifikasi_kasie || '').trim()

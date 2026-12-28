@@ -813,3 +813,40 @@ function testIzinDanKoneksi() {
   Logger.log('✅ Template Kartu Stok   : ' + tpl.getName());
   Logger.log('✅ Folder Kartu Stok     : ' + folder.getName() + ' (' + countSheets + ' file ditemukan)');
 }
+
+/**
+ * ============================================================================
+ * 8. AUTO-CALLBACK REALTIME KE SIKUTA GEN 1 SAAT SHEETS / APPSHEET BERUBAH
+ * ============================================================================
+ */
+function onSpreadsheetChangeCallback(e) {
+  const cache = CacheService.getScriptCache();
+  if (cache.get('sikuta_cb_lock')) return;
+  cache.put('sikuta_cb_lock', '1', 15);
+
+  try {
+    UrlFetchApp.fetch(CONFIG.SIKUTA_APP_URL + '/api/sync/sheets', {
+      method: 'post',
+      contentType: 'application/json',
+      payload: JSON.stringify({ source: 'apps-script-onChange' }),
+      muteHttpExceptions: true
+    });
+  } catch (err) {
+    Logger.log('onSpreadsheetChangeCallback notice: ' + err);
+  }
+}
+
+function pasangTriggerCallback() {
+  const existing = ScriptApp.getProjectTriggers();
+  for (let i = 0; i < existing.length; i++) {
+    if (existing[i].getHandlerFunction() === 'onSpreadsheetChangeCallback') {
+      ScriptApp.deleteTrigger(existing[i]);
+    }
+  }
+  const txSs = SpreadsheetApp.openById(CONFIG.TX_SPREADSHEET_ID);
+  ScriptApp.newTrigger('onSpreadsheetChangeCallback')
+    .forSpreadsheet(txSs)
+    .onChange()
+    .create();
+  Logger.log('✅ Trigger On Change berhasil dipasang ke Spreadsheet Rekap Muatan!');
+}

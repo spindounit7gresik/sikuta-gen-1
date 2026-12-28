@@ -1,4 +1,5 @@
 import { getNeonClient } from '~/server/utils/db'
+import { formatNowWib } from '~/utils/dateSort'
 
 export default defineEventHandler(async (event) => {
   const sql = getNeonClient(event)
@@ -16,7 +17,7 @@ export default defineEventHandler(async (event) => {
   const selisih = totalOpname !== null ? totalOpname - totalStok : null
   const updateTotalStok = Boolean(body.updateTotalStok)
   const isFullEdit = Boolean(body.fullEdit)
-  const nowStr = new Date().toLocaleString('id-ID')
+  const nowStr = formatNowWib()
 
   let rows: any[] = []
 

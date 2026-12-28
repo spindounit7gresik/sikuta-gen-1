@@ -584,9 +584,9 @@
           <div class="flex-1 overflow-y-auto p-5 space-y-4 text-sm">
             <div class="space-y-1">
               <label class="block text-xs font-semibold" :style="{ color: 'var(--color-text-secondary)' }">
-                Tanggal <span class="text-red-500">*</span>
+                Tanggal &amp; Jam <span class="text-red-500">*</span>
               </label>
-              <input v-model="fullForm.tanggal" type="text" class="appsheet-input font-mono" placeholder="DD/MM/YYYY HH:mm:ss" />
+              <input v-model="fullForm.tanggal" type="datetime-local" class="appsheet-input font-mono" />
             </div>
 
             <div class="space-y-1">
@@ -971,7 +971,7 @@ import { useOperator } from '~/composables/useOperator'
 import { useToast } from '~/composables/useToast'
 import { useSheetsQueue } from '~/composables/useSheetsQueue'
 import type { StockTransaction } from '~/types/inventory'
-import { parseSikutaTimestamp, matchesSmartSearch, formatSikutaDateTime } from '~/utils/dateSort'
+import { parseSikutaTimestamp, matchesSmartSearch, formatSikutaDateTime, toLocalDatetimeInput, formatDatetimeLocalToSikuta } from '~/utils/dateSort'
 import { downloadCsv, formatExportDateStamp } from '~/utils/exportCsv'
 
 const { transactions, items, initStore, scheduleSilentSync } = useWarehouse()
@@ -1283,7 +1283,7 @@ const startEditFull = () => {
   }
   const t = selectedTrx.value
   fullForm.value = {
-    tanggal: t.transaction_date || t.created_at || '',
+    tanggal: toLocalDatetimeInput(),
     keterangan: t.notes || '',
     masuk: getMasukVal(t),
     keluar: getKeluarVal(t),
@@ -1325,7 +1325,8 @@ const submitEditFull = async () => {
       method: 'PATCH',
       body: {
         mode: 'FULL',
-        ...fullForm.value
+        ...fullForm.value,
+        tanggal: formatDatetimeLocalToSikuta(fullForm.value.tanggal)
       }
     })
     if (res?.sheetsPayload) {

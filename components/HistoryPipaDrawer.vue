@@ -523,9 +523,9 @@
               <!-- Tanggal -->
               <div class="space-y-1">
                 <label class="block text-xs font-semibold" :style="{ color: 'var(--color-text-secondary)' }">
-                  Tanggal <span class="text-red-500">*</span>
+                  Tanggal &amp; Jam <span class="text-red-500">*</span>
                 </label>
-                <input v-model="fullForm.tanggal" type="text" class="appsheet-input font-mono" placeholder="DD/MM/YYYY HH:mm:ss" />
+                <input v-model="fullForm.tanggal" type="datetime-local" class="appsheet-input font-mono" />
               </div>
 
               <!-- Keterangan -->
@@ -841,7 +841,7 @@ import { useOperator } from '~/composables/useOperator'
 import { useWarehouse } from '~/composables/useWarehouse'
 import { useToast } from '~/composables/useToast'
 import { useSheetsQueue } from '~/composables/useSheetsQueue'
-import { parseSikutaTimestamp, formatSikutaDateTime, matchesSmartSearch } from '~/utils/dateSort'
+import { parseSikutaTimestamp, formatSikutaDateTime, matchesSmartSearch, toLocalDatetimeInput, formatDatetimeLocalToSikuta } from '~/utils/dateSort'
 
 const props = defineProps<{
   item: InventoryItem
@@ -991,7 +991,7 @@ const startEditFull = () => {
   if (!selectedTrx.value) return
   const t = selectedTrx.value
   fullForm.value = {
-    tanggal: t.transaction_date || t.created_at || '',
+    tanggal: toLocalDatetimeInput(),
     keterangan: t.notes || '',
     masuk: getMasukVal(t),
     keluar: getKeluarVal(t),
@@ -1038,7 +1038,8 @@ const submitEditFull = async () => {
       method: 'PATCH',
       body: {
         mode: 'FULL',
-        ...fullForm.value
+        ...fullForm.value,
+        tanggal: formatDatetimeLocalToSikuta(fullForm.value.tanggal)
       }
     })
     if (res?.sheetsPayload) {

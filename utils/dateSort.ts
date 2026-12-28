@@ -83,3 +83,41 @@ export function formatSikutaDateTime(raw?: string | null, includeTime = true): s
     year: 'numeric'
   })
 }
+
+/**
+ * Current local time formatted for HTML <input type="datetime-local"> ("YYYY-MM-DDTHH:mm").
+ */
+export function toLocalDatetimeInput(d = new Date()): string {
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
+
+/**
+ * Convert HTML datetime-local ("2026-12-28T13:25") into official SIKUTA format ("28/12/2026 13.25.00").
+ */
+export function formatDatetimeLocalToSikuta(raw?: string | null): string {
+  const pad = (n: number) => String(n).padStart(2, '0')
+  const now = new Date()
+  const s = String(raw || '').trim()
+  if (!s) {
+    return `${pad(now.getDate())}/${pad(now.getMonth() + 1)}/${now.getFullYear()} ${pad(now.getHours())}.${pad(now.getMinutes())}.${pad(now.getSeconds())}`
+  }
+  const m = s.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2}))?)?/)
+  if (m) {
+    const hh = m[4] ?? pad(now.getHours())
+    const mm = m[5] ?? pad(now.getMinutes())
+    const ss = m[6] ?? pad(now.getSeconds())
+    return `${m[3]}/${m[2]}/${m[1]} ${hh}.${mm}.${ss}`
+  }
+  return s
+}
+
+/**
+ * Current WIB (UTC+7 / Asia/Jakarta) timestamp formatted as "DD/MM/YYYY HH.mm.ss"
+ * — safe on Cloudflare Workers where default timezone is UTC.
+ */
+export function formatNowWib(d = new Date()): string {
+  const wib = new Date(d.getTime() + 7 * 60 * 60 * 1000)
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${pad(wib.getUTCDate())}/${pad(wib.getUTCMonth() + 1)}/${wib.getUTCFullYear()} ${pad(wib.getUTCHours())}.${pad(wib.getUTCMinutes())}.${pad(wib.getUTCSeconds())}`
+}
