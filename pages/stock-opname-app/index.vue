@@ -460,8 +460,19 @@
                   class="w-full h-auto block"
                 />
                 <div
+                  v-for="(pt, pIdx) in aiPoints"
+                  :key="`pt-${pIdx}`"
+                  class="absolute -translate-x-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-amber-400 text-gray-950 font-mono text-[9px] font-extrabold flex items-center justify-center shadow border border-black/60 pointer-events-none"
+                  :style="{
+                    top: `${(Number(pt[0] || 0) / 10)}%`,
+                    left: `${(Number(pt[1] || 0) / 10)}%`
+                  }"
+                >
+                  {{ pIdx + 1 }}
+                </div>
+                <div
                   v-for="(box, bIdx) in aiBoxes"
-                  :key="bIdx"
+                  :key="`bx-${bIdx}`"
                   class="absolute border-2 border-amber-400 bg-amber-400/15 pointer-events-none flex items-center justify-center"
                   :style="{
                     top: `${(Number(box[0] || 0) / 10)}%`,
@@ -1029,6 +1040,7 @@ const isSaving = ref(false)
 const isCountingAi = ref(false)
 const aiPhotoPreview = ref<string | null>(null)
 const aiResultText = ref('')
+const aiPoints = ref<number[][]>([])
 const aiBoxes = ref<number[][]>([])
 
 const onSizeChanged = () => {
@@ -1055,6 +1067,7 @@ const resetCalc = () => {
   loosePcs.value = null
   aiPhotoPreview.value = null
   aiResultText.value = ''
+  aiPoints.value = []
   aiBoxes.value = []
   onSizeChanged()
 }
@@ -1258,7 +1271,7 @@ const compressImageForAi = (file: File): Promise<string> => {
       const img = new Image()
       img.onerror = () => resolve(String(reader.result || ''))
       img.onload = () => {
-        const maxDim = 1280
+        const maxDim = 800
         let w = img.width
         let h = img.height
         if (w > maxDim || h > maxDim) {
@@ -1272,7 +1285,7 @@ const compressImageForAi = (file: File): Promise<string> => {
         const ctx = canvas.getContext('2d')
         if (!ctx) { resolve(String(reader.result || '')); return }
         ctx.drawImage(img, 0, 0, w, h)
-        resolve(canvas.toDataURL('image/jpeg', 0.82))
+        resolve(canvas.toDataURL('image/jpeg', 0.75))
       }
       img.src = String(reader.result || '')
     }
@@ -1285,17 +1298,19 @@ const handleAiPhoto = async (e: Event) => {
   const file = input.files?.[0]
   if (!file) return
   isCountingAi.value = true
+  aiPoints.value = []
   aiBoxes.value = []
-  aiResultText.value = 'Mengompres & menghitung ujung pipa dengan AI...'
+  aiResultText.value = 'Menghitung ujung pipa dengan AI (~3 detik)...'
   try {
     const dataUrl = await compressImageForAi(file)
     aiPhotoPreview.value = dataUrl
-    const res = await $fetch<{ ok: boolean; count?: number; notes?: string; boxes?: number[][]; error?: string }>('/api/opname/count-pipes', {
+    const res = await $fetch<{ ok: boolean; count?: number; notes?: string; points?: number[][]; boxes?: number[][]; error?: string }>('/api/opname/count-pipes', {
       method: 'POST',
       body: { image: dataUrl }
     })
     if (res.ok && typeof res.count === 'number') {
       loosePcs.value = res.count
+      aiPoints.value = Array.isArray(res.points) ? res.points : []
       aiBoxes.value = Array.isArray(res.boxes) ? res.boxes : []
       aiResultText.value = `Terdeteksi ${res.count} pipa lepas${res.notes ? ` — ${res.notes}` : ''}`
       showSuccess(`AI mendeteksi ${res.count} pipa lepas!`)
