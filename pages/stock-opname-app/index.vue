@@ -1091,16 +1091,26 @@ const resolveClassOption = (rawClass?: string | null, fallbackName?: string | nu
   return direct ? direct.name : ''
 }
 
-const resolveGradeOption = (rawText?: string | null): string => {
+const resolveGradeOption = (sku?: string | null, rawText?: string | null): string => {
   const t = String(rawText || '').toUpperCase()
-  if (/\b(GRADE\s*A|G-A)\b/.test(t)) return 'G-A'
-  return 'G-B'
+  const code = String(sku || '').trim().toUpperCase()
+  if (/\b(GRADE\s*B|G-B|GRB)\b/.test(t)) return masterGrades.value.find(g => g.code === 'G-B')?.code || 'G-B'
+  if (/\b(GRADE\s*A|G-A|GRA)\b/.test(t)) return masterGrades.value.find(g => g.code === 'G-A')?.code || 'G-A'
+  // Kode material SPINDO: H1B / G1B = Grade A, sedangkan H2B / H3B / H4B / G2B / G3B / G4B = Grade B
+  if (/^[HG][234]B/i.test(code)) return masterGrades.value.find(g => g.code === 'G-B')?.code || 'G-B'
+  if (/^[HG]1B/i.test(code)) return masterGrades.value.find(g => g.code === 'G-A')?.code || 'G-A'
+  return masterGrades.value.find(g => g.code === 'G-A')?.code || 'G-A'
 }
 
-const resolveCategoryOption = (rawText?: string | null): string => {
+const resolveCategoryOption = (sku?: string | null, rawText?: string | null): string => {
   const t = String(rawText || '').toUpperCase()
-  if (t.includes('GALVA')) return masterCategories.value.find(c => c.name.toUpperCase().includes('GALVA'))?.name || 'PIPA GALVANIS'
-  if (t.includes('KOTAK') || t.includes('HOLLOW')) return masterCategories.value.find(c => c.name.toUpperCase().includes('KOTAK'))?.name || 'PIPA KOTAK / HOLLOW'
+  const code = String(sku || '').trim().toUpperCase()
+  if (t.includes('GALVA') || /\b(GLV|PGB|PGBB)\b/.test(t) || code.startsWith('G')) {
+    return masterCategories.value.find(c => c.name.toUpperCase().includes('GALVA'))?.name || 'PIPA GALVANIS'
+  }
+  if (t.includes('KOTAK') || t.includes('HOLLOW') || t.includes('SQUARE')) {
+    return masterCategories.value.find(c => c.name.toUpperCase().includes('KOTAK'))?.name || 'PIPA KOTAK / HOLLOW'
+  }
   return masterCategories.value.find(c => c.name.toUpperCase().includes('HITAM'))?.name || 'PIPA HITAM'
 }
 
@@ -1123,12 +1133,13 @@ const quickSelectOptions = computed<QuickSpecOption[]>(() => {
     const key = `hist:${h.size_label}:${h.grade_code}:${h.class_name}:${h.category_name}`
     if (seen.has(key)) continue
     seen.add(key)
+    const catShort = String(h.category_name || '').toUpperCase().includes('GALVA') ? 'GLV' : String(h.category_name || '').toUpperCase().includes('KOTAK') ? 'KTK' : 'HTM'
     opts.push({
       key,
-      label: `${h.size_label} ${h.grade_code}${h.class_name ? ` / ${h.class_name}` : ''}`,
+      label: `${h.size_label} ${h.grade_code}${h.class_name ? ` / ${h.class_name}` : ''} · ${catShort}`,
       sku: h.sku || '',
       sizeText: h.size_label,
-      grade: h.grade_code || 'G-B',
+      grade: h.grade_code || 'G-A',
       pipeClass: h.class_name || '',
       category: h.category_name || 'PIPA HITAM'
     })
@@ -1140,14 +1151,15 @@ const quickSelectOptions = computed<QuickSpecOption[]>(() => {
     const normSize = normalizePipeSizeKey(p.size || p.name)
     const sizeLabel = normSize ? `${normSize.replace(/-/g, ' ')}"` : (p.size || p.sku)
     const cls = resolveClassOption(p.pipe_class, p.name)
-    const grd = resolveGradeOption(p.name)
-    const cat = resolveCategoryOption(p.name)
+    const grd = resolveGradeOption(p.sku, p.name)
+    const cat = resolveCategoryOption(p.sku, p.name)
+    const catShort = cat.toUpperCase().includes('GALVA') ? 'GLV' : cat.toUpperCase().includes('KOTAK') ? 'KTK' : 'HTM'
     const key = `pipe:${p.sku}`
     if (seen.has(key)) continue
     seen.add(key)
     opts.push({
       key,
-      label: `${sizeLabel}${cls ? ` ${cls}` : ''} (${Number(p.current_stock || 0)} PC)`,
+      label: `${sizeLabel} ${grd}${cls ? ` / ${cls}` : ''} · ${catShort} (${Number(p.current_stock || 0)} PC)`,
       sku: p.sku,
       sizeText: sizeLabel,
       grade: grd,
@@ -1172,9 +1184,9 @@ const pickQuickPipe = (pipe: InventoryItem) => {
   selectedQuickKey.value = `pipe:${pipe.sku}`
   selectedSku.value = pipe.sku
   syncSizeFromText(pipe.size || pipe.name)
-  selectedGrade.value = resolveGradeOption(pipe.name)
+  selectedGrade.value = resolveGradeOption(pipe.sku, pipe.name)
   selectedClass.value = resolveClassOption(pipe.pipe_class, pipe.name)
-  selectedCategory.value = resolveCategoryOption(pipe.name)
+  selectedCategory.value = resolveCategoryOption(pipe.sku, pipe.name)
 }
 
 const onSkuManualChange = () => {
@@ -1186,9 +1198,9 @@ const onSkuManualChange = () => {
     const mp = masterProducts.value.find(m => m.kodeProduk === selectedSku.value)
     if (mp) {
       syncSizeFromText(mp.ukuran || mp.deskripsi)
-      selectedGrade.value = resolveGradeOption(`${mp.jenis} ${mp.deskripsi}`)
+      selectedGrade.value = resolveGradeOption(mp.kodeProduk, `${mp.jenis} ${mp.deskripsi}`)
       selectedClass.value = resolveClassOption(mp.kelas, mp.deskripsi)
-      selectedCategory.value = resolveCategoryOption(`${mp.jenis} ${mp.deskripsi}`)
+      selectedCategory.value = resolveCategoryOption(mp.kodeProduk, `${mp.jenis} ${mp.deskripsi}`)
     }
   }
 }
