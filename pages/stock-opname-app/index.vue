@@ -80,24 +80,24 @@
             </div>
 
             <div class="grid grid-cols-3 gap-2">
-              <div class="so-summary-box">
+              <button type="button" @click="breakdownModal = 'bundle'" class="so-summary-box cursor-pointer hover:border-amber-500/50 transition-colors">
                 <div class="text-xl font-extrabold font-mono text-amber-400 tabular-nums">
                   {{ summary.totalBundles.toLocaleString('id-ID') }}
                 </div>
                 <div class="text-[10px] font-bold text-gray-400 mt-1">BUNDLE 🔍</div>
-              </div>
-              <div class="so-summary-box">
+              </button>
+              <button type="button" @click="breakdownModal = 'pcs'" class="so-summary-box cursor-pointer hover:border-amber-500/50 transition-colors">
                 <div class="text-xl font-extrabold font-mono text-white tabular-nums">
                   {{ summary.totalFisikPcs.toLocaleString('id-ID') }}
                 </div>
                 <div class="text-[10px] font-bold text-gray-400 mt-1">PCS 🔍</div>
-              </div>
-              <div class="so-summary-box">
+              </button>
+              <button type="button" @click="breakdownModal = 'opname'" class="so-summary-box cursor-pointer hover:border-amber-500/50 transition-colors">
                 <div class="text-xl font-extrabold font-mono text-emerald-400 tabular-nums">
                   {{ summary.totalOpnames.toLocaleString('id-ID') }}
                 </div>
                 <div class="text-[10px] font-bold text-gray-400 mt-1">OPNAME 🔍</div>
-              </div>
+              </button>
             </div>
           </div>
 
@@ -260,6 +260,26 @@
                   <div class="text-xs font-bold text-white truncate">
                     {{ item.sku }} <span class="text-amber-400 font-normal">· 👷 {{ item.operator || '-' }}</span>
                   </div>
+                  <div v-if="!isGuest" class="flex items-center gap-1.5 flex-shrink-0">
+                    <button
+                      type="button"
+                      @click="editOpnameRow(item)"
+                      class="px-2 py-0.5 rounded text-xs border cursor-pointer"
+                      style="color: #f59e0b; border-color: rgba(245,158,11,0.5); background: rgba(245,158,11,0.12);"
+                      title="Edit"
+                    >
+                      ✏️
+                    </button>
+                    <button
+                      type="button"
+                      @click="deleteOpnameRow(item)"
+                      class="px-2 py-0.5 rounded text-xs border cursor-pointer"
+                      style="color: #ef4444; border-color: rgba(239,68,68,0.45); background: rgba(239,68,68,0.12);"
+                      title="Hapus"
+                    >
+                      🗑️
+                    </button>
+                  </div>
                 </div>
                 <div class="grid grid-cols-3 gap-1.5 text-center">
                   <div class="p-1.5 rounded-md" style="background: rgba(245,158,11,0.1);">
@@ -325,14 +345,42 @@
               </select>
             </div>
 
-            <div class="grid grid-cols-2 gap-2">
+            <div class="grid grid-cols-2 gap-2 mb-2">
               <div>
-                <label class="so-label">Pcs / Bundle</label>
-                <input v-model.number="pcsPerBundle" type="number" min="1" class="so-input font-mono" placeholder="Contoh: 37" />
+                <label class="so-label">Ukuran Pipa</label>
+                <select v-model="selectedSizeId" @change="onSizeChanged" class="so-input">
+                  <option v-for="sz in masterSizes" :key="sz.id" :value="sz.id">
+                    {{ sz.size_label }} ({{ sz.pcs_per_bundle }}/bdl)
+                  </option>
+                </select>
               </div>
               <div>
-                <label class="so-label">Ukuran / Spec</label>
-                <input v-model="specSizeLabel" type="text" class="so-input" placeholder='Contoh: 3" SCH-40' />
+                <label class="so-label">Grade</label>
+                <select v-model="selectedGrade" class="so-input">
+                  <option v-for="gr in masterGrades" :key="gr.code" :value="gr.code">
+                    {{ gr.code }}
+                  </option>
+                </select>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="so-label">Class</label>
+                <select v-model="selectedClass" class="so-input">
+                  <option value="">— Pilih Class —</option>
+                  <option v-for="cl in masterClasses" :key="cl.code" :value="cl.name">
+                    {{ cl.name }}
+                  </option>
+                </select>
+              </div>
+              <div>
+                <label class="so-label">Kategori</label>
+                <select v-model="selectedCategory" class="so-input">
+                  <option v-for="cat in masterCategories" :key="cat.code" :value="cat.name">
+                    {{ cat.name }}
+                  </option>
+                </select>
               </div>
             </div>
           </div>
@@ -469,24 +517,84 @@
           </div>
         </template>
 
-        <!-- ==================== 4. SPESIFIKASI / MASTER PIPA ==================== -->
+        <!-- ==================== 4. SPESIFIKASI / MASTER PIPA (CRUD PERSIS PipeMasterController) ==================== -->
         <template v-else-if="viewMode === 'master'">
-          <h3 class="so-section-heading">⚙️ MASTER SPESIFIKASI PIPA ({{ filteredMasterProducts.length }})</h3>
-          <div class="so-card space-y-3">
-            <input
-              v-model="masterSearch"
-              type="text"
-              placeholder="Cari kode material, ukuran, kelas, jenis..."
-              class="so-input"
-            />
-            <div class="divide-y max-h-[65vh] overflow-y-auto" style="border-color: rgba(255,255,255,0.08);">
-              <div v-for="p in filteredMasterProducts.slice(0, 100)" :key="p.kodeProduk" class="py-2.5 text-xs">
-                <div class="flex items-center justify-between gap-2">
-                  <span class="font-bold text-amber-400">{{ p.ukuran || '-' }} {{ p.kelas || '' }}</span>
-                  <span class="font-mono text-[10px] text-gray-400">{{ p.kodeProduk }}</span>
+          <h3 class="so-section-heading">⚙️ MASTER SPESIFIKASI PIPA</h3>
+
+          <div class="grid grid-cols-4 gap-1.5 mb-3">
+            <button
+              v-for="mt in masterSubTabs"
+              :key="mt.id"
+              type="button"
+              @click="masterSubTab = mt.id"
+              class="py-2 rounded-lg text-[11px] font-extrabold cursor-pointer border transition-colors"
+              :style="masterSubTab === mt.id
+                ? { background: '#f59e0b', color: '#111827', borderColor: '#f59e0b' }
+                : { background: '#1a2234', color: '#9ca3af', borderColor: 'rgba(255,255,255,0.1)' }"
+            >
+              {{ mt.label }}
+            </button>
+          </div>
+
+          <!-- SUB-TAB: UKURAN -->
+          <div v-if="masterSubTab === 'size'" class="so-card space-y-3">
+            <div class="grid grid-cols-[1fr_1fr_auto] gap-2">
+              <input v-model="newSizeLabel" type="text" placeholder='Ukuran (cth: 10")' class="so-input text-xs" />
+              <input v-model.number="newSizePpb" type="number" min="1" placeholder="Pcs/Bdl" class="so-input text-xs font-mono" />
+              <button type="button" @click="addMasterSize" class="px-3 rounded-lg font-extrabold text-xs text-gray-950 cursor-pointer" style="background: #f59e0b;">➕</button>
+            </div>
+            <div class="divide-y" style="border-color: rgba(255,255,255,0.08);">
+              <div v-for="sz in masterSizes" :key="sz.id" class="py-2 flex items-center justify-between text-xs">
+                <div>
+                  <strong class="text-white font-mono">{{ sz.size_label }}</strong>
+                  <span class="text-amber-400 ml-2 font-mono">{{ sz.pcs_per_bundle }} pcs/bdl</span>
                 </div>
-                <div class="text-gray-200 mt-0.5">{{ p.deskripsi || p.namaMudah || '-' }}</div>
-                <div class="text-[10px] text-gray-500">{{ p.jenis || '-' }}</div>
+                <button type="button" @click="removeMasterSize(sz.id)" class="text-rose-400 hover:text-rose-300 text-xs cursor-pointer px-2 py-1">🗑️</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- SUB-TAB: GRADE -->
+          <div v-else-if="masterSubTab === 'grade'" class="so-card space-y-3">
+            <div class="grid grid-cols-[1fr_1fr_auto] gap-2">
+              <input v-model="newGradeCode" type="text" placeholder="Kode (G-C)" class="so-input text-xs" />
+              <input v-model="newGradeName" type="text" placeholder="Nama (Grade C)" class="so-input text-xs" />
+              <button type="button" @click="addMasterGrade" class="px-3 rounded-lg font-extrabold text-xs text-gray-950 cursor-pointer" style="background: #f59e0b;">➕</button>
+            </div>
+            <div class="divide-y" style="border-color: rgba(255,255,255,0.08);">
+              <div v-for="gr in masterGrades" :key="gr.code" class="py-2 flex items-center justify-between text-xs">
+                <div><strong class="text-amber-400 font-mono">{{ gr.code }}</strong> <span class="text-gray-300 ml-2">{{ gr.name }}</span></div>
+                <button type="button" @click="removeMasterGrade(gr.code)" class="text-rose-400 text-xs cursor-pointer px-2 py-1">🗑️</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- SUB-TAB: CLASS -->
+          <div v-else-if="masterSubTab === 'class'" class="so-card space-y-3">
+            <div class="grid grid-cols-[1fr_1fr_auto] gap-2">
+              <input v-model="newClassCode" type="text" placeholder="Kode (SCH80)" class="so-input text-xs" />
+              <input v-model="newClassName" type="text" placeholder="Nama (SCH 80)" class="so-input text-xs" />
+              <button type="button" @click="addMasterClass" class="px-3 rounded-lg font-extrabold text-xs text-gray-950 cursor-pointer" style="background: #f59e0b;">➕</button>
+            </div>
+            <div class="divide-y" style="border-color: rgba(255,255,255,0.08);">
+              <div v-for="cl in masterClasses" :key="cl.code" class="py-2 flex items-center justify-between text-xs">
+                <div><strong class="text-amber-400 font-mono">{{ cl.code }}</strong> <span class="text-gray-300 ml-2">{{ cl.name }}</span></div>
+                <button type="button" @click="removeMasterClass(cl.code)" class="text-rose-400 text-xs cursor-pointer px-2 py-1">🗑️</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- SUB-TAB: KATEGORI -->
+          <div v-else class="so-card space-y-3">
+            <div class="grid grid-cols-[1fr_1fr_auto] gap-2">
+              <input v-model="newCatCode" type="text" placeholder="Kode (ss)" class="so-input text-xs" />
+              <input v-model="newCatName" type="text" placeholder="Nama (STAINLESS)" class="so-input text-xs" />
+              <button type="button" @click="addMasterCategory" class="px-3 rounded-lg font-extrabold text-xs text-gray-950 cursor-pointer" style="background: #f59e0b;">➕</button>
+            </div>
+            <div class="divide-y" style="border-color: rgba(255,255,255,0.08);">
+              <div v-for="cat in masterCategories" :key="cat.code" class="py-2 flex items-center justify-between text-xs">
+                <div><strong class="text-amber-400 font-mono">{{ cat.code }}</strong> <span class="text-gray-300 ml-2">{{ cat.name }}</span></div>
+                <button type="button" @click="removeMasterCategory(cat.code)" class="text-rose-400 text-xs cursor-pointer px-2 py-1">🗑️</button>
               </div>
             </div>
           </div>
@@ -572,6 +680,35 @@
       </nav>
     </div>
 
+    <!-- MODAL BREAKDOWN DASHBOARD (BUNDLE / PCS / OPNAME PER GUDANG) -->
+    <div
+      v-if="breakdownModal"
+      @click.self="breakdownModal = null"
+      class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-xs"
+    >
+      <div class="w-full max-w-sm rounded-2xl border p-5 space-y-3" style="background: #1e1e2e; border-color: rgba(255,255,255,0.12);">
+        <div class="flex items-center justify-between">
+          <h3 class="font-extrabold text-sm text-amber-400 uppercase">
+            {{ breakdownModal === 'bundle' ? '📦 Rincian Bundle per Gudang' : breakdownModal === 'pcs' ? '🔩 Rincian PCS per Gudang' : '👷 Rincian Opname per Gudang' }}
+          </h3>
+          <button type="button" @click="breakdownModal = null" class="text-gray-400 text-xl cursor-pointer">&times;</button>
+        </div>
+        <div class="space-y-2 text-xs">
+          <div
+            v-for="row in breakdownPerGudang"
+            :key="row.code"
+            class="p-3 rounded-xl border flex items-center justify-between"
+            style="background: rgba(255,255,255,0.03); border-color: rgba(255,255,255,0.08);"
+          >
+            <span class="font-bold text-white">🏭 Gudang {{ row.code }}</span>
+            <span class="font-mono font-extrabold text-amber-400">
+              {{ breakdownModal === 'bundle' ? `${row.bundles.toLocaleString('id-ID')} Bdl` : breakdownModal === 'pcs' ? `${row.pcs.toLocaleString('id-ID')} Pcs` : `${row.count} Opname` }}
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <!-- MODAL RIWAYAT BLOK -->
     <div
       v-if="showHistoryModal"
@@ -618,6 +755,14 @@ import { useWarehouse } from '~/composables/useWarehouse'
 import { useOperator } from '~/composables/useOperator'
 import { useToast } from '~/composables/useToast'
 import { parseSikutaTimestamp } from '~/utils/dateSort'
+import {
+  DEFAULT_PIPE_SIZES,
+  DEFAULT_PIPE_GRADES,
+  DEFAULT_PIPE_CLASSES,
+  DEFAULT_PIPE_CATEGORIES,
+  normalizePipeSizeKey,
+  calcBundleBreakdown
+} from '~/utils/spindoPipeMath'
 
 definePageMeta({
   layout: false
@@ -635,6 +780,94 @@ const showWelcome = ref(true)
 const selectedGudang = ref('A')
 const selectedBlok = ref('A1')
 const showHistoryModal = ref(false)
+const breakdownModal = ref<'bundle' | 'pcs' | 'opname' | null>(null)
+
+// Master Spesifikasi (persisted in localStorage, seeded with official SPINDO defaults)
+const masterSizes = ref([...DEFAULT_PIPE_SIZES])
+const masterGrades = ref([...DEFAULT_PIPE_GRADES])
+const masterClasses = ref([...DEFAULT_PIPE_CLASSES])
+const masterCategories = ref([...DEFAULT_PIPE_CATEGORIES])
+const masterSubTabs = [
+  { id: 'size', label: 'Ukuran' },
+  { id: 'grade', label: 'Grade' },
+  { id: 'class', label: 'Class' },
+  { id: 'category', label: 'Kategori' }
+] as const
+const masterSubTab = ref<'size' | 'grade' | 'class' | 'category'>('size')
+const newSizeLabel = ref('')
+const newSizePpb = ref<number | null>(null)
+const newGradeCode = ref('')
+const newGradeName = ref('')
+const newClassCode = ref('')
+const newClassName = ref('')
+const newCatCode = ref('')
+const newCatName = ref('')
+
+const saveMasterLocal = () => {
+  if (!import.meta.client) return
+  try {
+    localStorage.setItem('spindo_so_master_v1', JSON.stringify({
+      sizes: masterSizes.value,
+      grades: masterGrades.value,
+      classes: masterClasses.value,
+      categories: masterCategories.value
+    }))
+  } catch {}
+}
+
+const addMasterSize = () => {
+  const lbl = newSizeLabel.value.trim()
+  const ppb = Number(newSizePpb.value || 0)
+  if (!lbl || ppb <= 0) return
+  masterSizes.value.push({ id: lbl, size_label: lbl, pcs_per_bundle: ppb })
+  newSizeLabel.value = ''
+  newSizePpb.value = null
+  saveMasterLocal()
+  showSuccess(`Ukuran ${lbl} (${ppb}/bdl) ditambahkan!`)
+}
+const removeMasterSize = (id: string) => {
+  masterSizes.value = masterSizes.value.filter(s => s.id !== id)
+  saveMasterLocal()
+}
+const addMasterGrade = () => {
+  const c = newGradeCode.value.trim()
+  if (!c) return
+  masterGrades.value.push({ code: c, name: newGradeName.value.trim() || c })
+  newGradeCode.value = ''
+  newGradeName.value = ''
+  saveMasterLocal()
+  showSuccess(`Grade ${c} ditambahkan!`)
+}
+const removeMasterGrade = (code: string) => {
+  masterGrades.value = masterGrades.value.filter(g => g.code !== code)
+  saveMasterLocal()
+}
+const addMasterClass = () => {
+  const c = newClassCode.value.trim()
+  if (!c) return
+  masterClasses.value.push({ code: c, name: newClassName.value.trim() || c })
+  newClassCode.value = ''
+  newClassName.value = ''
+  saveMasterLocal()
+  showSuccess(`Class ${c} ditambahkan!`)
+}
+const removeMasterClass = (code: string) => {
+  masterClasses.value = masterClasses.value.filter(cl => cl.code !== code)
+  saveMasterLocal()
+}
+const addMasterCategory = () => {
+  const c = newCatCode.value.trim()
+  if (!c) return
+  masterCategories.value.push({ code: c, name: newCatName.value.trim() || c })
+  newCatCode.value = ''
+  newCatName.value = ''
+  saveMasterLocal()
+  showSuccess(`Kategori ${c} ditambahkan!`)
+}
+const removeMasterCategory = (code: string) => {
+  masterCategories.value = masterCategories.value.filter(cat => cat.code !== code)
+  saveMasterLocal()
+}
 
 const liveClock = ref('--:--:--')
 let clockTimer: ReturnType<typeof setInterval> | null = null
@@ -654,6 +887,15 @@ const todayDateLabel = computed(() => {
 onMounted(() => {
   initStore()
   loadMasterData()
+  if (import.meta.client) {
+    try {
+      const saved = JSON.parse(localStorage.getItem('spindo_so_master_v1') || 'null')
+      if (saved?.sizes?.length) masterSizes.value = saved.sizes
+      if (saved?.grades?.length) masterGrades.value = saved.grades
+      if (saved?.classes?.length) masterClasses.value = saved.classes
+      if (saved?.categories?.length) masterCategories.value = saved.categories
+    } catch {}
+  }
   updateClock()
   clockTimer = setInterval(updateClock, 1000)
   setTimeout(() => { showWelcome.value = false }, 1100)
@@ -695,15 +937,34 @@ const filteredOpnames = computed(() => {
 
 const summary = computed(() => {
   let totalFisikPcs = 0
+  let totalBundles = 0
   for (const op of filteredOpnames.value as any[]) {
-    totalFisikPcs += Number(op.total_opname || 0)
+    const pcs = Number(op.total_opname || 0)
+    totalFisikPcs += pcs
+    const matchedPipe = items.value.find(i => i.sku === op.sku)
+    totalBundles += calcBundleBreakdown(pcs, matchedPipe?.size || matchedPipe?.name || '').bundles
   }
   return {
-    totalBundles: Math.round(totalFisikPcs / 37),
+    totalBundles,
     totalFisikPcs,
     totalOpnames: filteredOpnames.value.length
   }
 })
+
+const breakdownPerGudang = computed(() =>
+  ALL_GUDANGS.map((code) => {
+    const list = (filteredOpnames.value as any[]).filter(o => String(o.gudang || '').toUpperCase() === code)
+    let pcs = 0
+    let bundles = 0
+    for (const o of list) {
+      const q = Number(o.total_opname || 0)
+      pcs += q
+      const matched = items.value.find(i => i.sku === o.sku)
+      bundles += calcBundleBreakdown(q, matched?.size || matched?.name || '').bundles
+    }
+    return { code, pcs, bundles, count: list.length }
+  })
+)
 
 const warehouseCards = computed(() =>
   ALL_GUDANGS.map((code) => {
@@ -736,8 +997,11 @@ const getRowBlocks = (letter: string) => {
 
 // FORM INPUT STATE (EXACT CALCULATOR: Bdl/Baris x Baris Atas + Tambahan Bundle + Pcs Lepas)
 const selectedSku = ref('')
-const pcsPerBundle = ref(1)
-const specSizeLabel = ref('')
+const selectedSizeId = ref(DEFAULT_PIPE_SIZES[6].id) // default 2 1/2" (37/bdl)
+const selectedGrade = ref('G-B')
+const selectedClass = ref('SCH 40')
+const selectedCategory = ref('PIPA HITAM')
+const pcsPerBundle = ref(37)
 const bdlPerRow = ref<number | null>(null)
 const rowCount = ref<number | null>(null)
 const adjustBundles = ref<number | null>(null)
@@ -747,16 +1011,30 @@ const isCountingAi = ref(false)
 const aiPhotoPreview = ref<string | null>(null)
 const aiResultText = ref('')
 
+const onSizeChanged = () => {
+  const found = masterSizes.value.find(s => s.id === selectedSizeId.value)
+  if (found) pcsPerBundle.value = Number(found.pcs_per_bundle || 1)
+}
+
+const syncSizeFromText = (rawText?: string | null) => {
+  const norm = normalizePipeSizeKey(rawText)
+  if (!norm) return
+  const matched = masterSizes.value.find(s => normalizePipeSizeKey(s.size_label) === norm)
+  if (matched) {
+    selectedSizeId.value = matched.id
+    pcsPerBundle.value = Number(matched.pcs_per_bundle || 1)
+  }
+}
+
 const resetCalc = () => {
   selectedSku.value = ''
-  pcsPerBundle.value = 1
-  specSizeLabel.value = ''
   bdlPerRow.value = null
   rowCount.value = null
   adjustBundles.value = null
   loosePcs.value = null
   aiPhotoPreview.value = null
   aiResultText.value = ''
+  onSizeChanged()
 }
 
 const openBlokInput = (blokCode: string) => {
@@ -780,17 +1058,45 @@ const selectedPipeObj = computed(() => blokPipes.value.find(p => p.sku === selec
 
 const pickQuickPipe = (pipe: InventoryItem) => {
   selectedSku.value = pipe.sku
-  specSizeLabel.value = `${pipe.size || ''} ${pipe.pipe_class || ''}`.trim() || pipe.name
-  pcsPerBundle.value = 1
+  syncSizeFromText(pipe.size || pipe.name)
+  const upperName = String(pipe.name || '').toUpperCase()
+  selectedCategory.value = upperName.includes('GALVA') ? 'PIPA GALVANIS' : 'PIPA HITAM'
+  if (pipe.pipe_class) selectedClass.value = pipe.pipe_class
 }
 
 const onSkuManualChange = () => {
   const p = selectedPipeObj.value
   if (p) {
-    specSizeLabel.value = `${p.size || ''} ${p.pipe_class || ''}`.trim() || p.name
+    pickQuickPipe(p)
   } else {
     const mp = masterProducts.value.find(m => m.kodeProduk === selectedSku.value)
-    if (mp) specSizeLabel.value = `${mp.ukuran || ''} ${mp.kelas || ''}`.trim()
+    if (mp) {
+      syncSizeFromText(mp.ukuran || mp.deskripsi)
+      selectedCategory.value = String(mp.jenis || '').toUpperCase().includes('GALVA') ? 'PIPA GALVANIS' : 'PIPA HITAM'
+      if (mp.kelas) selectedClass.value = mp.kelas
+    }
+  }
+}
+
+const editOpnameRow = (row: any) => {
+  selectedSku.value = row.sku
+  onSkuManualChange()
+  const bd = calcBundleBreakdown(Number(row.total_opname || 0), selectedSizeId.value)
+  bdlPerRow.value = bd.bundles > 0 ? bd.bundles : null
+  rowCount.value = bd.bundles > 0 ? 1 : null
+  adjustBundles.value = null
+  loosePcs.value = bd.loosePcs
+  showSuccess(`Data ${row.sku} dimuat ke form untuk diedit.`)
+}
+
+const deleteOpnameRow = async (row: any) => {
+  if (typeof window !== 'undefined' && !window.confirm(`Hapus opname ${row.sku} (${row.total_opname} PC)?`)) return
+  try {
+    await $fetch(`/api/opname/${encodeURIComponent(row.id)}`, { method: 'DELETE' })
+    await initStore(true, true)
+    showSuccess(`Opname ${row.sku} berhasil dihapus!`)
+  } catch (err: any) {
+    showError(err?.data?.statusMessage || 'Gagal menghapus opname.')
   }
 }
 

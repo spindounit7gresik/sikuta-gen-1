@@ -308,10 +308,14 @@
           </button>
         </div>
 
-        <div class="grid grid-cols-3 gap-px border-b" :class="isDark ? 'border-slate-800 bg-slate-800' : 'border-slate-200 bg-slate-200'">
+        <div class="grid grid-cols-4 gap-px border-b" :class="isDark ? 'border-slate-800 bg-slate-800' : 'border-slate-200 bg-slate-200'">
           <div class="p-4" :class="isDark ? 'bg-slate-950' : 'bg-white'">
-            <span class="block text-[9px] font-black uppercase text-slate-500">Jenis Pipa</span>
-            <strong class="mt-1 block font-mono text-lg">{{ selectedBlock.items.length }}</strong>
+            <span class="block text-[9px] font-black uppercase text-slate-500">Bundle</span>
+            <strong class="mt-1 block font-mono text-lg">{{ selectedBlock.totalBundles.toLocaleString('id-ID') }}</strong>
+          </div>
+          <div class="p-4" :class="isDark ? 'bg-slate-950' : 'bg-white'">
+            <span class="block text-[9px] font-black uppercase text-slate-500">Eceran</span>
+            <strong class="mt-1 block font-mono text-lg">{{ selectedBlock.totalLoosePcs.toLocaleString('id-ID') }}</strong>
           </div>
           <div class="p-4" :class="isDark ? 'bg-slate-950' : 'bg-white'">
             <span class="block text-[9px] font-black uppercase text-slate-500">Total Pcs</span>
@@ -326,7 +330,9 @@
         <div class="flex-1 overflow-y-auto p-5 space-y-2.5">
           <div class="mb-2 flex items-center justify-between">
             <h3 class="text-xs font-black uppercase tracking-wide">Pipa tersimpan</h3>
-            <span class="font-mono text-[10px] text-slate-400">{{ selectedBlock.items.length }} RECORDS</span>
+            <span class="font-mono text-[10px] text-slate-400">
+              {{ selectedBlock.items.length }} RECORDS · AREA {{ selectedBlock.utilizedAreaM2 }}/{{ MAX_BLOCK_AREA_M2 }}m² ({{ selectedBlock.occupancyPct }}%)
+            </span>
           </div>
 
           <div v-if="!selectedBlock.items.length" class="rounded-lg border border-dashed px-4 py-12 text-center text-sm text-slate-500" :class="isDark ? 'border-slate-700' : 'border-slate-300'">
@@ -336,23 +342,120 @@
           <article
             v-for="pipe in selectedBlock.items"
             :key="pipe.id"
-            class="rounded-lg border p-3.5 space-y-2.5"
-            :class="isDark ? 'border-slate-800 bg-slate-950/70' : 'border-slate-200 bg-slate-50'"
+            @click="detailPipe = pipe"
+            class="group cursor-pointer rounded-lg border p-3.5 space-y-2 transition-all hover:shadow-md"
+            :class="isDark ? 'border-slate-800 bg-slate-950/70 hover:border-cyan-400/60' : 'border-slate-200 bg-slate-50 hover:border-sky-500 hover:bg-white'"
           >
             <div class="flex items-start justify-between gap-3">
               <div class="min-w-0">
-                <h4 class="text-sm font-bold leading-snug" :class="isDark ? 'text-white' : 'text-slate-900'">{{ pipe.name }}</h4>
+                <h4 class="text-sm font-bold leading-snug group-hover:text-sky-500 transition-colors" :class="isDark ? 'text-white' : 'text-slate-900'">
+                  {{ pipe.name }}
+                </h4>
                 <p class="mt-0.5 font-mono text-xs font-semibold text-sky-500">{{ pipe.sku }}</p>
               </div>
-              <div class="text-right font-mono flex-shrink-0">
-                <div class="text-sm font-black text-emerald-500">{{ Number(pipe.current_stock || 0).toLocaleString('id-ID') }} PC</div>
-                <div class="text-[10px] text-slate-400">{{ (Number(pipe.tonase_kg || 0) / 1000).toFixed(2) }} Ton</div>
+              <div class="flex flex-col items-end gap-1 shrink-0">
+                <span class="font-mono text-[9px] font-black text-emerald-500">PASSED</span>
+                <span class="text-[9px] font-mono text-slate-400 group-hover:text-sky-400">Detail &rarr;</span>
               </div>
             </div>
-            <PipeActionButtons @action="(kind) => openPipeAction(kind, pipe)" />
+
+            <div class="grid grid-cols-2 gap-2 border-t pt-2 font-mono text-[10px]" :class="isDark ? 'border-slate-800 text-slate-400' : 'border-slate-200 text-slate-500'">
+              <span>{{ isPipeDrat(pipe.sku, pipe.name) ? 'DRAT (Threaded)' : 'PLAIN-END' }}</span>
+              <span class="text-right">
+                <template v-if="getPipeBreakdown(pipe).bundles > 0">{{ getPipeBreakdown(pipe).bundles }} Bdl </template>
+                <template v-if="getPipeBreakdown(pipe).bundles > 0 && getPipeBreakdown(pipe).loosePcs > 0">+ </template>
+                <template v-if="getPipeBreakdown(pipe).loosePcs > 0 || getPipeBreakdown(pipe).bundles === 0">{{ getPipeBreakdown(pipe).loosePcs }} Pcs </template>
+                <span class="text-[9px] opacity-70">({{ Number(pipe.current_stock || 0).toLocaleString('id-ID') }} total)</span>
+              </span>
+              <span>{{ pipe.size || '-' }} {{ pipe.pipe_class || '' }}</span>
+              <span class="text-right font-bold" :class="isDark ? 'text-slate-200' : 'text-slate-900'">{{ (Number(pipe.tonase_kg || 0) / 1000).toFixed(2) }} Ton</span>
+            </div>
           </article>
         </div>
       </aside>
+    </div>
+
+    <!-- EXACT DETAIL RINCIAN PIPA MODAL FROM WarehouseBlockPanel.vue -->
+    <div
+      v-if="detailPipe && selectedBlock && activeWarehouse"
+      @click.self="detailPipe = null"
+      class="fixed inset-0 z-[65] flex items-center justify-center p-3 sm:p-6 bg-black/75 backdrop-blur-sm"
+    >
+      <div
+        class="relative w-full max-w-lg rounded-2xl border p-5 sm:p-6 shadow-2xl max-h-[92vh] overflow-y-auto space-y-4"
+        :class="isDark ? 'border-slate-700 bg-slate-900 text-slate-200' : 'border-slate-200 bg-white text-slate-900'"
+      >
+        <div class="flex items-start justify-between gap-3 border-b pb-3" :class="isDark ? 'border-slate-800' : 'border-slate-100'">
+          <div>
+            <span class="inline-block font-mono text-[10px] font-black uppercase tracking-wider text-sky-500">
+              SIKUTA &middot; DETAIL RINCIAN PIPA
+            </span>
+            <h3 class="mt-1 text-base sm:text-lg font-black leading-tight" :class="isDark ? 'text-white' : 'text-slate-900'">
+              {{ detailPipe.name }}
+            </h3>
+          </div>
+          <button
+            type="button"
+            @click="detailPipe = null"
+            class="rounded-lg border p-1.5 text-slate-400 hover:text-white cursor-pointer"
+            :class="isDark ? 'border-slate-700 hover:bg-slate-800' : 'border-slate-200 hover:bg-slate-100'"
+          >
+            ✕
+          </button>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="rounded-md px-2.5 py-1 text-[11px] font-bold font-mono border" :class="String(detailPipe.name || '').toUpperCase().includes('GALVA') ? 'bg-amber-500/15 text-amber-400 border-amber-500/40' : 'bg-slate-500/15 text-slate-300 border-slate-500/40'">
+            {{ String(detailPipe.name || '').toUpperCase().includes('GALVA') ? 'PIPA GALVANIS' : 'PIPA HITAM' }}
+          </span>
+          <span class="rounded-md px-2.5 py-1 text-[11px] font-bold font-mono border" :class="isPipeDrat(detailPipe.sku, detailPipe.name) ? 'bg-indigo-500/15 text-indigo-400 border-indigo-500/40' : 'bg-emerald-500/15 text-emerald-400 border-emerald-500/40'">
+            {{ isPipeDrat(detailPipe.sku, detailPipe.name) ? 'DRAT (Threaded)' : 'PLAIN-END (Tanpa Drat)' }}
+          </span>
+          <span class="rounded-md px-2.5 py-1 text-[11px] font-bold font-mono bg-emerald-500/15 text-emerald-400 border border-emerald-500/40">
+            QC: PASSED
+          </span>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2 text-xs">
+          <div class="rounded-lg border p-2.5" :class="isDark ? 'border-slate-800 bg-slate-950/60' : 'border-slate-200 bg-slate-50'">
+            <span class="block text-[10px] text-slate-400">Kode SAP / Material</span>
+            <div class="mt-0.5 flex items-center justify-between gap-1">
+              <strong class="font-mono text-xs truncate">{{ detailPipe.sku }}</strong>
+              <button type="button" @click="copySku(detailPipe.sku)" class="text-[10px] font-bold text-sky-400 hover:underline cursor-pointer">
+                {{ copiedSku ? 'Tersalin!' : 'Salin' }}
+              </button>
+            </div>
+          </div>
+          <div class="rounded-lg border p-2.5" :class="isDark ? 'border-slate-800 bg-slate-950/60' : 'border-slate-200 bg-slate-50'">
+            <span class="block text-[10px] text-slate-400">Ukuran &amp; Class</span>
+            <strong class="mt-0.5 block font-mono text-xs">{{ detailPipe.size || '-' }} {{ detailPipe.pipe_class || '' }}</strong>
+          </div>
+          <div class="rounded-lg border p-2.5" :class="isDark ? 'border-slate-800 bg-slate-950/60' : 'border-slate-200 bg-slate-50'">
+            <span class="block text-[10px] text-slate-400">Isi Standar per Bundle</span>
+            <strong class="mt-0.5 block font-mono text-xs">{{ getPipeBreakdown(detailPipe).pcsPerBundle || '-' }} Pcs / Bdl</strong>
+          </div>
+          <div class="rounded-lg border p-2.5" :class="isDark ? 'border-slate-800 bg-slate-950/60' : 'border-slate-200 bg-slate-50'">
+            <span class="block text-[10px] text-slate-400">Storage Location (SLOC)</span>
+            <strong class="mt-0.5 block font-mono text-xs text-sky-400">{{ selectedBlock.sloc }} · Blok {{ selectedBlock.code }}</strong>
+          </div>
+          <div class="rounded-lg border p-2.5" :class="isDark ? 'border-slate-800 bg-slate-950/60' : 'border-slate-200 bg-slate-50'">
+            <span class="block text-[10px] text-slate-400">Rincian Fisik</span>
+            <strong class="mt-0.5 block font-mono text-xs">
+              {{ getPipeBreakdown(detailPipe).bundles }} Bdl + {{ getPipeBreakdown(detailPipe).loosePcs }} Pcs Eceran
+            </strong>
+          </div>
+          <div class="rounded-lg border p-2.5" :class="isDark ? 'border-slate-800 bg-slate-950/60' : 'border-slate-200 bg-slate-50'">
+            <span class="block text-[10px] text-slate-400">Total Batang &amp; Berat</span>
+            <strong class="mt-0.5 block font-mono text-xs">
+              {{ Number(detailPipe.current_stock || 0).toLocaleString('id-ID') }} Pcs · {{ (Number(detailPipe.tonase_kg || 0) / 1000).toFixed(2) }} Ton
+            </strong>
+          </div>
+        </div>
+
+        <div class="pt-2 border-t" :class="isDark ? 'border-slate-800' : 'border-slate-200'">
+          <PipeActionButtons @action="(kind) => openPipeAction(kind, detailPipe!)" />
+        </div>
+      </div>
     </div>
 
     <!-- MODAL KONDISI GUDANG -->
@@ -414,6 +517,7 @@ import { useWarehouse } from '~/composables/useWarehouse'
 import { useTheme } from '~/composables/useTheme'
 import { useToast } from '~/composables/useToast'
 import type { PipeModalKind } from '~/components/PipeActionDrawers.vue'
+import { MAX_BLOCK_AREA_M2, calcBundleBreakdown, calcUtilizedAreaM2, isPipeDrat } from '~/utils/spindoPipeMath'
 
 definePageMeta({
   layout: false
@@ -424,9 +528,12 @@ interface BlueprintBlock {
   sloc: string
   gudang: string
   items: InventoryItem[]
+  totalBundles: number
+  totalLoosePcs: number
   totalPcs: number
   totalTon: number
   maxPcs: number
+  utilizedAreaM2: number
   occupancyPct: number
 }
 
@@ -453,9 +560,21 @@ const searchQuery = ref('')
 const activeWarehouseCode = ref<string | null>(null)
 const hoveredWarehouse = ref<string | null>(null)
 const selectedBlockSloc = ref<string | null>(null)
+const detailPipe = ref<InventoryItem | null>(null)
+const copiedSku = ref(false)
 const showReportModal = ref(false)
 const isExporting = ref(false)
 const isRefreshing = ref(false)
+
+const getPipeBreakdown = (pipe: InventoryItem) =>
+  calcBundleBreakdown(Number(pipe.current_stock || 0), pipe.size || pipe.name)
+
+const copySku = (sku: string) => {
+  navigator.clipboard?.writeText(sku).then(() => {
+    copiedSku.value = true
+    setTimeout(() => { copiedSku.value = false }, 1800)
+  })
+}
 
 const activePipeAction = ref<PipeModalKind>(null)
 const actionItem = ref<InventoryItem | null>(null)
@@ -513,13 +632,27 @@ const blueprintWarehouses = computed<BlueprintWarehouse[]>(() => {
     name: WAREHOUSE_NAMES[g] || `Gudang ${g}`,
     blocks: ALL_BLOKS.map((b) => {
       const list = byKey.get(`${g}:${b}`) || []
+      let totalBundles = 0
+      let totalLoosePcs = 0
+      for (const x of list) {
+        const bd = calcBundleBreakdown(Number(x.current_stock || 0), x.size || x.name)
+        totalBundles += bd.bundles
+        totalLoosePcs += bd.loosePcs
+      }
       const totalPcs = list.reduce((s, x) => s + Number(x.current_stock || 0), 0)
       const totalTon = list.reduce((s, x) => s + Number(x.tonase_kg || 0), 0) / 1000
       const maxPcs = list.reduce((s, x) => s + Number(x.max_stock_pc || 0), 0)
-      const occupancyPct = maxPcs > 0
-        ? Math.min(100, Math.round((totalPcs / maxPcs) * 100))
-        : list.length > 0 ? Math.min(100, Math.max(20, Math.round((totalTon / 50) * 100))) : 0
-      return { code: b, sloc: computeNewSloc(g, b), gudang: g, items: list, totalPcs, totalTon, maxPcs, occupancyPct }
+      // Exact geometric occupancy calculation from WmsService.php (area_m2 / 21.44 m2)
+      const utilizedAreaM2 = calcUtilizedAreaM2(list)
+      let occupancyPct = 0
+      if (utilizedAreaM2 > 0) {
+        occupancyPct = Math.min(110, Math.round((utilizedAreaM2 / MAX_BLOCK_AREA_M2) * 100))
+      } else if (maxPcs > 0) {
+        occupancyPct = Math.min(100, Math.round((totalPcs / maxPcs) * 100))
+      } else if (list.length > 0) {
+        occupancyPct = Math.min(100, Math.round((totalTon / 50) * 100))
+      }
+      return { code: b, sloc: computeNewSloc(g, b), gudang: g, items: list, totalBundles, totalLoosePcs, totalPcs, totalTon, maxPcs, utilizedAreaM2, occupancyPct }
     })
   }))
 })
