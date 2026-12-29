@@ -1,6 +1,6 @@
 <template>
   <div class="min-h-screen flex flex-col" :style="{ backgroundColor: 'var(--color-surface-primary)' }">
-    <!-- STANDALONE TOPBAR (TANPA SIDEBAR SIKUTA) -->
+    <!-- STANDALONE NAVBAR (WMS SC-U7 MAPPING 2D — TANPA SIDEBAR SIKUTA) -->
     <div
       class="px-4 sm:px-6 py-3 border-b flex flex-wrap items-center justify-between gap-3 flex-shrink-0"
       :style="{ backgroundColor: 'var(--color-header-bg)', borderColor: 'var(--color-header-border)' }"
@@ -16,7 +16,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-2">
             <h2 class="text-sm sm:text-base font-bold truncate" :style="{ color: 'var(--color-text-primary)' }">
-              Denah Layout 2D Gudang (SC-U7)
+              WMS SC-U7 • Denah Layout 2D Gudang
             </h2>
             <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
               Live Neon
@@ -30,11 +30,11 @@
 
       <div class="flex items-center gap-2 flex-wrap">
         <!-- SEARCH PIPA / BLOK -->
-        <div class="relative w-52 sm:w-64">
+        <div class="relative w-44 sm:w-56">
           <input
             v-model="searchQuery"
             type="text"
-            placeholder="Cari pipa, kode, atau blok..."
+            placeholder="Cari pipa, kode, blok..."
             class="w-full px-3 py-1.5 pr-7 rounded-lg border text-xs outline-none"
             :style="{
               backgroundColor: 'var(--color-surface-elevated)',
@@ -53,32 +53,99 @@
           </button>
         </div>
 
-        <!-- QUICK WAREHOUSE TABS -->
-        <div class="flex items-center gap-1 p-1 rounded-lg border" :style="{ backgroundColor: 'var(--color-surface-secondary)', borderColor: 'var(--color-border-primary)' }">
-          <button
-            type="button"
-            @click="closeWarehouse"
-            class="px-2.5 py-1 rounded-md text-[11px] font-bold cursor-pointer transition-colors"
-            :style="!activeWarehouse
-              ? { backgroundColor: '#E53935', color: '#ffffff' }
-              : { color: 'var(--color-text-secondary)' }"
-          >
-            Semua
-          </button>
-          <button
-            v-for="wh in blueprintWarehouses"
-            :key="wh.code"
-            type="button"
-            @click="openWarehouse(wh)"
-            class="px-2.5 py-1 rounded-md text-[11px] font-bold cursor-pointer transition-colors"
-            :style="activeWarehouse?.code === wh.code
-              ? { backgroundColor: '#E53935', color: '#ffffff' }
-              : { color: 'var(--color-text-secondary)' }"
-          >
-            GD {{ wh.code }}
-          </button>
-        </div>
+        <!-- ACTION TOOLS: REPORT, PRINT LABEL, EXPORT EXCEL, THEME -->
+        <button
+          type="button"
+          @click="showReportModal = true"
+          class="px-2.5 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer hover:bg-black/5 transition-colors"
+          :style="{ borderColor: 'var(--color-border-primary)', color: 'var(--color-text-primary)' }"
+          title="Kondisi Total Gudang & Top 5 Material"
+        >
+          📊 Kondisi
+        </button>
+
+        <button
+          v-if="activeWarehouse"
+          type="button"
+          @click="printIdentitasBlok(activeWarehouse)"
+          class="px-2.5 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer hover:bg-black/5 transition-colors"
+          :style="{ borderColor: 'var(--color-border-primary)', color: 'var(--color-text-primary)' }"
+          title="Cetak Label Identitas Blok (A3..L1)"
+        >
+          🖨️ Cetak Label
+        </button>
+
+        <button
+          v-if="activeWarehouse"
+          type="button"
+          :disabled="isExporting"
+          @click="exportExcel(activeWarehouse.code)"
+          class="px-2.5 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/10 transition-colors disabled:opacity-50"
+          style="border-color: rgba(16,185,129,0.4);"
+        >
+          📥 Excel GD {{ activeWarehouse.code }}
+        </button>
+
+        <button
+          type="button"
+          :disabled="isExporting"
+          @click="exportExcel('ALL')"
+          class="px-2.5 py-1.5 rounded-lg text-xs font-bold text-white cursor-pointer hover:opacity-90 transition-opacity disabled:opacity-50"
+          style="background-color: #059669;"
+        >
+          {{ isExporting ? 'Export...' : '📊 Excel Semua' }}
+        </button>
+
+        <button
+          type="button"
+          @click="toggleTheme"
+          class="px-2.5 py-1.5 rounded-lg border text-xs cursor-pointer hover:bg-black/5"
+          :style="{ borderColor: 'var(--color-border-primary)', color: 'var(--color-text-secondary)' }"
+          :title="isDark ? 'Mode Terang' : 'Mode Gelap'"
+        >
+          {{ isDark ? '☀️' : '🌙' }}
+        </button>
       </div>
+    </div>
+
+    <!-- WAREHOUSE TABS BAR -->
+    <div
+      class="px-4 sm:px-6 py-2 border-b flex items-center justify-between gap-3 flex-wrap"
+      :style="{ backgroundColor: 'var(--color-surface-secondary)', borderColor: 'var(--color-border-secondary)' }"
+    >
+      <div class="flex items-center gap-1.5">
+        <button
+          type="button"
+          @click="closeWarehouse"
+          class="px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors"
+          :style="!activeWarehouse
+            ? { backgroundColor: '#E53935', color: '#ffffff' }
+            : { color: 'var(--color-text-secondary)' }"
+        >
+          Semua Gudang (100m×100m)
+        </button>
+        <button
+          v-for="wh in blueprintWarehouses"
+          :key="wh.code"
+          type="button"
+          @click="openWarehouse(wh)"
+          class="px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors"
+          :style="activeWarehouse?.code === wh.code
+            ? { backgroundColor: '#E53935', color: '#ffffff' }
+            : { color: 'var(--color-text-secondary)' }"
+        >
+          GD {{ wh.code }}
+        </button>
+      </div>
+
+      <button
+        type="button"
+        @click="initStore(true, true)"
+        class="text-xs font-semibold px-2.5 py-1 rounded-lg border cursor-pointer hover:bg-black/5"
+        :style="{ borderColor: 'var(--color-border-primary)', color: 'var(--color-text-secondary)' }"
+      >
+        ↻ Refresh Data
+      </button>
     </div>
 
     <!-- MAIN SCROLLABLE BODY -->
@@ -164,19 +231,15 @@
                 GUDANG {{ warehouse.code }}
               </text>
               <rect :x="masterHotspot(index).x + 12" :y="masterHotspot(index).y + 28" width="876" height="198" :fill="isDark ? '#0b2230' : '#ffffff'" :stroke="isDark ? 'rgba(165,243,252,0.35)' : '#cbd5e1'" stroke-width="1" />
-              <!-- Red rack frames -->
               <rect :x="masterHotspot(index).x + 20" :y="masterHotspot(index).y + 36" width="397" height="36" rx="1" fill="none" stroke="rgba(229,57,53,0.5)" stroke-width="1.5" />
               <rect :x="masterHotspot(index).x + 20" :y="masterHotspot(index).y + 124" width="397" height="72" rx="1" fill="none" stroke="rgba(229,57,53,0.5)" stroke-width="1.5" />
               <rect :x="masterHotspot(index).x + 505" :y="masterHotspot(index).y + 36" width="367" height="36" rx="1" fill="none" stroke="rgba(229,57,53,0.5)" stroke-width="1.5" />
               <rect :x="masterHotspot(index).x + 505" :y="masterHotspot(index).y + 124" width="367" height="72" rx="1" fill="none" stroke="rgba(229,57,53,0.5)" stroke-width="1.5" />
-              <!-- Main aisle -->
               <rect :x="masterHotspot(index).x + 20" :y="masterHotspot(index).y + 86" width="860" height="32" rx="2" :fill="isDark ? 'rgba(251,191,36,0.12)' : 'rgba(251,191,36,0.18)'" stroke="rgba(245,158,11,0.7)" />
               <text :x="masterHotspot(index).x + 450" :y="masterHotspot(index).y + 106" text-anchor="middle" :fill="isDark ? '#fde68a' : '#b45309'" font-size="8" font-family="monospace" font-weight="700">JALUR UTAMA — GUDANG {{ warehouse.code }}</text>
-              <!-- Access aisle -->
               <rect :x="masterHotspot(index).x + 440" :y="masterHotspot(index).y + 34" width="52" height="182" :fill="isDark ? 'rgba(251,191,36,0.1)' : 'rgba(251,191,36,0.2)'" stroke="rgba(245,158,11,0.6)" stroke-width="1.5" />
               <text :x="masterHotspot(index).x + 466" :y="masterHotspot(index).y + 128" text-anchor="middle" :transform="`rotate(-90 ${masterHotspot(index).x + 466} ${masterHotspot(index).y + 128})`" :fill="isDark ? '#fde68a' : '#b45309'" font-size="7" font-family="monospace" font-weight="700">AKSES</text>
 
-              <!-- 36 Blocks -->
               <g v-for="block in warehouse.blocks" :key="block.sloc">
                 <rect
                   :x="masterBlockBox(index, block).x"
@@ -236,19 +299,15 @@
             </text>
 
             <rect x="78" y="140" width="1044" height="500" :fill="isDark ? '#0b2230' : '#ffffff'" :stroke="isDark ? 'rgba(103,232,249,0.75)' : '#0284c7'" stroke-width="2.5" />
-            <!-- Jalur Utama -->
             <rect x="88" y="280" width="1024" height="54" rx="2" :fill="isDark ? 'rgba(251,191,36,0.12)' : 'rgba(251,191,36,0.18)'" stroke="rgba(245,158,11,0.8)" stroke-width="2" />
             <text x="600" y="313" text-anchor="middle" :fill="isDark ? '#fde68a' : '#b45309'" font-size="12" font-family="monospace" font-weight="700">JALUR UTAMA (OVERHEAD CRANE 7.0 m)</text>
-            <!-- Akses -->
             <rect x="716" y="170" width="68" height="351" :fill="isDark ? 'rgba(251,191,36,0.1)' : 'rgba(251,191,36,0.2)'" stroke="rgba(245,158,11,0.65)" stroke-width="1.5" />
             <text x="754" y="490" text-anchor="middle" transform="rotate(-90 754 490)" :fill="isDark ? '#fde68a' : '#b45309'" font-size="9" font-family="monospace" font-weight="700">AKSES</text>
-            <!-- Rack Outlines -->
             <rect x="96" y="179" width="588" height="53" fill="none" stroke="rgba(229,57,53,0.5)" stroke-width="1.5" />
             <rect x="96" y="344" width="588" height="178" fill="none" stroke="rgba(229,57,53,0.5)" stroke-width="1.5" />
             <rect x="822" y="179" width="262" height="53" fill="none" stroke="rgba(229,57,53,0.5)" stroke-width="1.5" />
             <rect x="822" y="344" width="262" height="178" fill="none" stroke="rgba(229,57,53,0.5)" stroke-width="1.5" />
 
-            <!-- 36 Interactive Blocks -->
             <g
               v-for="block in activeWarehouse.blocks"
               :key="block.sloc"
@@ -300,7 +359,6 @@
               >
                 {{ block.items.length }}
               </text>
-              <!-- Occupancy Progress Bar -->
               <rect
                 :x="detailBlockBox(block).x + 6"
                 :y="detailBlockBox(block).y + 40"
@@ -337,6 +395,67 @@
           <span class="inline-flex items-center gap-1.5"><i class="w-3 h-3 rounded-xs border border-slate-400 bg-slate-200/40"></i>Kosong</span>
           <span class="inline-flex items-center gap-1.5"><i class="w-3 h-3 rounded-xs border border-amber-500 bg-amber-500/25"></i>Akses / Match Cari</span>
           <span class="inline-flex items-center gap-1.5"><i class="w-3 h-3 rounded-xs border border-red-500 bg-red-500/25"></i>Penuh (&ge;90%)</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL KONDISI TOTAL GUDANG & TOP 5 MATERIAL -->
+    <div
+      v-if="showReportModal"
+      @click.self="showReportModal = false"
+      class="fixed inset-0 z-[95] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
+    >
+      <div
+        class="w-full max-w-2xl rounded-2xl border shadow-2xl overflow-hidden flex flex-col max-h-[85vh]"
+        :style="{ backgroundColor: 'var(--color-surface-elevated)', borderColor: 'var(--color-border-primary)' }"
+      >
+        <div class="px-5 py-4 border-b flex items-center justify-between" :style="{ borderColor: 'var(--color-border-primary)' }">
+          <div>
+            <h3 class="text-sm font-bold" :style="{ color: 'var(--color-text-primary)' }">📊 Kondisi Total Gudang SC-U7</h3>
+            <p class="text-[11px]" :style="{ color: 'var(--color-text-tertiary)' }">Ringkasan real-time seluruh Gudang A–D dari Neon Cloud</p>
+          </div>
+          <button type="button" @click="showReportModal = false" class="w-8 h-8 rounded-lg hover:bg-black/10 cursor-pointer" :style="{ color: 'var(--color-text-secondary)' }">✕</button>
+        </div>
+
+        <div class="p-5 overflow-y-auto space-y-4 text-xs">
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            <div v-for="wh in blueprintWarehouses" :key="wh.code" class="p-3 rounded-xl border" :style="{ backgroundColor: 'var(--color-surface-secondary)', borderColor: 'var(--color-border-primary)' }">
+              <div class="font-bold" :style="{ color: 'var(--color-text-primary)' }">Gudang {{ wh.code }}</div>
+              <div class="font-mono text-sm font-extrabold text-emerald-500 mt-1">
+                {{ wh.blocks.reduce((s, b) => s + b.totalPcs, 0).toLocaleString('id-ID') }} PC
+              </div>
+              <div class="text-[10px] font-mono" :style="{ color: 'var(--color-text-tertiary)' }">
+                {{ wh.blocks.filter(b => b.items.length > 0).length }}/36 blok • {{ wh.blocks.reduce((s, b) => s + b.totalTon, 0).toFixed(1) }} Ton
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <div class="text-[11px] font-bold uppercase tracking-wider mb-2" :style="{ color: 'var(--color-text-tertiary)' }">Top 5 Material (Stok Terbanyak)</div>
+            <div class="border rounded-xl overflow-hidden" :style="{ borderColor: 'var(--color-border-primary)' }">
+              <table class="w-full text-xs">
+                <thead>
+                  <tr :style="{ backgroundColor: 'var(--color-surface-secondary)', color: 'var(--color-text-tertiary)' }">
+                    <th class="px-3 py-2 text-left">#</th>
+                    <th class="px-3 py-2 text-left">Material</th>
+                    <th class="px-3 py-2 text-right">Total PC</th>
+                    <th class="px-3 py-2 text-right">Ton</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="(mat, idx) in topMaterials" :key="mat.sku" class="border-t" :style="{ borderColor: 'var(--color-border-secondary)' }">
+                    <td class="px-3 py-2 font-mono">{{ idx + 1 }}</td>
+                    <td class="px-3 py-2">
+                      <div class="font-semibold" :style="{ color: 'var(--color-text-primary)' }">{{ mat.name }}</div>
+                      <div class="text-[10px] font-mono" :style="{ color: 'var(--color-text-tertiary)' }">{{ mat.sku }}</div>
+                    </td>
+                    <td class="px-3 py-2 text-right font-mono font-bold text-emerald-500">{{ mat.pcs.toLocaleString('id-ID') }}</td>
+                    <td class="px-3 py-2 text-right font-mono text-sky-500">{{ mat.ton.toFixed(2) }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -412,9 +531,7 @@
               </div>
             </div>
 
-            <PipeActionButtons
-              @action="(kind) => openPipeAction(kind, pipe)"
-            />
+            <PipeActionButtons @action="(kind) => openPipeAction(kind, pipe)" />
           </div>
         </div>
       </div>
@@ -471,14 +588,16 @@ const WAREHOUSE_NAMES: Record<string, string> = {
 }
 
 const { items, transactions, initStore } = useWarehouse()
-const { themeMode } = useTheme()
-const { showSuccess } = useToast()
+const { themeMode, toggleTheme } = useTheme()
+const { showSuccess, showError } = useToast()
 const isDark = computed(() => themeMode.value === 'dark')
 
 const searchQuery = ref('')
 const activeWarehouseCode = ref<string | null>(null)
 const hoveredWarehouse = ref<string | null>(null)
 const selectedBlockSloc = ref<string | null>(null)
+const showReportModal = ref(false)
+const isExporting = ref(false)
 
 const activePipeAction = ref<PipeModalKind>(null)
 const actionItem = ref<InventoryItem | null>(null)
@@ -593,6 +712,125 @@ const summaryMetrics = computed(() => {
   }
   return { totalBlocks, filledBlocks, totalItems, totalPcs, totalTon }
 })
+
+const topMaterials = computed(() => {
+  const bySku = new Map<string, { sku: string; name: string; pcs: number; ton: number }>()
+  for (const it of items.value) {
+    const pcs = Number(it.current_stock || 0)
+    if (pcs <= 0) continue
+    const prev = bySku.get(it.sku)
+    if (prev) {
+      prev.pcs += pcs
+      prev.ton += Number(it.tonase_kg || 0) / 1000
+    } else {
+      bySku.set(it.sku, { sku: it.sku, name: it.name || it.sku, pcs, ton: Number(it.tonase_kg || 0) / 1000 })
+    }
+  }
+  return Array.from(bySku.values()).sort((a, b) => b.pcs - a.pcs).slice(0, 5)
+})
+
+// Cetak Label Identitas Blok (persis format identitas-blok.blade.php: header #e47867, A3..L1, page-break di I)
+const printIdentitasBlok = (wh: BlueprintWarehouse) => {
+  const letters = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L']
+  const byCode = new Map(wh.blocks.map(b => [b.code, b]))
+
+  let tablesHtml = '<table><tbody>'
+  for (const letter of letters) {
+    if (letter === 'I') {
+      tablesHtml += '</tbody></table><div class="page-break"></div><table><tbody>'
+    }
+    const cols = [`${letter}3`, `${letter}2`, `${letter}1`]
+    tablesHtml += '<tr>' + cols.map(c => `<th class="block-header">${c}</th>`).join('') + '</tr>'
+    tablesHtml += '<tr>' + cols.map((c) => {
+      const blk = byCode.get(c)
+      const listHtml = (blk?.items || [])
+        .map(p => `<div style="margin-bottom:3px;"><strong>${p.name}</strong><br/><span>${p.current_stock} PC</span></div>`)
+        .join('')
+      return `<td class="block-content">${listHtml || '-'}</td>`
+    }).join('') + '</tr>'
+  }
+  tablesHtml += '</tbody></table>'
+
+  const win = window.open('', '_blank', 'width=800,height=900')
+  if (!win) {
+    showError('Popup diblokir browser. Izinkan popup untuk mencetak label.')
+    return
+  }
+  const today = new Date().toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' })
+  win.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Identitas Pipa Per Blok - ${wh.name}</title><style>
+    body{font-family:Arial,sans-serif;margin:20px;font-size:11px}
+    table{width:100%;max-width:420px;margin:0 auto;border-collapse:collapse;table-layout:fixed}
+    th,td{border:2px solid #000;text-align:center;padding:4px;vertical-align:middle;word-wrap:break-word;font-size:10px}
+    .block-header{background:#e47867!important;color:#000;font-weight:bold;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    .block-content{height:82px;background:#fff!important}
+    .warehouse-label{margin:0 0 8px;font-size:12px;font-weight:bold;text-align:center}
+    .footer-date{max-width:420px;margin:12px auto 0;text-align:right;font-size:10px;color:#555}
+    .page-break{break-before:page}
+    @media print{@page{size:A4 portrait;margin:1cm}body{margin:0}}
+  </style></head><body onload="window.print()">
+    <div class="warehouse-label">${wh.name} — PT SPINDO UNIT 7 GRESIK</div>
+    ${tablesHtml}
+    <div class="footer-date">Dicetak: ${today}</div>
+  </body></html>`)
+  win.document.close()
+}
+
+// Export Excel (.xlsx) menggunakan ExcelJS (1 Gudang atau Semua 4 Gudang multi-sheet)
+const exportExcel = async (scope: string) => {
+  isExporting.value = true
+  try {
+    const ExcelJS = await import('exceljs')
+    const wb = new ExcelJS.Workbook()
+    const targetWhs = scope === 'ALL'
+      ? blueprintWarehouses.value
+      : blueprintWarehouses.value.filter(w => w.code === scope)
+
+    for (const wh of targetWhs) {
+      const ws = wb.addWorksheet(`Gudang ${wh.code}`)
+      ws.columns = [
+        { header: 'SLOC', key: 'sloc', width: 10 },
+        { header: 'Blok', key: 'blok', width: 8 },
+        { header: 'Kode Material', key: 'sku', width: 22 },
+        { header: 'Nama Pipa', key: 'name', width: 38 },
+        { header: 'Stok (PC)', key: 'pcs', width: 12 },
+        { header: 'Tonase (KG)', key: 'kg', width: 14 }
+      ]
+      ws.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } }
+      ws.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE53935' } }
+
+      for (const blk of wh.blocks) {
+        if (blk.items.length === 0) {
+          ws.addRow({ sloc: blk.sloc, blok: blk.code, sku: '-', name: '(Kosong)', pcs: 0, kg: 0 })
+        } else {
+          for (const p of blk.items) {
+            ws.addRow({
+              sloc: blk.sloc,
+              blok: blk.code,
+              sku: p.sku,
+              name: p.name,
+              pcs: Number(p.current_stock || 0),
+              kg: Number(p.tonase_kg || 0)
+            })
+          }
+        }
+      }
+    }
+
+    const buf = await wb.xlsx.writeBuffer()
+    const blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `Denah-2D-WMS-${scope}-${new Date().toISOString().slice(0, 10)}.xlsx`
+    a.click()
+    URL.revokeObjectURL(url)
+    showSuccess(`File Excel Denah 2D (${scope === 'ALL' ? 'Semua Gudang' : `Gudang ${scope}`}) berhasil diunduh!`)
+  } catch (err: any) {
+    showError(err?.message || 'Gagal export Excel.')
+  } finally {
+    isExporting.value = false
+  }
+}
 
 const isBlockSearchMatch = (block: BlueprintBlock) => {
   const q = searchQuery.value.trim().toLowerCase()
