@@ -53,7 +53,7 @@
 
         <!-- 2. DENAH LAYOUT 2D GUDANG (WMS SC-U7) -->
         <NuxtLink
-          to="/denah-2d"
+          to="/mapping-2d"
           class="group border rounded-2xl p-5 surface-card shadow-2xs space-y-3.5 transition-all hover:border-sky-500/70 hover:shadow-md flex flex-col justify-between"
           :style="{ borderColor: 'var(--color-border-primary)' }"
         >
@@ -83,7 +83,7 @@
 
         <!-- 3. SPINDO STOCK OPNAME FISIK & AI COUNTER -->
         <NuxtLink
-          to="/stock-opname-fisik"
+          to="/stock-opname-app"
           class="group border rounded-2xl p-5 surface-card shadow-2xs space-y-3.5 transition-all hover:border-emerald-500/70 hover:shadow-md flex flex-col justify-between"
           :style="{ borderColor: 'var(--color-border-primary)' }"
         >

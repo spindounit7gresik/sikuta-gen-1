@@ -1,6 +1,6 @@
 <template>
-  <div class="flex-1 flex flex-col min-h-0" :style="{ backgroundColor: 'var(--color-surface-primary)' }">
-    <!-- SUB-HEADER -->
+  <div class="min-h-screen flex flex-col" :style="{ backgroundColor: 'var(--color-surface-primary)' }">
+    <!-- STANDALONE TOPBAR (TANPA SIDEBAR SIKUTA) -->
     <div
       class="px-4 sm:px-6 py-3 border-b flex flex-wrap items-center justify-between gap-3 flex-shrink-0"
       :style="{ backgroundColor: 'var(--color-header-bg)', borderColor: 'var(--color-header-border)' }"
@@ -11,7 +11,7 @@
           class="px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition-colors hover:bg-black/5 flex-shrink-0"
           :style="{ borderColor: 'var(--color-border-primary)', color: 'var(--color-text-secondary)' }"
         >
-          ← App Gallery
+          ← Kembali ke SIKUTA
         </NuxtLink>
         <div class="min-w-0">
           <div class="flex items-center gap-2">
@@ -321,6 +321,10 @@ import { useWarehouse } from '~/composables/useWarehouse'
 import { useOperator } from '~/composables/useOperator'
 import { useToast } from '~/composables/useToast'
 import { parseSikutaTimestamp } from '~/utils/dateSort'
+
+definePageMeta({
+  layout: false
+})
 
 const { items, opnames, initStore } = useWarehouse()
 const { activeOperator, isGuest } = useOperator()
