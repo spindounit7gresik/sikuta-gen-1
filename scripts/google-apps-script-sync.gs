@@ -236,13 +236,17 @@ function enqueueDeferredDownstream_(actionType, triggerRow, kodeMaterial, gudang
 function runDeferredDownstream() {
   const props = PropertiesService.getScriptProperties();
   const raw = props.getProperty('SIKUTA_DOWNSTREAM_QUEUE');
-  if (!raw) return;
+  if (!raw) {
+    Logger.log('ℹ️ Antrean Kartu Stok kosong (tidak ada transaksi tertunda).');
+    return;
+  }
   props.deleteProperty('SIKUTA_DOWNSTREAM_QUEUE');
 
   let jobs = [];
   try { jobs = JSON.parse(raw); } catch (_) { return; }
   if (!Array.isArray(jobs) || jobs.length === 0) return;
 
+  Logger.log('▶ Memproses ' + jobs.length + ' antrean Kartu Stok / Opname...');
   const txSs = SpreadsheetApp.openById(CONFIG.TX_SPREADSHEET_ID);
   const seenKey = {};
   for (let i = 0; i < jobs.length; i++) {
@@ -255,11 +259,33 @@ function runDeferredDownstream() {
     if (seenKey[dedupKey]) continue;
     seenKey[dedupKey] = true;
     try {
-      syncAllDownstream_(txSs, j.actionType, j.triggerRow, j.kodeMaterial, j.gudang, j.blok, j.nomorDokumen);
+      const res = syncAllDownstream_(txSs, j.actionType, j.triggerRow, j.kodeMaterial, j.gudang, j.blok, j.nomorDokumen);
+      Logger.log('✅ Selesai [' + dedupKey + ']: ' + JSON.stringify(res));
     } catch (err) {
-      Logger.log('runDeferredDownstream item error: ' + err);
+      Logger.log('❌ runDeferredDownstream item error [' + dedupKey + ']: ' + err);
     }
   }
+}
+
+/**
+ * Helper manual 1-klik: langsung sinkronkan Kartu Stok & Opname untuk baris paling bawah di Rekap Muatan.
+ */
+function sinkronKartuStokTerakhir() {
+  const txSs = SpreadsheetApp.openById(CONFIG.TX_SPREADSHEET_ID);
+  const sheet = txSs.getSheetByName(CONFIG.SHEET_REKAP_MUATAN);
+  const lastRow = findNextEmptyRowByColA_(sheet) - 1;
+  if (lastRow < 2) {
+    Logger.log('Rekap Muatan kosong.');
+    return;
+  }
+  const row = sheet.getRange(lastRow, 1, 1, 20).getValues()[0];
+  const sku = String(row[7] || '').trim();
+  const gd = String(row[8] || '').trim().toUpperCase();
+  const blok = String(row[9] || '').trim().toUpperCase();
+  const dok = String(row[19] || '').trim();
+  Logger.log('▶ Sinkron baris ' + lastRow + ': ' + sku + ' | GD ' + gd + ' Blok ' + blok);
+  const res = syncAllDownstream_(txSs, 'MANUAL', lastRow, sku, gd, blok, dok);
+  Logger.log('✅ Hasil: ' + JSON.stringify(res));
 }
 
 /**
