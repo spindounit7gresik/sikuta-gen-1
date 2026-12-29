@@ -774,7 +774,7 @@ const printIdentitasBlok = (wh: BlueprintWarehouse) => {
     table{width:100%;max-width:420px;margin:0 auto;border-collapse:collapse;table-layout:fixed}
     th,td{border:2px solid #000;text-align:center;padding:4px;vertical-align:middle;word-wrap:break-word;font-size:10px}
     .block-header{background:#e47867!important;color:#000;font-weight:bold;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-    .block-content{height:85px;background:#fff!important;font-weight:600}
+    .block-content{height:85px;background:#fff!important;font-weight:400}
     .warehouse-label{margin:0 0 8px;font-size:12px;font-weight:bold;text-align:center}
     .footer-date{max-width:420px;margin:12px auto 0;text-align:right;font-size:10px;font-weight:bold;color:#555}
     .page-break{break-before:page}
@@ -887,7 +887,7 @@ const exportExcel = async (scope: string) => {
 
             const cCell = contentRow.getCell(colNum)
             cCell.value = formatBlockIdentityText(blk)
-            cCell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FF000000' } }
+            cCell.font = { name: 'Calibri', size: 10, bold: false, color: { argb: 'FF000000' } }
             cCell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true }
             cCell.border = {
               top: thinBlack,
