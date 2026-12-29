@@ -141,8 +141,37 @@
             </span>
           </div>
 
-          <!-- LIST ITEMS -->
-          <div class="flex-1 overflow-y-auto p-3.5 space-y-2.5 text-xs">
+          <!-- CURRENT MONTH STOCK SUMMARY STRIP -->
+          <div
+            class="px-4 py-2.5 border-b flex items-center justify-between gap-3 flex-shrink-0"
+            :style="{
+              backgroundColor: 'var(--color-surface-elevated)',
+              borderColor: 'var(--color-border-secondary)'
+            }"
+          >
+            <div class="min-w-0">
+              <div class="text-[10px] font-semibold uppercase tracking-wider" :style="{ color: 'var(--color-text-tertiary)' }">
+                Stok Bulan Ini ({{ currentMonthSummary.label }})
+              </div>
+              <div class="text-[11px] mt-0.5 flex items-center gap-2 flex-wrap" :style="{ color: 'var(--color-text-secondary)' }">
+                <span class="text-emerald-600 dark:text-emerald-400 font-semibold">+{{ currentMonthSummary.masuk.toLocaleString('id-ID') }}</span>
+                <span>•</span>
+                <span class="text-rose-600 dark:text-rose-400 font-semibold">-{{ currentMonthSummary.keluar.toLocaleString('id-ID') }}</span>
+                <span class="text-[10px]" :style="{ color: 'var(--color-text-tertiary)' }">({{ currentMonthSummary.count }} trx bulan ini)</span>
+              </div>
+            </div>
+            <div class="text-right flex-shrink-0">
+              <div class="text-sm sm:text-base font-extrabold font-mono tabular-nums" :style="{ color: 'var(--color-text-primary)' }">
+                {{ currentMonthSummary.totalStock.toLocaleString('id-ID') }} {{ item.unit || 'PC' }}
+              </div>
+              <div class="text-[10px]" :style="{ color: 'var(--color-text-tertiary)' }">
+                Total Stok Saat Ini
+              </div>
+            </div>
+          </div>
+
+          <!-- LIST ITEMS (GROUPED BY MONTH WITH MONTHLY TOTAL FOOTER) -->
+          <div class="flex-1 overflow-y-auto p-3.5 space-y-4 text-xs">
             <div
               v-if="isLoadingFull && displayedHistory.length === 0"
               class="border rounded-xl p-10 text-center space-y-2"
@@ -153,7 +182,7 @@
             </div>
 
             <div
-              v-else-if="displayedHistory.length === 0"
+              v-else-if="groupedMonthlyHistory.length === 0"
               class="border rounded-xl p-10 text-center"
               :style="{ borderColor: 'var(--color-border-primary)', color: 'var(--color-text-tertiary)' }"
             >
@@ -161,70 +190,105 @@
             </div>
 
             <div
-              v-for="trx in displayedHistory"
-              :key="trx.id"
-              @click="selectTransaction(trx)"
-              class="p-3.5 rounded-xl border space-y-2 cursor-pointer transition-all"
-              :style="selectedTrx?.id === trx.id
-                ? {
-                    borderColor: '#E53935',
-                    backgroundColor: 'var(--color-accent-light)',
-                    boxShadow: '0 0 0 1px rgba(229,57,53,0.35)'
-                  }
-                : {
-                    borderColor: 'var(--color-border-primary)',
-                    backgroundColor: 'var(--color-surface-secondary)'
-                  }"
+              v-for="group in groupedMonthlyHistory"
+              :key="group.key"
+              class="space-y-2.5"
             >
-              <div class="flex items-start justify-between gap-2">
-                <div class="min-w-0">
-                  <div class="text-xs font-semibold truncate" :style="{ color: 'var(--color-text-primary)' }">
-                    {{ trx.notes || '-' }}
+              <!-- TRANSACTION CARDS IN THIS MONTH -->
+              <div
+                v-for="trx in group.items"
+                :key="trx.id"
+                @click="selectTransaction(trx)"
+                class="p-3.5 rounded-xl border space-y-2 cursor-pointer transition-all"
+                :style="selectedTrx?.id === trx.id
+                  ? {
+                      borderColor: '#E53935',
+                      backgroundColor: 'var(--color-accent-light)',
+                      boxShadow: '0 0 0 1px rgba(229,57,53,0.35)'
+                    }
+                  : {
+                      borderColor: 'var(--color-border-primary)',
+                      backgroundColor: 'var(--color-surface-secondary)'
+                    }"
+              >
+                <div class="flex items-start justify-between gap-2">
+                  <div class="min-w-0">
+                    <div class="text-xs font-semibold truncate" :style="{ color: 'var(--color-text-primary)' }">
+                      {{ trx.notes || '-' }}
+                    </div>
+                    <div class="text-[11px] font-mono mt-0.5" :style="{ color: 'var(--color-text-tertiary)' }">
+                      {{ formatDate(trx.transaction_date || trx.created_at) }}
+                    </div>
                   </div>
-                  <div class="text-[11px] font-mono mt-0.5" :style="{ color: 'var(--color-text-tertiary)' }">
-                    {{ formatDate(trx.transaction_date || trx.created_at) }}
-                  </div>
+                  <StockDeltaBadge
+                    :type="trx.transaction_type"
+                    :value="getQty(trx)"
+                    :unit="item.unit"
+                    class="flex-shrink-0"
+                  />
                 </div>
-                <StockDeltaBadge
-                  :type="trx.transaction_type"
-                  :value="getQty(trx)"
-                  :unit="item.unit"
-                  class="flex-shrink-0"
-                />
+
+                <div class="flex items-center justify-between gap-2 pt-2 border-t text-[11px]" :style="{ borderColor: 'var(--color-border-secondary)' }">
+                  <div class="flex items-center gap-1.5 min-w-0 flex-wrap">
+                    <span class="truncate" :style="{ color: 'var(--color-text-tertiary)' }">
+                      {{ trx.created_by || '-' }}
+                    </span>
+                    <span
+                      v-if="trx.verifikasi_kasie"
+                      class="px-1.5 py-0.5 rounded text-[10px] font-semibold"
+                      :class="trx.verifikasi_kasie === 'SESUAI' ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300' : 'bg-rose-500/15 text-rose-600 dark:text-rose-300'"
+                    >
+                      Kasie: {{ trx.verifikasi_kasie }}
+                    </span>
+                    <span
+                      v-if="trx.verifikasi_kadep"
+                      class="px-1.5 py-0.5 rounded text-[10px] font-semibold"
+                      :class="trx.verifikasi_kadep === 'SESUAI' ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300' : 'bg-rose-500/15 text-rose-600 dark:text-rose-300'"
+                    >
+                      Kadep: {{ trx.verifikasi_kadep }}
+                    </span>
+                  </div>
+
+                  <button
+                    type="button"
+                    @click.stop="openEditFromRow(trx)"
+                    class="p-1 rounded-md hover:bg-black/10 transition-colors cursor-pointer flex-shrink-0"
+                    :style="{ color: 'var(--color-text-secondary)' }"
+                    title="Edit Full Transaksi"
+                  >
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                    </svg>
+                  </button>
+                </div>
               </div>
 
-              <div class="flex items-center justify-between gap-2 pt-2 border-t text-[11px]" :style="{ borderColor: 'var(--color-border-secondary)' }">
-                <div class="flex items-center gap-1.5 min-w-0 flex-wrap">
-                  <span class="truncate" :style="{ color: 'var(--color-text-tertiary)' }">
-                    {{ trx.created_by || '-' }}
-                  </span>
-                  <span
-                    v-if="trx.verifikasi_kasie"
-                    class="px-1.5 py-0.5 rounded text-[10px] font-semibold"
-                    :class="trx.verifikasi_kasie === 'SESUAI' ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300' : 'bg-rose-500/15 text-rose-600 dark:text-rose-300'"
-                  >
-                    Kasie: {{ trx.verifikasi_kasie }}
-                  </span>
-                  <span
-                    v-if="trx.verifikasi_kadep"
-                    class="px-1.5 py-0.5 rounded text-[10px] font-semibold"
-                    :class="trx.verifikasi_kadep === 'SESUAI' ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300' : 'bg-rose-500/15 text-rose-600 dark:text-rose-300'"
-                  >
-                    Kadep: {{ trx.verifikasi_kadep }}
-                  </span>
+              <!-- MONTHLY TOTAL STOCK SUMMARY FOOTER -->
+              <div
+                class="px-3.5 py-2.5 rounded-xl border flex items-center justify-between gap-3"
+                style="background: linear-gradient(135deg, rgba(229,57,53,0.08) 0%, rgba(15,23,42,0.04) 100%); border-color: rgba(229,57,53,0.32);"
+              >
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5 font-bold text-xs" :style="{ color: 'var(--color-text-primary)' }">
+                    <span>📅</span>
+                    <span>Total Bulan {{ group.label }}</span>
+                  </div>
+                  <div class="text-[11px] mt-0.5 flex items-center gap-1.5 flex-wrap" :style="{ color: 'var(--color-text-tertiary)' }">
+                    <span>{{ group.totalTrxCount }} trx</span>
+                    <span>•</span>
+                    <span class="text-emerald-600 dark:text-emerald-400 font-semibold">Masuk +{{ group.masuk.toLocaleString('id-ID') }}</span>
+                    <span>•</span>
+                    <span class="text-rose-600 dark:text-rose-400 font-semibold">Keluar -{{ group.keluar.toLocaleString('id-ID') }}</span>
+                  </div>
                 </div>
-
-                <button
-                  type="button"
-                  @click.stop="openEditFromRow(trx)"
-                  class="p-1 rounded-md hover:bg-black/10 transition-colors cursor-pointer flex-shrink-0"
-                  :style="{ color: 'var(--color-text-secondary)' }"
-                  title="Edit Full Transaksi"
-                >
-                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                  </svg>
-                </button>
+                <div class="text-right flex-shrink-0">
+                  <div class="text-sm font-extrabold font-mono tabular-nums" style="color: #E53935;">
+                    {{ group.endingStock.toLocaleString('id-ID') }} {{ item.unit || 'PC' }}
+                  </div>
+                  <div class="text-[10px] font-medium" :style="{ color: 'var(--color-text-tertiary)' }">
+                    Stok Akhir {{ group.shortLabel }}
+                  </div>
+                </div>
               </div>
             </div>
           </div>
@@ -1059,6 +1123,137 @@ const getKeluarVal = (trx: StockTransaction) => {
   if (trx.keluar !== undefined && trx.keluar !== null) return Number(trx.keluar)
   return trx.transaction_type === 'OUT' ? getQty(trx) : 0
 }
+
+const MONTH_NAMES_ID = [
+  'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+  'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
+]
+const MONTH_SHORT_ID = [
+  'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
+  'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'
+]
+
+const getMonthMeta = (trx: StockTransaction) => {
+  const ts = parseSikutaTimestamp(trx.transaction_date) || parseSikutaTimestamp(trx.created_at)
+  if (!ts) {
+    return { key: 'unknown', label: 'Tanpa Tanggal', shortLabel: '-' }
+  }
+  const d = new Date(ts)
+  const y = d.getFullYear()
+  const m = d.getMonth()
+  return {
+    key: `${y}-${String(m + 1).padStart(2, '0')}`,
+    label: `${MONTH_NAMES_ID[m]} ${y}`,
+    shortLabel: `${MONTH_SHORT_ID[m]} ${y}`
+  }
+}
+
+// Hitung stok akhir tiap bulan secara kronologis dari transaksi paling awal -> terbaru
+const monthlyStatsMap = computed(() => {
+  const asc = [...mergedHistory.value].sort((a, b) => {
+    const ta = parseSikutaTimestamp(a.transaction_date) || parseSikutaTimestamp(a.created_at)
+    const tb = parseSikutaTimestamp(b.transaction_date) || parseSikutaTimestamp(b.created_at)
+    if (ta !== tb) return ta - tb
+    return String(a.id || '').localeCompare(String(b.id || ''))
+  })
+
+  const map = new Map<string, {
+    key: string
+    label: string
+    shortLabel: string
+    masuk: number
+    keluar: number
+    count: number
+    endingStock: number
+  }>()
+
+  let runningStock = 0
+  for (const t of asc) {
+    const meta = getMonthMeta(t)
+    const masuk = getMasukVal(t)
+    const keluar = getKeluarVal(t)
+    runningStock += masuk - keluar
+
+    const existing = map.get(meta.key)
+    if (existing) {
+      existing.masuk += masuk
+      existing.keluar += keluar
+      existing.count += 1
+      existing.endingStock = runningStock
+    } else {
+      map.set(meta.key, {
+        key: meta.key,
+        label: meta.label,
+        shortLabel: meta.shortLabel,
+        masuk,
+        keluar,
+        count: 1,
+        endingStock: runningStock
+      })
+    }
+  }
+  return map
+})
+
+const currentMonthSummary = computed(() => {
+  const now = new Date()
+  const key = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
+  const label = `${MONTH_NAMES_ID[now.getMonth()]} ${now.getFullYear()}`
+  const stat = monthlyStatsMap.value.get(key)
+
+  // Ambil total stok saat ini (dari akumulasi kronologis terbaru, fallback ke item.current_stock)
+  let latestStock = Number(props.item?.current_stock || 0)
+  const keysAsc = Array.from(monthlyStatsMap.value.keys()).sort()
+  if (keysAsc.length > 0) {
+    const lastEntry = monthlyStatsMap.value.get(keysAsc[keysAsc.length - 1])
+    if (lastEntry) latestStock = lastEntry.endingStock
+  }
+
+  return {
+    label,
+    masuk: stat?.masuk || 0,
+    keluar: stat?.keluar || 0,
+    count: stat?.count || 0,
+    totalStock: stat ? stat.endingStock : latestStock
+  }
+})
+
+const groupedMonthlyHistory = computed(() => {
+  const groups: Array<{
+    key: string
+    label: string
+    shortLabel: string
+    items: StockTransaction[]
+    masuk: number
+    keluar: number
+    totalTrxCount: number
+    endingStock: number
+  }> = []
+  const byKey = new Map<string, typeof groups[number]>()
+
+  for (const trx of displayedHistory.value) {
+    const meta = getMonthMeta(trx)
+    let grp = byKey.get(meta.key)
+    if (!grp) {
+      const stat = monthlyStatsMap.value.get(meta.key)
+      grp = {
+        key: meta.key,
+        label: meta.label,
+        shortLabel: meta.shortLabel,
+        items: [],
+        masuk: stat?.masuk || 0,
+        keluar: stat?.keluar || 0,
+        totalTrxCount: stat?.count || 0,
+        endingStock: stat?.endingStock ?? Number(props.item?.current_stock || 0)
+      }
+      byKey.set(meta.key, grp)
+      groups.push(grp)
+    }
+    grp.items.push(trx)
+  }
+
+  return groups
+})
 
 const formatDate = (val?: string) => {
   return formatSikutaDateTime(val, true)
