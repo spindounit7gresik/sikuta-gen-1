@@ -307,24 +307,27 @@
               ➕ Spesifikasi Pipa
             </div>
 
-            <!-- PILIH CEPAT (TERSEDIA DI BLOK INI) -->
-            <div v-if="blokPipes.length > 0" class="mb-3 pb-2.5 border-b border-dashed" style="border-color: rgba(255,255,255,0.12);">
+            <!-- PILIH CEPAT (TERSEDIA DI BLOK INI — RAPI DI ANDROID & DESKTOP) -->
+            <div class="mb-3 pb-2.5 border-b border-dashed" style="border-color: rgba(255,255,255,0.12);">
               <div class="text-[10px] font-bold text-gray-400 uppercase mb-2">
                 ⚡ Pilih Cepat (Tersedia di blok ini):
               </div>
-              <div class="flex gap-2 overflow-x-auto pb-1">
+              <div v-if="quickSelectOptions.length > 0" class="flex flex-wrap gap-1.5">
                 <button
-                  v-for="p in blokPipes"
-                  :key="p.id"
+                  v-for="opt in quickSelectOptions"
+                  :key="opt.key"
                   type="button"
-                  @click="pickQuickPipe(p)"
-                  class="flex-shrink-0 px-3 py-1.5 rounded-full text-[11px] font-extrabold cursor-pointer transition-all"
-                  :style="selectedSku === p.sku
+                  @click="applyQuickOption(opt)"
+                  class="px-2.5 py-1.5 rounded-full text-[11px] font-extrabold cursor-pointer transition-all active:scale-95"
+                  :style="selectedQuickKey === opt.key
                     ? { background: '#f59e0b', color: '#111827', border: '1px solid #f59e0b' }
                     : { background: 'rgba(245,158,11,0.15)', color: '#f59e0b', border: '1px solid rgba(245,158,11,0.4)' }"
                 >
-                  {{ p.size || p.sku }} {{ p.pipe_class || '' }} ({{ p.current_stock }} PC)
+                  {{ opt.label }}
                 </button>
+              </div>
+              <div v-else class="text-[11px] text-gray-500">
+                {{ items.length === 0 ? 'Memuat daftar pipa di blok ini...' : 'Belum ada data pipa tersimpan di blok ini — pilih manual di bawah.' }}
               </div>
             </div>
 
@@ -1053,16 +1056,108 @@ const extraMasterProducts = computed(() => {
 })
 
 const selectedPipeObj = computed(() => blokPipes.value.find(p => p.sku === selectedSku.value) || null)
+const selectedQuickKey = ref('')
+
+// Normalisasi Class (MEDIUM -> MED, SCH-40 -> SCH 40, LGH -> L, BSA -> BSA) agar selalu cocok dengan dropdown Class!
+const resolveClassOption = (rawClass?: string | null, fallbackName?: string | null): string => {
+  const combined = `${rawClass || ''} ${fallbackName || ''}`.toUpperCase()
+  if (/SCH[\s-]*40/.test(combined)) return masterClasses.value.find(c => /SCH[\s-]*40/i.test(c.name) || c.code === 'SCH40')?.name || 'SCH 40'
+  if (/\b(MEDIUM|MED)\b/.test(combined)) return masterClasses.value.find(c => /\b(MED|MEDIUM)\b/i.test(c.name) || c.code === 'MED')?.name || 'MED'
+  if (/\b(LGH|LIGHT|TIPIS)\b/.test(combined)) return masterClasses.value.find(c => c.code === 'L' || c.name === 'L')?.name || 'L'
+  if (/\bBSA\b/.test(combined)) return masterClasses.value.find(c => c.code === 'BSA' || c.name === 'BSA')?.name || 'BSA'
+  if (/\bM\b/.test(String(rawClass || '').toUpperCase())) return masterClasses.value.find(c => c.code === 'M' || c.name === 'M')?.name || 'M'
+  const direct = masterClasses.value.find(c => c.name.toUpperCase() === String(rawClass || '').trim().toUpperCase())
+  return direct ? direct.name : ''
+}
+
+const resolveGradeOption = (rawText?: string | null): string => {
+  const t = String(rawText || '').toUpperCase()
+  if (/\b(GRADE\s*A|G-A)\b/.test(t)) return 'G-A'
+  return 'G-B'
+}
+
+const resolveCategoryOption = (rawText?: string | null): string => {
+  const t = String(rawText || '').toUpperCase()
+  if (t.includes('GALVA')) return masterCategories.value.find(c => c.name.toUpperCase().includes('GALVA'))?.name || 'PIPA GALVANIS'
+  if (t.includes('KOTAK') || t.includes('HOLLOW')) return masterCategories.value.find(c => c.name.toUpperCase().includes('KOTAK'))?.name || 'PIPA KOTAK / HOLLOW'
+  return masterCategories.value.find(c => c.name.toUpperCase().includes('HITAM'))?.name || 'PIPA HITAM'
+}
+
+interface QuickSpecOption {
+  key: string
+  label: string
+  sku: string
+  sizeText: string
+  grade: string
+  pipeClass: string
+  category: string
+}
+
+const quickSelectOptions = computed<QuickSpecOption[]>(() => {
+  const opts: QuickSpecOption[] = []
+  const seen = new Set<string>()
+
+  // 1. Dari riwayat opname blok ini (persis existingSpecs di Laravel)
+  for (const h of blokHistoryOpnames.value) {
+    const key = `hist:${h.size_label}:${h.grade_code}:${h.class_name}:${h.category_name}`
+    if (seen.has(key)) continue
+    seen.add(key)
+    opts.push({
+      key,
+      label: `${h.size_label} ${h.grade_code}${h.class_name ? ` / ${h.class_name}` : ''}`,
+      sku: h.sku || '',
+      sizeText: h.size_label,
+      grade: h.grade_code || 'G-B',
+      pipeClass: h.class_name || '',
+      category: h.category_name || 'PIPA HITAM'
+    })
+  }
+
+  // 2. Dari daftar pipa di blok ini (urutkan yang punya stok > 0 dulu)
+  const sortedPipes = [...blokPipes.value].sort((a, b) => Number(b.current_stock || 0) - Number(a.current_stock || 0))
+  for (const p of sortedPipes.slice(0, 12)) {
+    const normSize = normalizePipeSizeKey(p.size || p.name)
+    const sizeLabel = normSize ? `${normSize.replace(/-/g, ' ')}"` : (p.size || p.sku)
+    const cls = resolveClassOption(p.pipe_class, p.name)
+    const grd = resolveGradeOption(p.name)
+    const cat = resolveCategoryOption(p.name)
+    const key = `pipe:${p.sku}`
+    if (seen.has(key)) continue
+    seen.add(key)
+    opts.push({
+      key,
+      label: `${sizeLabel}${cls ? ` ${cls}` : ''} (${Number(p.current_stock || 0)} PC)`,
+      sku: p.sku,
+      sizeText: sizeLabel,
+      grade: grd,
+      pipeClass: cls,
+      category: cat
+    })
+  }
+
+  return opts
+})
+
+const applyQuickOption = (opt: QuickSpecOption) => {
+  selectedQuickKey.value = opt.key
+  selectedSku.value = opt.sku
+  syncSizeFromText(opt.sizeText)
+  selectedGrade.value = opt.grade
+  selectedClass.value = opt.pipeClass
+  selectedCategory.value = opt.category
+}
 
 const pickQuickPipe = (pipe: InventoryItem) => {
+  selectedQuickKey.value = `pipe:${pipe.sku}`
   selectedSku.value = pipe.sku
   syncSizeFromText(pipe.size || pipe.name)
-  const upperName = String(pipe.name || '').toUpperCase()
-  selectedCategory.value = upperName.includes('GALVA') ? 'PIPA GALVANIS' : 'PIPA HITAM'
-  if (pipe.pipe_class) selectedClass.value = pipe.pipe_class
+  selectedGrade.value = resolveGradeOption(pipe.name)
+  selectedClass.value = resolveClassOption(pipe.pipe_class, pipe.name)
+  selectedCategory.value = resolveCategoryOption(pipe.name)
 }
 
 const onSkuManualChange = () => {
+  selectedQuickKey.value = selectedSku.value ? `pipe:${selectedSku.value}` : ''
   const p = selectedPipeObj.value
   if (p) {
     pickQuickPipe(p)
@@ -1070,8 +1165,9 @@ const onSkuManualChange = () => {
     const mp = masterProducts.value.find(m => m.kodeProduk === selectedSku.value)
     if (mp) {
       syncSizeFromText(mp.ukuran || mp.deskripsi)
-      selectedCategory.value = String(mp.jenis || '').toUpperCase().includes('GALVA') ? 'PIPA GALVANIS' : 'PIPA HITAM'
-      if (mp.kelas) selectedClass.value = mp.kelas
+      selectedGrade.value = resolveGradeOption(`${mp.jenis} ${mp.deskripsi}`)
+      selectedClass.value = resolveClassOption(mp.kelas, mp.deskripsi)
+      selectedCategory.value = resolveCategoryOption(`${mp.jenis} ${mp.deskripsi}`)
     }
   }
 }
