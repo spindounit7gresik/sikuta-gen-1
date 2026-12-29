@@ -258,7 +258,9 @@
               >
                 <div class="flex items-center justify-between gap-2 mb-1.5">
                   <div class="text-xs font-bold text-white truncate">
-                    {{ item.sku }} <span class="text-amber-400 font-normal">· 👷 {{ item.operator || '-' }}</span>
+                    {{ item.size_label }} <span class="text-amber-400">{{ item.grade_code }}</span>
+                    <span v-if="item.class_name" class="text-gray-400 font-normal"> / {{ item.class_name }}</span>
+                    <div class="text-[10px] text-gray-400 font-normal">{{ item.category_name }} · 👷 {{ item.petugas_name || '-' }}</div>
                   </div>
                   <div v-if="!isGuest" class="flex items-center gap-1.5 flex-shrink-0">
                     <button
@@ -283,18 +285,16 @@
                 </div>
                 <div class="grid grid-cols-3 gap-1.5 text-center">
                   <div class="p-1.5 rounded-md" style="background: rgba(245,158,11,0.1);">
-                    <div class="text-sm font-extrabold font-mono text-amber-400">{{ Number(item.total_stok || 0).toLocaleString('id-ID') }}</div>
-                    <div class="text-[9px] text-gray-400 font-bold">SISTEM</div>
+                    <div class="text-sm font-extrabold font-mono text-amber-400">{{ Number(item.total_bundles || 0).toLocaleString('id-ID') }}</div>
+                    <div class="text-[9px] text-gray-400 font-bold">BUNDLE</div>
                   </div>
                   <div class="p-1.5 rounded-md" style="background: rgba(255,255,255,0.05);">
-                    <div class="text-sm font-extrabold font-mono text-white">{{ Number(item.total_opname || 0).toLocaleString('id-ID') }}</div>
-                    <div class="text-[9px] text-gray-400 font-bold">FISIK PCS</div>
+                    <div class="text-sm font-extrabold font-mono text-white">{{ Number(item.total_pcs || 0).toLocaleString('id-ID') }}</div>
+                    <div class="text-[9px] text-gray-400 font-bold">PCS</div>
                   </div>
                   <div class="p-1.5 rounded-md" style="background: rgba(255,255,255,0.03);">
-                    <div class="text-sm font-extrabold font-mono" :class="Number(item.selisih || 0) === 0 ? 'text-emerald-400' : 'text-rose-400'">
-                      {{ Number(item.selisih || 0) >= 0 ? '+' : '' }}{{ Number(item.selisih || 0) }}
-                    </div>
-                    <div class="text-[9px] text-gray-400 font-bold">SELISIH</div>
+                    <div class="text-[11px] font-bold font-mono text-gray-300 pt-1">{{ item.input_date || '-' }}</div>
+                    <div class="text-[9px] text-gray-400 font-bold">TANGGAL</div>
                   </div>
                 </div>
               </div>
@@ -483,21 +483,21 @@
             </div>
           </div>
 
-          <!-- 3 TOMBOL AKSI (EXACT LAYOUT) -->
+          <!-- 3 TOMBOL AKSI (EXACT LAYOUT — BISA SIMPAN LANGSUNG TANPA WAJIB SKU SIKUTA) -->
           <div class="space-y-2 pb-4">
             <button
               type="button"
-              :disabled="isGuest || isSaving || !selectedSku"
+              :disabled="isGuest || isSaving || grandTotalPcs <= 0"
               @click="submitOpname('add_more')"
               class="so-btn w-full disabled:opacity-50"
               style="background: #1f2937; color: #f59e0b; border: 1px solid rgba(245,158,11,0.45);"
             >
-              ➕ Simpan &amp; Tambah Pipa Lain
+              {{ editingEntryId ? '💾 Update & Tambah Pipa Lain' : '➕ Simpan & Tambah Pipa Lain' }}
             </button>
             <div class="grid grid-cols-2 gap-2">
               <button
                 type="button"
-                :disabled="isGuest || isSaving || !selectedSku"
+                :disabled="isGuest || isSaving || grandTotalPcs <= 0"
                 @click="submitOpname('save')"
                 class="so-btn text-white disabled:opacity-50"
                 style="background: #16a34a;"
@@ -506,7 +506,7 @@
               </button>
               <button
                 type="button"
-                :disabled="isGuest || isSaving || !selectedSku"
+                :disabled="isGuest || isSaving || grandTotalPcs <= 0"
                 @click="submitOpname('next')"
                 class="so-btn text-gray-950 disabled:opacity-50"
                 style="background: #f59e0b;"
@@ -770,10 +770,36 @@ definePageMeta({
 
 const ROW_LETTERS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L']
 
-const { items, opnames, initStore } = useWarehouse()
+const { items, initStore } = useWarehouse()
 const { masterProducts, loadMasterData } = useMasterData()
 const { activeOperator, isGuest } = useOperator()
 const { showSuccess, showError } = useToast()
+
+// Isolated Neon database records from `stock_opname_app.*`
+const ownEntries = ref<any[]>([])
+const editingEntryId = ref<number | null>(null)
+
+const loadOwnOpnameDb = async () => {
+  try {
+    const res = await $fetch<{
+      ok: boolean
+      entries: any[]
+      sizes: any[]
+      grades: any[]
+      classes: any[]
+      categories: any[]
+    }>('/api/opname-app/state')
+    if (res?.ok) {
+      ownEntries.value = res.entries || []
+      if (res.sizes?.length) masterSizes.value = res.sizes
+      if (res.grades?.length) masterGrades.value = res.grades
+      if (res.classes?.length) masterClasses.value = res.classes
+      if (res.categories?.length) masterCategories.value = res.categories
+    }
+  } catch (err: any) {
+    showError(err?.data?.statusMessage || 'Gagal memuat database Stock Opname.')
+  }
+}
 
 const viewMode = ref<'home' | 'warehouse' | 'input' | 'master' | 'report'>('home')
 const showWelcome = ref(true)
@@ -803,70 +829,58 @@ const newClassName = ref('')
 const newCatCode = ref('')
 const newCatName = ref('')
 
-const saveMasterLocal = () => {
-  if (!import.meta.client) return
-  try {
-    localStorage.setItem('spindo_so_master_v1', JSON.stringify({
-      sizes: masterSizes.value,
-      grades: masterGrades.value,
-      classes: masterClasses.value,
-      categories: masterCategories.value
-    }))
-  } catch {}
-}
-
-const addMasterSize = () => {
+const addMasterSize = async () => {
   const lbl = newSizeLabel.value.trim()
   const ppb = Number(newSizePpb.value || 0)
   if (!lbl || ppb <= 0) return
-  masterSizes.value.push({ id: lbl, size_label: lbl, pcs_per_bundle: ppb })
+  await $fetch('/api/opname-app/master', { method: 'POST', body: { kind: 'size', op: 'add', size_label: lbl, pcs_per_bundle: ppb } })
   newSizeLabel.value = ''
   newSizePpb.value = null
-  saveMasterLocal()
-  showSuccess(`Ukuran ${lbl} (${ppb}/bdl) ditambahkan!`)
+  await loadOwnOpnameDb()
+  showSuccess(`Ukuran ${lbl} (${ppb}/bdl) disimpan ke database Stock Opname!`)
 }
-const removeMasterSize = (id: string) => {
-  masterSizes.value = masterSizes.value.filter(s => s.id !== id)
-  saveMasterLocal()
+const removeMasterSize = async (id: string) => {
+  await $fetch('/api/opname-app/master', { method: 'POST', body: { kind: 'size', op: 'delete', id } })
+  await loadOwnOpnameDb()
 }
-const addMasterGrade = () => {
+const addMasterGrade = async () => {
   const c = newGradeCode.value.trim()
   if (!c) return
-  masterGrades.value.push({ code: c, name: newGradeName.value.trim() || c })
+  await $fetch('/api/opname-app/master', { method: 'POST', body: { kind: 'grade', op: 'add', code: c, name: newGradeName.value.trim() || c } })
   newGradeCode.value = ''
   newGradeName.value = ''
-  saveMasterLocal()
-  showSuccess(`Grade ${c} ditambahkan!`)
+  await loadOwnOpnameDb()
+  showSuccess(`Grade ${c} disimpan!`)
 }
-const removeMasterGrade = (code: string) => {
-  masterGrades.value = masterGrades.value.filter(g => g.code !== code)
-  saveMasterLocal()
+const removeMasterGrade = async (code: string) => {
+  await $fetch('/api/opname-app/master', { method: 'POST', body: { kind: 'grade', op: 'delete', code } })
+  await loadOwnOpnameDb()
 }
-const addMasterClass = () => {
+const addMasterClass = async () => {
   const c = newClassCode.value.trim()
   if (!c) return
-  masterClasses.value.push({ code: c, name: newClassName.value.trim() || c })
+  await $fetch('/api/opname-app/master', { method: 'POST', body: { kind: 'class', op: 'add', code: c, name: newClassName.value.trim() || c } })
   newClassCode.value = ''
   newClassName.value = ''
-  saveMasterLocal()
-  showSuccess(`Class ${c} ditambahkan!`)
+  await loadOwnOpnameDb()
+  showSuccess(`Class ${c} disimpan!`)
 }
-const removeMasterClass = (code: string) => {
-  masterClasses.value = masterClasses.value.filter(cl => cl.code !== code)
-  saveMasterLocal()
+const removeMasterClass = async (code: string) => {
+  await $fetch('/api/opname-app/master', { method: 'POST', body: { kind: 'class', op: 'delete', code } })
+  await loadOwnOpnameDb()
 }
-const addMasterCategory = () => {
+const addMasterCategory = async () => {
   const c = newCatCode.value.trim()
   if (!c) return
-  masterCategories.value.push({ code: c, name: newCatName.value.trim() || c })
+  await $fetch('/api/opname-app/master', { method: 'POST', body: { kind: 'category', op: 'add', code: c, name: newCatName.value.trim() || c } })
   newCatCode.value = ''
   newCatName.value = ''
-  saveMasterLocal()
-  showSuccess(`Kategori ${c} ditambahkan!`)
+  await loadOwnOpnameDb()
+  showSuccess(`Kategori ${c} disimpan!`)
 }
-const removeMasterCategory = (code: string) => {
-  masterCategories.value = masterCategories.value.filter(cat => cat.code !== code)
-  saveMasterLocal()
+const removeMasterCategory = async (code: string) => {
+  await $fetch('/api/opname-app/master', { method: 'POST', body: { kind: 'category', op: 'delete', code } })
+  await loadOwnOpnameDb()
 }
 
 const liveClock = ref('--:--:--')
@@ -885,17 +899,9 @@ const todayDateLabel = computed(() => {
 })
 
 onMounted(() => {
+  loadOwnOpnameDb()
   initStore()
   loadMasterData()
-  if (import.meta.client) {
-    try {
-      const saved = JSON.parse(localStorage.getItem('spindo_so_master_v1') || 'null')
-      if (saved?.sizes?.length) masterSizes.value = saved.sizes
-      if (saved?.grades?.length) masterGrades.value = saved.grades
-      if (saved?.classes?.length) masterClasses.value = saved.classes
-      if (saved?.categories?.length) masterCategories.value = saved.categories
-    } catch {}
-  }
   updateClock()
   clockTimer = setInterval(updateClock, 1000)
   setTimeout(() => { showWelcome.value = false }, 1100)
@@ -919,30 +925,27 @@ const periodLabel = computed(() => ({
 
 const filteredOpnames = computed(() => {
   const now = new Date()
-  const yest = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1)
-  return (opnames.value || []).filter((op: any) => {
+  const pad = (n: number) => String(n).padStart(2, '0')
+  const todayIso = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
+  const y = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1)
+  const yestIso = `${y.getFullYear()}-${pad(y.getMonth() + 1)}-${pad(y.getDate())}`
+  const monthPrefix = `${now.getFullYear()}-${pad(now.getMonth() + 1)}`
+
+  return ownEntries.value.filter((op: any) => {
     if (periodFilter.value === 'all') return true
-    const ts = parseSikutaTimestamp(op.tanggal_opname)
-    if (!ts) return false
-    const d = new Date(ts)
-    if (periodFilter.value === 'today') {
-      return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate()
-    }
-    if (periodFilter.value === 'yesterday') {
-      return d.getFullYear() === yest.getFullYear() && d.getMonth() === yest.getMonth() && d.getDate() === yest.getDate()
-    }
-    return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth()
+    const dStr = String(op.input_date || '')
+    if (periodFilter.value === 'today') return dStr === todayIso
+    if (periodFilter.value === 'yesterday') return dStr === yestIso
+    return dStr.startsWith(monthPrefix)
   })
 })
 
 const summary = computed(() => {
   let totalFisikPcs = 0
   let totalBundles = 0
-  for (const op of filteredOpnames.value as any[]) {
-    const pcs = Number(op.total_opname || 0)
-    totalFisikPcs += pcs
-    const matchedPipe = items.value.find(i => i.sku === op.sku)
-    totalBundles += calcBundleBreakdown(pcs, matchedPipe?.size || matchedPipe?.name || '').bundles
+  for (const op of filteredOpnames.value) {
+    totalFisikPcs += Number(op.total_pcs || 0)
+    totalBundles += Number(op.total_bundles || 0)
   }
   return {
     totalBundles,
@@ -953,15 +956,9 @@ const summary = computed(() => {
 
 const breakdownPerGudang = computed(() =>
   ALL_GUDANGS.map((code) => {
-    const list = (filteredOpnames.value as any[]).filter(o => String(o.gudang || '').toUpperCase() === code)
-    let pcs = 0
-    let bundles = 0
-    for (const o of list) {
-      const q = Number(o.total_opname || 0)
-      pcs += q
-      const matched = items.value.find(i => i.sku === o.sku)
-      bundles += calcBundleBreakdown(q, matched?.size || matched?.name || '').bundles
-    }
+    const list = filteredOpnames.value.filter(o => String(o.gudang || '').toUpperCase() === code)
+    const pcs = list.reduce((s, o) => s + Number(o.total_pcs || 0), 0)
+    const bundles = list.reduce((s, o) => s + Number(o.total_bundles || 0), 0)
     return { code, pcs, bundles, count: list.length }
   })
 )
@@ -990,7 +987,7 @@ const getRowBlocks = (letter: string) => {
     const code = `${letter}${n}`
     const pipeCount = items.value.filter(i => String(i.gudang || '').toUpperCase() === g && String(i.blok || '').toUpperCase() === code && Number(i.current_stock || 0) > 0).length
     const ops = (filteredOpnames.value as any[]).filter(o => String(o.gudang || '').toUpperCase() === g && String(o.blok || '').toUpperCase() === code)
-    const pcsSum = ops.reduce((s, o) => s + Number(o.total_opname || 0), 0)
+    const pcsSum = ops.reduce((s, o) => s + Number(o.total_pcs || 0), 0)
     return { code, pipeCount, opnameCount: ops.length, pcsSum }
   })
 }
@@ -1027,6 +1024,7 @@ const syncSizeFromText = (rawText?: string | null) => {
 }
 
 const resetCalc = () => {
+  editingEntryId.value = null
   selectedSku.value = ''
   bdlPerRow.value = null
   rowCount.value = null
@@ -1079,22 +1077,26 @@ const onSkuManualChange = () => {
 }
 
 const editOpnameRow = (row: any) => {
-  selectedSku.value = row.sku
-  onSkuManualChange()
-  const bd = calcBundleBreakdown(Number(row.total_opname || 0), selectedSizeId.value)
-  bdlPerRow.value = bd.bundles > 0 ? bd.bundles : null
-  rowCount.value = bd.bundles > 0 ? 1 : null
-  adjustBundles.value = null
-  loosePcs.value = bd.loosePcs
-  showSuccess(`Data ${row.sku} dimuat ke form untuk diedit.`)
+  editingEntryId.value = Number(row.id)
+  selectedSku.value = row.sku || ''
+  selectedSizeId.value = row.size_label || selectedSizeId.value
+  pcsPerBundle.value = Number(row.pcs_per_bundle || 1)
+  selectedGrade.value = row.grade_code || 'G-B'
+  selectedClass.value = row.class_name || ''
+  selectedCategory.value = row.category_name || 'PIPA HITAM'
+  bdlPerRow.value = Number(row.bdl_per_row || 0)
+  rowCount.value = Number(row.row_count || 0)
+  adjustBundles.value = Number(row.adjust_bundles || 0)
+  loosePcs.value = Number(row.loose_pcs || 0)
+  showSuccess(`Data ${row.size_label} ${row.grade_code} dimuat untuk diedit.`)
 }
 
 const deleteOpnameRow = async (row: any) => {
-  if (typeof window !== 'undefined' && !window.confirm(`Hapus opname ${row.sku} (${row.total_opname} PC)?`)) return
+  if (typeof window !== 'undefined' && !window.confirm(`Hapus opname ${row.size_label} ${row.grade_code} (${row.total_pcs} PC)?`)) return
   try {
-    await $fetch(`/api/opname/${encodeURIComponent(row.id)}`, { method: 'DELETE' })
-    await initStore(true, true)
-    showSuccess(`Opname ${row.sku} berhasil dihapus!`)
+    await $fetch(`/api/opname-app/entries/${encodeURIComponent(row.id)}`, { method: 'DELETE' })
+    await loadOwnOpnameDb()
+    showSuccess('Data opname berhasil dihapus dari database Stock Opname!')
   } catch (err: any) {
     showError(err?.data?.statusMessage || 'Gagal menghapus opname.')
   }
@@ -1107,19 +1109,16 @@ const grandTotalPcs = computed(() =>
 )
 
 const blokHistoryOpnames = computed(() =>
-  ((opnames.value || []) as any[])
-    .filter(o => String(o.gudang || '').toUpperCase() === selectedGudang.value && String(o.blok || '').toUpperCase() === selectedBlok.value)
-    .sort((a, b) => (parseSikutaTimestamp(b.tanggal_opname) || 0) - (parseSikutaTimestamp(a.tanggal_opname) || 0))
+  ownEntries.value.filter(
+    o => String(o.gudang || '').toUpperCase() === selectedGudang.value && String(o.blok || '').toUpperCase() === selectedBlok.value
+  )
 )
 
 const blokTodayOpnames = computed(() => {
   const now = new Date()
-  return blokHistoryOpnames.value.filter((o) => {
-    const ts = parseSikutaTimestamp(o.tanggal_opname)
-    if (!ts) return false
-    const d = new Date(ts)
-    return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate()
-  })
+  const pad = (n: number) => String(n).padStart(2, '0')
+  const todayIso = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
+  return blokHistoryOpnames.value.filter(o => String(o.input_date || '') === todayIso)
 })
 
 const handleAiPhoto = async (e: Event) => {
@@ -1158,33 +1157,39 @@ const handleAiPhoto = async (e: Event) => {
 }
 
 const submitOpname = async (action: 'add_more' | 'save' | 'next') => {
-  if (!selectedSku.value) return
+  if (grandTotalPcs.value <= 0) return
   isSaving.value = true
   try {
-    await $fetch('/api/opname/save', {
+    await $fetch('/api/opname-app/entries', {
       method: 'POST',
       body: {
-        sku: selectedSku.value,
+        id: editingEntryId.value,
         gudang: selectedGudang.value,
         blok: selectedBlok.value,
-        totalOpname: grandTotalPcs.value,
-        totalStok: Number(selectedPipeObj.value?.current_stock || 0),
-        operator: activeOperator.value || 'Operator'
+        sloc: computeNewSloc(selectedGudang.value, selectedBlok.value),
+        sku: selectedSku.value || '',
+        size_label: selectedSizeId.value,
+        pcs_per_bundle: pcsPerBundle.value,
+        grade_code: selectedGrade.value,
+        class_name: selectedClass.value,
+        category_name: selectedCategory.value,
+        bdl_per_row: Number(bdlPerRow.value || 0),
+        row_count: Number(rowCount.value || 0),
+        adjust_bundles: Number(adjustBundles.value || 0),
+        loose_pcs: Number(loosePcs.value || 0),
+        petugas_name: activeOperator.value || 'Operator'
       }
     })
-    await initStore(true, true)
-    showSuccess(`Opname ${selectedSku.value} (${grandTotalPcs.value} PC) berhasil disimpan!`)
+    await loadOwnOpnameDb()
+    showSuccess(`Opname ${selectedSizeId.value} ${selectedGrade.value} (${grandTotalBundles.value} Bdl / ${grandTotalPcs.value} PC) tersimpan ke DB Stock Opname!`)
 
     if (action === 'add_more') {
       resetCalc()
     } else if (action === 'next') {
       const idx = ALL_BLOKS.indexOf(selectedBlok.value)
       const nextBlok = idx >= 0 && idx + 1 < ALL_BLOKS.length ? ALL_BLOKS[idx + 1] : null
-      if (nextBlok) {
-        openBlokInput(nextBlok)
-      } else {
-        viewMode.value = 'warehouse'
-      }
+      if (nextBlok) openBlokInput(nextBlok)
+      else viewMode.value = 'warehouse'
     } else {
       viewMode.value = 'warehouse'
     }
@@ -1198,18 +1203,16 @@ const submitOpname = async (action: 'add_more' | 'save' | 'next') => {
 const trend7Days = computed(() => {
   const days: Array<{ key: string; label: string; count: number; pct: number }> = []
   const now = new Date()
+  const pad = (n: number) => String(n).padStart(2, '0')
   const counts = new Map<string, number>()
-  for (const op of (opnames.value || []) as any[]) {
-    const ts = parseSikutaTimestamp(op.tanggal_opname)
-    if (!ts) continue
-    const d = new Date(ts)
-    const k = `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`
-    counts.set(k, (counts.get(k) || 0) + 1)
+  for (const op of ownEntries.value) {
+    const k = String(op.input_date || '')
+    if (k) counts.set(k, (counts.get(k) || 0) + 1)
   }
   let maxVal = 1
   for (let i = 6; i >= 0; i--) {
     const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i)
-    const k = `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`
+    const k = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
     const c = counts.get(k) || 0
     if (c > maxVal) maxVal = c
     days.push({ key: k, label: `${d.getDate()}/${d.getMonth() + 1}`, count: c, pct: 0 })
@@ -1219,9 +1222,13 @@ const trend7Days = computed(() => {
 })
 
 const recentOpnames = computed(() =>
-  [...(filteredOpnames.value as any[])]
-    .sort((a, b) => (parseSikutaTimestamp(b.tanggal_opname) || 0) - (parseSikutaTimestamp(a.tanggal_opname) || 0))
-    .slice(0, 10)
+  filteredOpnames.value.slice(0, 10).map((o: any) => ({
+    ...o,
+    operator: o.petugas_name,
+    total_opname: o.total_pcs,
+    tanggal_opname: o.input_date,
+    sku: `${o.size_label} ${o.grade_code}${o.class_name ? ' / ' + o.class_name : ''}`
+  }))
 )
 
 const masterSearch = ref('')
@@ -1240,18 +1247,24 @@ const isExportingReport = ref(false)
 
 const reportRows = computed(() => {
   const q = reportSearch.value.trim().toLowerCase()
-  return [...((opnames.value || []) as any[])]
+  return ownEntries.value
+    .map((o: any) => ({
+      ...o,
+      sku: `${o.size_label} ${o.grade_code}${o.class_name ? ' / ' + o.class_name : ''} (${o.category_name})`,
+      operator: o.petugas_name,
+      total_opname: o.total_pcs,
+      total_stok: o.total_bundles,
+      selisih: 0,
+      tanggal_opname: o.input_date
+    }))
     .filter((r) => {
       if (reportGudang.value && String(r.gudang || '').toUpperCase() !== reportGudang.value) return false
-      if (reportStatus.value === 'selisih' && Number(r.selisih || 0) === 0) return false
-      if (reportStatus.value === 'sesuai' && Number(r.selisih || 0) !== 0) return false
       if (q) {
         const hay = `${r.sku || ''} ${r.gudang || ''} ${r.blok || ''} ${r.operator || ''}`.toLowerCase()
         if (!hay.includes(q)) return false
       }
       return true
     })
-    .sort((a, b) => (parseSikutaTimestamp(b.tanggal_opname) || 0) - (parseSikutaTimestamp(a.tanggal_opname) || 0))
 })
 
 const exportOpnameExcel = async () => {

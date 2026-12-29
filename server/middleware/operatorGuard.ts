@@ -9,6 +9,7 @@ const OPERATOR_GUARD_ALLOWLIST = new Set([
   '/api/auth/logout',
   '/api/sync/sheets',
   '/api/warehouse/sync',
+  '/api/mapping-2d/sync',
   '/api/outbox/pull',
   '/api/outbox/ack'
 ])

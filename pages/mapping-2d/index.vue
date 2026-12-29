@@ -550,10 +550,39 @@ const WAREHOUSE_NAMES: Record<string, string> = {
   D: 'Gudang 4'
 }
 
-const { items, transactions, initStore } = useWarehouse()
+const { transactions, initStore } = useWarehouse()
 const { themeMode, toggleTheme } = useTheme()
 const { showSuccess, showError } = useToast()
 const isDark = computed(() => themeMode.value === 'dark')
+
+// Isolated Neon database records from `mapping_2d_app.block_inventories`
+const mapInventories = ref<InventoryItem[]>([])
+const lastMapSync = ref<any>(null)
+
+const loadMapping2dFromOwnDb = async () => {
+  try {
+    const res = await $fetch<{ ok: boolean; inventories: any[]; lastSync: any }>('/api/mapping-2d/map')
+    if (res?.ok && Array.isArray(res.inventories)) {
+      mapInventories.value = res.inventories.map((r: any) => ({
+        id: r.id,
+        sku: r.sku,
+        name: r.nama_mudah,
+        gudang: r.gudang,
+        blok: r.blok,
+        sloc: r.sloc_code,
+        size: r.size_label,
+        pipe_class: r.pipe_class,
+        current_stock: Number(r.qty_pcs || 0),
+        max_stock_pc: Number(r.max_stock_pc || 0),
+        tonase_kg: Number(r.total_weight_kg || 0),
+        unit: 'PC'
+      } as InventoryItem))
+      lastMapSync.value = res.lastSync || null
+    }
+  } catch (err: any) {
+    showError(err?.data?.statusMessage || 'Gagal memuat database Mapping 2D.')
+  }
+}
 
 const showWelcome = ref(true)
 const searchQuery = ref('')
@@ -604,21 +633,29 @@ const onPipeActionDone = ({ message }: { message: string }) => {
 const handleRefresh = async () => {
   isRefreshing.value = true
   try {
-    await initStore(true, true)
-    showSuccess('Data Denah 2D berhasil disegarkan!')
+    const syncRes = await $fetch<{ ok: boolean; lastSync?: any }>('/api/mapping-2d/sync', { method: 'POST' })
+    await loadMapping2dFromOwnDb()
+    const ls = syncRes?.lastSync
+    const deltaMsg = ls
+      ? ` (+${ls.added_count || 0} baru, ↑${ls.increased_count || 0}, ↓${ls.decreased_count || 0}, -${ls.removed_count || 0} habis)`
+      : ''
+    showSuccess(`Database Mapping 2D tersinkron!${deltaMsg}`)
+  } catch (err: any) {
+    showError(err?.data?.statusMessage || 'Gagal sinkronisasi Mapping 2D.')
   } finally {
     isRefreshing.value = false
   }
 }
 
 onMounted(() => {
+  loadMapping2dFromOwnDb()
   initStore()
   setTimeout(() => { showWelcome.value = false }, 1100)
 })
 
 const blueprintWarehouses = computed<BlueprintWarehouse[]>(() => {
   const byKey = new Map<string, InventoryItem[]>()
-  for (const it of items.value) {
+  for (const it of mapInventories.value) {
     if (Number(it.current_stock || 0) <= 0) continue
     const g = String(it.gudang || 'A').trim().toUpperCase()
     const b = String(it.blok || 'A1').trim().toUpperCase()
@@ -676,7 +713,7 @@ const closeWarehouse = () => { activeWarehouseCode.value = null; selectedBlockSl
 
 const topMaterials = computed(() => {
   const bySku = new Map<string, { sku: string; name: string; pcs: number; ton: number }>()
-  for (const it of items.value) {
+  for (const it of mapInventories.value) {
     const pcs = Number(it.current_stock || 0)
     if (pcs <= 0) continue
     const prev = bySku.get(it.sku)
