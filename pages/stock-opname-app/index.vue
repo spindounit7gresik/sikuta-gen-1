@@ -474,6 +474,13 @@
                   <div class="flex items-center gap-1 flex-shrink-0">
                     <button
                       type="button"
+                      @click="aiDotStyle = aiDotStyle === 'number' ? 'dot' : 'number'"
+                      class="px-2 py-1 rounded font-bold bg-amber-500/20 text-amber-300 border border-amber-400/30 cursor-pointer"
+                    >
+                      {{ aiDotStyle === 'number' ? '• Titik' : '# Angka' }}
+                    </button>
+                    <button
+                      type="button"
                       :disabled="aiPointsHistory.length === 0"
                       @click="undoAiPoint"
                       class="px-2 py-1 rounded font-bold bg-slate-700 text-gray-200 disabled:opacity-35 cursor-pointer"
@@ -509,13 +516,14 @@
                     type="button"
                     title="Ketuk untuk hapus titik ini"
                     @click.stop="removeAiPoint(pIdx)"
-                    class="absolute -translate-x-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-amber-400 hover:bg-rose-500 hover:text-white text-gray-950 font-mono text-[9px] font-extrabold flex items-center justify-center shadow border border-black/70 cursor-pointer transition-transform active:scale-90"
+                    class="absolute -translate-x-1/2 -translate-y-1/2 rounded-full bg-amber-400/95 hover:bg-rose-500 hover:text-white text-gray-950 font-mono font-extrabold flex items-center justify-center shadow-xs border border-black/80 cursor-pointer transition-transform active:scale-90 leading-none p-0"
+                    :class="aiDotStyle === 'dot' ? 'w-2 h-2' : 'w-3 h-3 text-[6.5px]'"
                     :style="{
                       top: `${(Number(pt[0] || 0) / 10)}%`,
                       left: `${(Number(pt[1] || 0) / 10)}%`
                     }"
                   >
-                    {{ pIdx + 1 }}
+                    <span v-if="aiDotStyle === 'number'">{{ pIdx + 1 }}</span>
                   </button>
                 </div>
               </div>
@@ -1074,6 +1082,7 @@ const isCountingAi = ref(false)
 const aiPhotoPreview = ref<string | null>(null)
 const aiResultText = ref('')
 const aiEngine = ref<'yolo' | 'gemini' | ''>('')
+const aiDotStyle = ref<'number' | 'dot'>('number')
 const aiPoints = ref<number[][]>([])
 const aiPointsHistory = ref<number[][][]>([])
 const aiBoxes = ref<number[][]>([])
