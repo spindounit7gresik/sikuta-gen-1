@@ -723,6 +723,35 @@ const topMaterials = computed(() => {
   return Array.from(bySku.values()).sort((a, b) => b.pcs - a.pcs).slice(0, 5)
 })
 
+// Format isi kotak Identitas Blok persis GudangSheetExport.php: dikelompokkan per kategori lalu digabung " + "
+const formatBlockIdentityText = (blk?: BlueprintBlock) => {
+  if (!blk || !blk.items.length) return '-'
+  const byCat = new Map<string, string[]>()
+  for (const p of blk.items) {
+    const upperName = String(p.name || '').toUpperCase()
+    const cat = upperName.includes('GALVA')
+      ? 'PIPA GALVANIS'
+      : upperName.includes('KOTAK') || upperName.includes('HOLLOW')
+        ? 'PIPA KOTAK'
+        : 'PIPA HITAM'
+    const rawSize = String(p.size || '').trim()
+    const size = rawSize ? `${rawSize.replace(/["”″]+$/, '')}"` : ''
+    const spec = String(p.pipe_class || '').trim().toUpperCase()
+    const fallbackDesc = upperName
+      .replace(/^PIPA\s+(?:HITAM|GALVANIS|GALVA|KOTAK)(?:\s+(?:GRADE\s+[AB]|NON[-\s]?DRAT|DRAT))*\s*/i, '')
+      .trim()
+    const desc = [size, spec].filter(Boolean).join(' ').trim() || fallbackDesc || p.sku
+    const arr = byCat.get(cat) || []
+    if (!arr.includes(desc)) arr.push(desc)
+    byCat.set(cat, arr)
+  }
+  const lines: string[] = []
+  for (const [cat, list] of byCat.entries()) {
+    lines.push(`${cat} ${list.join(' + ')}`)
+  }
+  return lines.length ? lines.join('\n') : '-'
+}
+
 const printIdentitasBlok = (wh: BlueprintWarehouse) => {
   const letters = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L']
   const byCode = new Map(wh.blocks.map(b => [b.code, b]))
@@ -730,62 +759,174 @@ const printIdentitasBlok = (wh: BlueprintWarehouse) => {
   for (const letter of letters) {
     if (letter === 'I') tablesHtml += '</tbody></table><div class="page-break"></div><table><tbody>'
     const cols = [`${letter}3`, `${letter}2`, `${letter}1`]
-    tablesHtml += '<tr>' + cols.map(c => `<th class="block-header">${c}</th>`).join('') + '</tr>'
+    tablesHtml += '<tr>' + cols.map(c => `<th class="block-header">${byCode.get(c)?.sloc || computeNewSloc(wh.code, c)}</th>`).join('') + '</tr>'
     tablesHtml += '<tr>' + cols.map((c) => {
-      const blk = byCode.get(c)
-      const listHtml = (blk?.items || []).map(p => `<div style="margin-bottom:3px;"><strong>${p.name}</strong><br/><span>${p.current_stock} PC</span></div>`).join('')
-      return `<td class="block-content">${listHtml || '-'}</td>`
+      const text = formatBlockIdentityText(byCode.get(c)).replace(/\n/g, '<br/>')
+      return `<td class="block-content">${text}</td>`
     }).join('') + '</tr>'
   }
   tablesHtml += '</tbody></table>'
   const win = window.open('', '_blank', 'width=800,height=900')
   if (!win) { showError('Popup diblokir browser.'); return }
-  const today = new Date().toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' })
+  const today = new Date().toLocaleDateString('id-ID', { day: '2-digit', month: '2-digit', year: 'numeric' })
   win.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Identitas Pipa Per Blok - ${wh.name}</title><style>
     body{font-family:Arial,sans-serif;margin:20px;font-size:11px}
     table{width:100%;max-width:420px;margin:0 auto;border-collapse:collapse;table-layout:fixed}
     th,td{border:2px solid #000;text-align:center;padding:4px;vertical-align:middle;word-wrap:break-word;font-size:10px}
     .block-header{background:#e47867!important;color:#000;font-weight:bold;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-    .block-content{height:82px;background:#fff!important}
+    .block-content{height:85px;background:#fff!important;font-weight:600}
     .warehouse-label{margin:0 0 8px;font-size:12px;font-weight:bold;text-align:center}
-    .footer-date{max-width:420px;margin:12px auto 0;text-align:right;font-size:10px;color:#555}
+    .footer-date{max-width:420px;margin:12px auto 0;text-align:right;font-size:10px;font-weight:bold;color:#555}
     .page-break{break-before:page}
     @media print{@page{size:A4 portrait;margin:1cm}body{margin:0}}
-  </style></head><body onload="window.print()"><div class="warehouse-label">${wh.name}</div>${tablesHtml}<div class="footer-date">Dicetak: ${today}</div></body></html>`)
+  </style></head><body onload="window.print()"><div class="warehouse-label">${wh.name.toUpperCase()} — IDENTITAS PIPA PER BLOK</div>${tablesHtml}<div class="footer-date">PRINTED ON ${today}</div></body></html>`)
   win.document.close()
 }
 
+// Export Excel (.xlsx) PERSIS Identitas_Pipa_Semua_Gudang.xlsx (GudangSheetExport.php + excel-gudang-side-by-side.blade.php)
 const exportExcel = async (scope: string) => {
   isExporting.value = true
   try {
     const ExcelJS = await import('exceljs')
     const wb = new ExcelJS.Workbook()
-    const targetWhs = scope === 'ALL' ? blueprintWarehouses.value : blueprintWarehouses.value.filter(w => w.code === scope)
-    for (const wh of targetWhs) {
-      const ws = wb.addWorksheet(wh.name)
-      ws.columns = [
-        { header: 'SLOC', key: 'sloc', width: 10 },
-        { header: 'Blok', key: 'blok', width: 8 },
-        { header: 'Kode Material', key: 'sku', width: 22 },
-        { header: 'Nama Pipa', key: 'name', width: 38 },
-        { header: 'Stok (PC)', key: 'pcs', width: 12 },
-        { header: 'Tonase (KG)', key: 'kg', width: 14 }
-      ]
-      ws.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } }
-      ws.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0284C7' } }
-      for (const blk of wh.blocks) {
-        if (!blk.items.length) ws.addRow({ sloc: blk.sloc, blok: blk.code, sku: '-', name: '(Kosong)', pcs: 0, kg: 0 })
-        else for (const p of blk.items) ws.addRow({ sloc: blk.sloc, blok: blk.code, sku: p.sku, name: p.name, pcs: Number(p.current_stock || 0), kg: Number(p.tonase_kg || 0) })
+    const letters = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L']
+    const now = new Date()
+    const pad = (n: number) => String(n).padStart(2, '0')
+    const printedOn = `PRINTED ON ${pad(now.getDate())}/${pad(now.getMonth() + 1)}/${now.getFullYear()}`
+
+    const pairs: BlueprintWarehouse[][] = scope === 'ALL'
+      ? [
+          blueprintWarehouses.value.slice(0, 2), // Gudang 1 & Gudang 2
+          blueprintWarehouses.value.slice(2, 4)  // Gudang 3 & Gudang 4
+        ].filter(p => p.length > 0)
+      : [blueprintWarehouses.value.filter(w => w.code === scope)]
+
+    const thinBlack = { style: 'thin' as const, color: { argb: 'FF000000' } }
+    const medBlack = { style: 'medium' as const, color: { argb: 'FF000000' } }
+
+    for (const pair of pairs) {
+      const sheetName = pair.map(w => w.name).join(' & ')
+      const ws = wb.addWorksheet(sheetName, {
+        pageSetup: {
+          orientation: 'portrait',
+          fitToPage: true,
+          fitToWidth: 1,
+          fitToHeight: 0,
+          margins: { left: 0.25, right: 0.25, top: 0.5, bottom: 0.5, header: 0.3, footer: 0.3 }
+        }
+      })
+
+      const hasSecond = pair.length > 1
+      ws.getColumn(1).width = 30
+      ws.getColumn(2).width = 30
+      ws.getColumn(3).width = 30
+      if (hasSecond) {
+        ws.getColumn(4).width = 5
+        ws.getColumn(5).width = 30
+        ws.getColumn(6).width = 30
+        ws.getColumn(7).width = 30
+      }
+
+      // Row 1: GUDANG 1 | (gap) | GUDANG 2
+      ws.mergeCells('A1:C1')
+      ws.getCell('A1').value = pair[0].name.toUpperCase()
+      ws.getCell('A1').font = { name: 'Calibri', size: 14, bold: false }
+      ws.getCell('A1').alignment = { horizontal: 'center', vertical: 'middle' }
+      if (hasSecond) {
+        ws.mergeCells('E1:G1')
+        ws.getCell('E1').value = pair[1].name.toUpperCase()
+        ws.getCell('E1').font = { name: 'Calibri', size: 14, bold: false }
+        ws.getCell('E1').alignment = { horizontal: 'center', vertical: 'middle' }
+      }
+      ws.getRow(1).height = 20
+
+      // Row 2: IDENTITAS PIPA PER BLOK
+      ws.mergeCells('A2:C2')
+      ws.getCell('A2').value = 'IDENTITAS PIPA PER BLOK'
+      ws.getCell('A2').font = { name: 'Calibri', size: 16, bold: true }
+      ws.getCell('A2').alignment = { horizontal: 'center', vertical: 'middle' }
+      if (hasSecond) {
+        ws.mergeCells('E2:G2')
+        ws.getCell('E2').value = 'IDENTITAS PIPA PER BLOK'
+        ws.getCell('E2').font = { name: 'Calibri', size: 16, bold: true }
+        ws.getCell('E2').alignment = { horizontal: 'center', vertical: 'middle' }
+      }
+      ws.getRow(2).height = 25
+
+      // Row 3: spacer
+      ws.getRow(3).height = 10
+
+      const byCode0 = new Map(pair[0].blocks.map(b => [b.code, b]))
+      const byCode1 = hasSecond ? new Map(pair[1].blocks.map(b => [b.code, b])) : null
+
+      let rowIdx = 4
+      for (const letter of letters) {
+        const cols = [`${letter}3`, `${letter}2`, `${letter}1`]
+        const headerRow = ws.getRow(rowIdx)
+        const contentRow = ws.getRow(rowIdx + 1)
+        headerRow.height = 25
+        contentRow.height = 90
+
+        const writeBlockGroup = (colOffset: number, wh: BlueprintWarehouse, map: Map<string, BlueprintBlock>) => {
+          cols.forEach((c, idx) => {
+            const colNum = colOffset + idx
+            const blk = map.get(c)
+            const sloc = blk?.sloc || computeNewSloc(wh.code, c)
+
+            const hCell = headerRow.getCell(colNum)
+            hCell.value = sloc
+            hCell.font = { name: 'Calibri', size: 12, bold: true, color: { argb: 'FF000000' } }
+            hCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE47867' } }
+            hCell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true }
+            hCell.border = {
+              top: medBlack,
+              bottom: thinBlack,
+              left: idx === 0 ? medBlack : thinBlack,
+              right: idx === 2 ? medBlack : thinBlack
+            }
+
+            const cCell = contentRow.getCell(colNum)
+            cCell.value = formatBlockIdentityText(blk)
+            cCell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FF000000' } }
+            cCell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true }
+            cCell.border = {
+              top: thinBlack,
+              bottom: medBlack,
+              left: idx === 0 ? medBlack : thinBlack,
+              right: idx === 2 ? medBlack : thinBlack
+            }
+          })
+        }
+
+        writeBlockGroup(1, pair[0], byCode0)
+        if (hasSecond && byCode1) {
+          writeBlockGroup(5, pair[1], byCode1)
+        }
+        rowIdx += 2
+      }
+
+      // Footer spacer + PRINTED ON dd/mm/yyyy
+      const footerRowIdx = rowIdx + 1
+      ws.mergeCells(`A${footerRowIdx}:C${footerRowIdx}`)
+      ws.getCell(`A${footerRowIdx}`).value = printedOn
+      ws.getCell(`A${footerRowIdx}`).font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FF555555' } }
+      ws.getCell(`A${footerRowIdx}`).alignment = { horizontal: 'right', vertical: 'middle' }
+      if (hasSecond) {
+        ws.mergeCells(`E${footerRowIdx}:G${footerRowIdx}`)
+        ws.getCell(`E${footerRowIdx}`).value = printedOn
+        ws.getCell(`E${footerRowIdx}`).font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FF555555' } }
+        ws.getCell(`E${footerRowIdx}`).alignment = { horizontal: 'right', vertical: 'middle' }
       }
     }
+
     const buf = await wb.xlsx.writeBuffer()
     const url = URL.createObjectURL(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }))
     const a = document.createElement('a')
     a.href = url
-    a.download = `WMS-SCU7-${scope}-${new Date().toISOString().slice(0, 10)}.xlsx`
+    a.download = scope === 'ALL' ? 'Identitas_Pipa_Semua_Gudang.xlsx' : `Identitas_Pipa_Gudang_${scope}.xlsx`
     a.click()
     URL.revokeObjectURL(url)
-    showSuccess('File Excel berhasil diunduh!')
+    showSuccess('File Identitas Pipa Excel berhasil diunduh!')
   } catch (err: any) {
     showError(err?.message || 'Gagal export Excel.')
   } finally {
