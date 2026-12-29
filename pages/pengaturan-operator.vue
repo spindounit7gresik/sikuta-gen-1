@@ -65,7 +65,7 @@
 
         <!-- INSTRUCTION TEXT -->
         <p class="text-sm leading-relaxed font-normal" :style="{ color: 'var(--color-text-secondary)' }">
-          Masukkan password dan pilih nama operator anda. Bila kolom operator menjadi nama anda, maka berarti benar. Bila salah, akan menjadi guest.
+          Masukkan password dan pilih nama operator anda, lalu klik <strong>Save</strong> (atau tekan Enter) untuk mengaktifkan operator.
         </p>
 
         <!-- FORM CONTROLS -->
@@ -75,13 +75,36 @@
             <label class="block text-xs font-normal mb-1.5" :style="{ color: 'var(--color-text-tertiary)' }">
               Pass
             </label>
-            <input 
-              v-model="inputPass"
-              type="password"
-              class="appsheet-input"
-              placeholder="Masukkan password operator"
-              @input="updateComputedOperator"
-            />
+            <div class="relative">
+              <input
+                v-model="inputPass"
+                :type="showPass ? 'text' : 'password'"
+                class="appsheet-input pr-11"
+                :style="hasFailedAttempt ? { borderColor: '#dc2626' } : {}"
+                placeholder="Masukkan password operator"
+                autocomplete="current-password"
+                @input="updateComputedOperator"
+                @keyup.enter="handleSave"
+              />
+              <button
+                type="button"
+                @click="showPass = !showPass"
+                class="absolute inset-y-0 right-0 px-3 flex items-center justify-center cursor-pointer transition-colors hover:opacity-80"
+                :style="{ color: 'var(--color-text-tertiary)' }"
+                :title="showPass ? 'Sembunyikan password' : 'Lihat password'"
+                :aria-label="showPass ? 'Sembunyikan password' : 'Lihat password'"
+              >
+                <!-- Eye Off (hide) -->
+                <svg v-if="showPass" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21" />
+                </svg>
+                <!-- Eye Open (show) -->
+                <svg v-else class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                </svg>
+              </button>
+            </div>
           </div>
 
           <!-- FIELD 2: NAMA -->
@@ -123,8 +146,11 @@
                 {{ computedOperator }}
               </span>
             </div>
-            <p v-if="computedOperator === 'guest'" class="text-[11px] mt-1.5" :style="{ color: 'var(--color-danger-text)' }">
+            <p v-if="hasFailedAttempt" class="text-[11px] mt-1.5 font-medium" :style="{ color: 'var(--color-danger-text)' }">
               Password tidak cocok dengan nama yang dipilih.
+            </p>
+            <p v-else-if="computedOperator === 'guest' && inputPass.trim()" class="text-[11px] mt-1.5" :style="{ color: 'var(--color-text-tertiary)' }">
+              Klik tombol <strong>Save</strong> di kanan atas (atau tekan <strong>Enter</strong>) untuk memverifikasi password.
             </p>
           </div>
         </div>
@@ -163,12 +189,14 @@ const { operators, activeOperator, isGuest, selectedName, fetchOperatorSession, 
 const { showSuccess, showError } = useToast()
 
 const inputPass = ref('')
+const showPass = ref(false)
+const hasFailedAttempt = ref(false)
 const selectedNameInput = ref(selectedName.value || operators[0]?.name || '')
 const computedOperator = ref(activeOperator.value || 'guest')
 const isSubmitting = ref(false)
 
 const updateComputedOperator = () => {
-  // Password verification is performed securely on the server upon clicking Save
+  hasFailedAttempt.value = false
   if (!inputPass.value.trim()) {
     computedOperator.value = activeOperator.value || 'guest'
   }
@@ -176,6 +204,8 @@ const updateComputedOperator = () => {
 
 const handleCancel = () => {
   inputPass.value = ''
+  showPass.value = false
+  hasFailedAttempt.value = false
   selectedNameInput.value = isGuest.value ? (operators[0]?.name || '') : activeOperator.value
   computedOperator.value = activeOperator.value || 'guest'
   router.push('/')
@@ -184,6 +214,8 @@ const handleCancel = () => {
 const handleLockGuest = async () => {
   await lockToGuest()
   inputPass.value = ''
+  showPass.value = false
+  hasFailedAttempt.value = false
   computedOperator.value = 'guest'
   showError('Aplikasi dikunci ke mode Guest (Hanya Lihat).')
 }
@@ -193,15 +225,19 @@ const handleSave = async () => {
     showError('Silakan masukkan password operator terlebih dahulu.')
     return
   }
+  hasFailedAttempt.value = false
   isSubmitting.value = true
   try {
     const result = await verifyAndSave(inputPass.value, selectedNameInput.value)
     computedOperator.value = result
     if (result === 'guest') {
+      hasFailedAttempt.value = true
       showError('Password operator salah! Status tetap Guest (Hanya Lihat).')
       return
     }
     inputPass.value = ''
+    showPass.value = false
+    hasFailedAttempt.value = false
     showSuccess(`Operator aktif: ${result}. Akses penuh diaktifkan!`)
     router.push('/')
   } finally {
