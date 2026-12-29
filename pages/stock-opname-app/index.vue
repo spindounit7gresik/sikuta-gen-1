@@ -1445,7 +1445,8 @@ const submitOpname = async (action: 'add_more' | 'save' | 'next') => {
       }
     })
     await loadOwnOpnameDb()
-    showSuccess(`Opname ${selectedSizeId.value} ${selectedGrade.value} (${grandTotalBundles.value} Bdl / ${grandTotalPcs.value} PC) tersimpan ke DB Stock Opname!`)
+    void initStore(true)
+    showSuccess(`Opname ${selectedSizeId.value} ${selectedGrade.value} (${grandTotalBundles.value} Bdl / ${grandTotalPcs.value} PC) tersimpan ke Neon & SIKUTA GEN 1!`)
 
     if (action === 'add_more') {
       resetCalc()
