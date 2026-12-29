@@ -32,14 +32,55 @@ export default defineEventHandler(async (event) => {
     `
     const r = rows[0] || {}
     const lastDoneAt = r.last_done_at ? new Date(r.last_done_at) : null
+    const errorCount = Number(r.error_cnt || 0)
+
+    let failedItems: Array<{
+      id: number
+      action: string
+      sku: string
+      gudang: string
+      blok: string
+      notes: string
+      lastError: string
+      createdAtWib: string
+    }> = []
+
+    if (errorCount > 0) {
+      const errRows = await sql`
+        SELECT
+          id,
+          action,
+          payload->>'kode_material' AS sku,
+          payload->>'gudang' AS gudang,
+          payload->>'blok' AS blok,
+          COALESCE(payload->>'notes', payload->>'keterangan', '') AS notes,
+          COALESCE(last_error, 'Gagal mengirim ke Google Sheets') AS last_error,
+          created_at
+        FROM public.sheets_outbox
+        WHERE status = 'error'
+        ORDER BY id DESC
+        LIMIT 10
+      `
+      failedItems = errRows.map((er: any) => ({
+        id: Number(er.id),
+        action: String(er.action || 'TRANSACTION'),
+        sku: String(er.sku || '-'),
+        gudang: String(er.gudang || '-'),
+        blok: String(er.blok || '-'),
+        notes: String(er.notes || '-'),
+        lastError: String(er.last_error || 'Gagal mengirim ke Google Sheets'),
+        createdAtWib: er.created_at ? formatNowWib(new Date(er.created_at)) : '-'
+      }))
+    }
 
     return {
       ok: true,
       pendingCount: Number(r.pending_cnt || 0),
-      errorCount: Number(r.error_cnt || 0),
+      errorCount,
       doneTodayCount: Number(r.done_cnt || 0),
       lastProcessedWib: lastDoneAt ? formatNowWib(lastDoneAt) : null,
-      lastError: r.latest_err ? String(r.latest_err) : null
+      lastError: r.latest_err ? String(r.latest_err) : null,
+      failedItems
     }
   } catch {
     return {
@@ -48,7 +89,8 @@ export default defineEventHandler(async (event) => {
       errorCount: 0,
       doneTodayCount: 0,
       lastProcessedWib: null,
-      lastError: null
+      lastError: null,
+      failedItems: []
     }
   }
 })

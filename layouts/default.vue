@@ -166,20 +166,35 @@
               class="p-2 rounded-lg border space-y-1"
               :style="{ backgroundColor: 'var(--color-surface-secondary)', borderColor: 'var(--color-border-primary)' }"
             >
-              <div class="flex items-center gap-1.5 font-semibold" :style="{ color: 'var(--color-text-primary)' }">
-                <span
-                  class="w-2 h-2 rounded-full flex-shrink-0"
-                  :class="outboxStatus.errorCount > 0 ? 'bg-rose-500' : outboxStatus.pendingCount > 0 ? 'bg-amber-500 animate-pulse' : 'bg-emerald-500'"
-                />
-                <span v-if="outboxStatus.pendingCount === 0 && outboxStatus.errorCount === 0">
-                  Google Sheets: Semua Terkirim
-                </span>
-                <span v-else-if="outboxStatus.pendingCount > 0">
-                  Menunggu ke Sheets: {{ outboxStatus.pendingCount }} data
-                </span>
-                <span v-else>
-                  Tertunda ke Sheets: {{ outboxStatus.errorCount }} data
-                </span>
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-1.5 font-semibold" :style="{ color: 'var(--color-text-primary)' }">
+                  <span
+                    class="w-2 h-2 rounded-full flex-shrink-0"
+                    :class="outboxStatus.errorCount > 0 ? 'bg-rose-500' : outboxStatus.pendingCount > 0 ? 'bg-amber-500 animate-pulse' : 'bg-emerald-500'"
+                  />
+                  <span v-if="outboxStatus.pendingCount === 0 && outboxStatus.errorCount === 0">
+                    Google Sheets: Semua Terkirim
+                  </span>
+                  <span v-else-if="outboxStatus.pendingCount > 0">
+                    Menunggu ke Sheets: {{ outboxStatus.pendingCount }} data
+                  </span>
+                  <span v-else>
+                    Tertunda ke Sheets: {{ outboxStatus.errorCount }} data
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  :disabled="isCheckingStatus"
+                  @click.stop="handleCheckOutbox"
+                  class="px-2 py-0.5 rounded-md border text-[10px] font-semibold cursor-pointer active:scale-95 disabled:opacity-60 flex-shrink-0"
+                  :style="{
+                    borderColor: 'var(--color-border-primary)',
+                    backgroundColor: 'var(--color-surface-elevated)',
+                    color: 'var(--color-text-primary)'
+                  }"
+                >
+                  {{ isCheckingStatus ? 'Cek...' : 'Cek' }}
+                </button>
               </div>
               <p class="text-[11px]" :style="{ color: 'var(--color-text-tertiary)' }">
                 <template v-if="outboxStatus.pendingCount > 0">Otomatis diproses server &le; 1 menit</template>
@@ -366,32 +381,37 @@
               class="p-2.5 rounded-lg border space-y-1"
               :style="{ backgroundColor: 'var(--color-surface-secondary)', borderColor: 'var(--color-border-primary)' }"
             >
-              <div class="flex items-center justify-between gap-2">
-                <div class="flex items-center gap-1.5 font-semibold" :style="{ color: 'var(--color-text-primary)' }">
-                  <span
-                    class="w-2 h-2 rounded-full flex-shrink-0"
-                    :class="outboxStatus.errorCount > 0 ? 'bg-rose-500' : outboxStatus.pendingCount > 0 ? 'bg-amber-500 animate-pulse' : 'bg-emerald-500'"
-                  />
-                  <span v-if="outboxStatus.pendingCount === 0 && outboxStatus.errorCount === 0">
-                    Google Sheets: Semua Terkirim (0 antrean)
-                  </span>
-                  <span v-else-if="outboxStatus.pendingCount > 0">
-                    Menunggu dikirim: {{ outboxStatus.pendingCount }} data
-                  </span>
-                  <span v-else>
-                    Tertunda: {{ outboxStatus.errorCount }} data
-                  </span>
+                <div class="flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-1.5 font-semibold" :style="{ color: 'var(--color-text-primary)' }">
+                    <span
+                      class="w-2 h-2 rounded-full flex-shrink-0"
+                      :class="outboxStatus.errorCount > 0 ? 'bg-rose-500' : outboxStatus.pendingCount > 0 ? 'bg-amber-500 animate-pulse' : 'bg-emerald-500'"
+                    />
+                    <span v-if="outboxStatus.pendingCount === 0 && outboxStatus.errorCount === 0">
+                      Google Sheets: Semua Terkirim (0 antrean)
+                    </span>
+                    <span v-else-if="outboxStatus.pendingCount > 0">
+                      Menunggu dikirim: {{ outboxStatus.pendingCount }} data
+                    </span>
+                    <span v-else>
+                      Tertunda: {{ outboxStatus.errorCount }} data
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    :disabled="isCheckingStatus"
+                    @click.stop="handleCheckOutbox"
+                    class="px-2 py-0.5 rounded-md border text-[11px] font-semibold cursor-pointer transition-colors hover:bg-black/5 active:scale-95 disabled:opacity-60 flex-shrink-0"
+                    :style="{
+                      borderColor: 'var(--color-border-primary)',
+                      backgroundColor: 'var(--color-surface-elevated)',
+                      color: 'var(--color-text-primary)'
+                    }"
+                    title="Cek status terbaru ke Google Sheets"
+                  >
+                    {{ isCheckingStatus ? 'Cek...' : 'Cek' }}
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  @click="refreshOutboxStatus"
-                  class="text-[11px] font-medium hover:underline cursor-pointer"
-                  :style="{ color: 'var(--color-text-tertiary)' }"
-                  title="Cek status terbaru"
-                >
-                  Cek
-                </button>
-              </div>
 
               <p class="text-[11px]" :style="{ color: 'var(--color-text-tertiary)' }">
                 <template v-if="outboxStatus.pendingCount > 0">
@@ -1103,6 +1123,107 @@
       </div>
     </div>
 
+    <!-- POP-UP PERINGATAN GAGAL KIRIM KE GOOGLE SHEETS -->
+    <div
+      v-if="showFailedPopup && outboxStatus.errorCount > 0"
+      @click.self="dismissFailedPopup"
+      class="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-black/55 backdrop-blur-xs"
+    >
+      <div
+        class="w-full max-w-md rounded-2xl border shadow-2xl overflow-hidden"
+        :style="{ backgroundColor: 'var(--color-surface-elevated)', borderColor: 'rgba(229, 57, 53, 0.4)' }"
+      >
+        <div
+          class="px-5 py-4 border-b flex items-center justify-between gap-3"
+          style="background: linear-gradient(135deg, rgba(229,57,53,0.12) 0%, rgba(183,28,28,0.06) 100%); border-color: rgba(229,57,53,0.25);"
+        >
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="w-9 h-9 rounded-xl flex items-center justify-center text-white text-base flex-shrink-0" style="background-color: #E53935;">
+              ⚠️
+            </span>
+            <div class="min-w-0">
+              <h3 class="text-sm font-bold" :style="{ color: 'var(--color-text-primary)' }">
+                Gagal Kirim ke Google Sheets
+              </h3>
+              <p class="text-[11px]" :style="{ color: 'var(--color-text-secondary)' }">
+                {{ outboxStatus.errorCount }} data belum berhasil ditulis ke Sheets / Kartu Stok
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            @click="dismissFailedPopup"
+            class="w-7 h-7 rounded-lg flex items-center justify-center cursor-pointer hover:bg-black/10"
+            :style="{ color: 'var(--color-text-secondary)' }"
+          >
+            ✕
+          </button>
+        </div>
+
+        <div class="p-4 space-y-3 max-h-80 overflow-y-auto text-xs">
+          <p class="leading-relaxed" :style="{ color: 'var(--color-text-secondary)' }">
+            Data transaksi Bapak <strong>tetap 100% aman di Database Neon (SIKUTA GEN 1)</strong>, namun pengiriman backup ke Google Sheets mengalami kendala berikut:
+          </p>
+
+          <div
+            v-if="outboxStatus.failedItems && outboxStatus.failedItems.length > 0"
+            class="space-y-2"
+          >
+            <div
+              v-for="fi in outboxStatus.failedItems"
+              :key="fi.id"
+              class="p-2.5 rounded-xl border space-y-1"
+              :style="{ backgroundColor: 'var(--color-surface-secondary)', borderColor: 'var(--color-border-primary)' }"
+            >
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-bold font-mono text-[11px]" :style="{ color: 'var(--color-text-primary)' }">
+                  #{{ fi.id }} • {{ fi.sku }}
+                </span>
+                <span class="text-[10px] font-mono" :style="{ color: 'var(--color-text-tertiary)' }">
+                  GD {{ fi.gudang }} {{ fi.blok }}
+                </span>
+              </div>
+              <div v-if="fi.notes && fi.notes !== '-'" class="text-[11px] truncate" :style="{ color: 'var(--color-text-secondary)' }">
+                {{ fi.notes }}
+              </div>
+              <div class="text-[10px] text-rose-500 break-words">
+                Error: {{ fi.lastError }}
+              </div>
+            </div>
+          </div>
+          <div
+            v-else-if="outboxStatus.lastError"
+            class="p-3 rounded-xl border text-[11px] text-rose-500 break-words"
+            style="background-color: rgba(229,57,53,0.08); border-color: rgba(229,57,53,0.3);"
+          >
+            {{ outboxStatus.lastError }}
+          </div>
+        </div>
+
+        <div
+          class="px-5 py-3.5 border-t flex items-center justify-end gap-2.5"
+          :style="{ borderColor: 'var(--color-border-primary)', backgroundColor: 'var(--color-surface-secondary)' }"
+        >
+          <button
+            type="button"
+            @click="dismissFailedPopup"
+            class="btn-appsheet-cancel"
+          >
+            Tutup
+          </button>
+          <button
+            v-if="!isGuest"
+            type="button"
+            :disabled="isRetryingOutbox"
+            @click="retryServerOutboxErrors"
+            class="btn-appsheet-save disabled:opacity-60"
+          >
+            {{ isRetryingOutbox ? 'Mengirim Ulang...' : 'Kirim Ulang Sekarang' }}
+          </button>
+        </div>
+      </div>
+    </div>
+
     <!-- GLOBAL QUICK SEARCH MODAL (CTRL+K) -->
     <QuickSearchModal :open="showQuickSearch" @close="showQuickSearch = false" />
   </div>
@@ -1131,10 +1252,18 @@ const { toasts, removeToast } = useToast()
 const { user: authUser, logout } = useAuth()
 const {
   outboxStatus,
+  isCheckingStatus,
+  isRetryingOutbox,
+  showFailedPopup,
   refreshOutboxStatus,
   retryServerOutboxErrors,
+  dismissFailedPopup,
   resumeSheetsQueue
 } = useSheetsQueue()
+
+const handleCheckOutbox = async () => {
+  await refreshOutboxStatus({ showFeedback: true, openPopupOnError: true })
+}
 
 // PULL-TO-REFRESH STATE (MOBILE & ANDROID APK)
 const PTR_THRESHOLD = 68
