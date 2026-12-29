@@ -449,13 +449,32 @@
               >
                 🤖 {{ aiResultText }}
               </div>
-              <img
+              <div
                 v-if="aiPhotoPreview"
-                :src="aiPhotoPreview"
-                alt="Preview AI"
-                class="mt-2 w-full max-h-48 object-contain rounded-lg border"
+                class="mt-2 relative w-full rounded-lg overflow-hidden border"
                 style="border-color: rgba(255,255,255,0.12);"
-              />
+              >
+                <img
+                  :src="aiPhotoPreview"
+                  alt="Preview AI"
+                  class="w-full h-auto block"
+                />
+                <div
+                  v-for="(box, bIdx) in aiBoxes"
+                  :key="bIdx"
+                  class="absolute border-2 border-amber-400 bg-amber-400/15 pointer-events-none flex items-center justify-center"
+                  :style="{
+                    top: `${(Number(box[0] || 0) / 10)}%`,
+                    left: `${(Number(box[1] || 0) / 10)}%`,
+                    height: `${Math.max(2, (Number(box[2] || 0) - Number(box[0] || 0)) / 10)}%`,
+                    width: `${Math.max(2, (Number(box[3] || 0) - Number(box[1] || 0)) / 10)}%`
+                  }"
+                >
+                  <span class="px-1 rounded text-[9px] font-mono font-extrabold bg-amber-400 text-gray-950 leading-tight">
+                    {{ bIdx + 1 }}
+                  </span>
+                </div>
+              </div>
             </div>
           </div>
 
@@ -1010,6 +1029,7 @@ const isSaving = ref(false)
 const isCountingAi = ref(false)
 const aiPhotoPreview = ref<string | null>(null)
 const aiResultText = ref('')
+const aiBoxes = ref<number[][]>([])
 
 const onSizeChanged = () => {
   const found = masterSizes.value.find(s => s.id === selectedSizeId.value)
@@ -1035,6 +1055,7 @@ const resetCalc = () => {
   loosePcs.value = null
   aiPhotoPreview.value = null
   aiResultText.value = ''
+  aiBoxes.value = []
   onSizeChanged()
 }
 
@@ -1217,26 +1238,53 @@ const blokTodayOpnames = computed(() => {
   return blokHistoryOpnames.value.filter(o => String(o.input_date || '') === todayIso)
 })
 
+const compressImageForAi = (file: File): Promise<string> => {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onerror = () => reject(new Error('Gagal membaca foto'))
+    reader.onload = () => {
+      const img = new Image()
+      img.onerror = () => resolve(String(reader.result || ''))
+      img.onload = () => {
+        const maxDim = 1280
+        let w = img.width
+        let h = img.height
+        if (w > maxDim || h > maxDim) {
+          const ratio = Math.min(maxDim / w, maxDim / h)
+          w = Math.round(w * ratio)
+          h = Math.round(h * ratio)
+        }
+        const canvas = document.createElement('canvas')
+        canvas.width = w
+        canvas.height = h
+        const ctx = canvas.getContext('2d')
+        if (!ctx) { resolve(String(reader.result || '')); return }
+        ctx.drawImage(img, 0, 0, w, h)
+        resolve(canvas.toDataURL('image/jpeg', 0.82))
+      }
+      img.src = String(reader.result || '')
+    }
+    reader.readAsDataURL(file)
+  })
+}
+
 const handleAiPhoto = async (e: Event) => {
   const input = e.target as HTMLInputElement
   const file = input.files?.[0]
   if (!file) return
   isCountingAi.value = true
-  aiResultText.value = 'Menghitung ujung pipa dengan AI...'
+  aiBoxes.value = []
+  aiResultText.value = 'Mengompres & menghitung ujung pipa dengan AI...'
   try {
-    const dataUrl = await new Promise<string>((resolve, reject) => {
-      const reader = new FileReader()
-      reader.onload = () => resolve(String(reader.result || ''))
-      reader.onerror = () => reject(new Error('Gagal membaca foto'))
-      reader.readAsDataURL(file)
-    })
+    const dataUrl = await compressImageForAi(file)
     aiPhotoPreview.value = dataUrl
-    const res = await $fetch<{ ok: boolean; count?: number; notes?: string; error?: string }>('/api/opname/count-pipes', {
+    const res = await $fetch<{ ok: boolean; count?: number; notes?: string; boxes?: number[][]; error?: string }>('/api/opname/count-pipes', {
       method: 'POST',
       body: { image: dataUrl }
     })
     if (res.ok && typeof res.count === 'number') {
       loosePcs.value = res.count
+      aiBoxes.value = Array.isArray(res.boxes) ? res.boxes : []
       aiResultText.value = `Terdeteksi ${res.count} pipa lepas${res.notes ? ` — ${res.notes}` : ''}`
       showSuccess(`AI mendeteksi ${res.count} pipa lepas!`)
     } else {
