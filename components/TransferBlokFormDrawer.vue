@@ -179,12 +179,13 @@
             type="text"
             required
             placeholder="Contoh: TRF-001 atau 988/SJAG"
-            class="w-full px-3.5 py-2.5 border rounded font-mono text-sm outline-none"
+            class="w-full px-3.5 py-2.5 border rounded font-mono text-sm outline-none transition-colors"
             :style="{
-              borderColor: 'var(--color-border-primary)',
+              borderColor: validationError && !form.nomorDokumen.trim() ? '#E53935' : 'var(--color-border-primary)',
               backgroundColor: 'var(--color-surface-elevated)',
               color: 'var(--color-text-primary)'
             }"
+            @input="validationError = ''"
           />
         </div>
 
@@ -239,6 +240,16 @@
         </div>
       </form>
 
+      <!-- INLINE VALIDATION ALERT -->
+      <div
+        v-if="validationError"
+        class="mx-5 mb-2 px-3.5 py-2.5 rounded-lg border text-xs font-medium flex items-center gap-2 flex-shrink-0"
+        style="background-color: rgba(229, 57, 53, 0.1); border-color: rgba(229, 57, 53, 0.35); color: #E53935;"
+      >
+        <span>⚠️</span>
+        <span>{{ validationError }}</span>
+      </div>
+
       <!-- BOTTOM ACTION BAR -->
       <div
         class="px-5 pt-3 border-t flex items-center gap-3 flex-shrink-0"
@@ -261,8 +272,10 @@
 import { ref } from 'vue'
 import type { InventoryItem } from '~/types/inventory'
 import { ALL_BLOKS, computeNewSloc } from '~/composables/useMasterData'
+import { useToast } from '~/composables/useToast'
 
 const bloks = ALL_BLOKS
+const { showError } = useToast()
 
 const props = defineProps<{
   item: InventoryItem
@@ -310,11 +323,38 @@ const onFileChange = (e: Event, which: 'asal' | 'tujuan') => {
 }
 
 const isSubmitting = ref(false)
+const validationError = ref('')
 
 const handleSubmit = () => {
   if (isSubmitting.value) return
+  validationError.value = ''
+
+  if (!form.value.tanggal) {
+    validationError.value = 'Tanggal & jam transfer wajib diisi!'
+    showError(validationError.value)
+    return
+  }
+  if (!form.value.targetGudang) {
+    validationError.value = 'Gudang Penerima wajib dipilih!'
+    showError(validationError.value)
+    return
+  }
+  if (!form.value.targetBlok.trim()) {
+    validationError.value = 'Blok Penerima wajib dipilih!'
+    showError(validationError.value)
+    return
+  }
   const qty = Number(form.value.jumlah || 0)
-  if (qty <= 0 || !form.value.targetBlok.trim() || !form.value.nomorDokumen.trim()) return
+  if (qty <= 0) {
+    validationError.value = 'Jumlah transfer harus lebih dari 0!'
+    showError(validationError.value)
+    return
+  }
+  if (!form.value.nomorDokumen.trim()) {
+    validationError.value = 'Nomor Dokumen wajib diisi sebelum menyimpan!'
+    showError(validationError.value)
+    return
+  }
 
   isSubmitting.value = true
   emit('submit', {
