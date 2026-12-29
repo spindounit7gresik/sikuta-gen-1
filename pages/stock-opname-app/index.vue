@@ -444,46 +444,79 @@
 
               <div
                 v-if="aiResultText"
-                class="mt-2 px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-indigo-300 border"
-                style="background: rgba(99,102,241,0.15); border-color: rgba(99,102,241,0.35);"
+                class="mt-2 px-2.5 py-1.5 rounded-lg text-[11px] font-bold border flex items-center justify-between gap-2"
+                :class="aiEngine === 'yolo' ? 'text-emerald-300' : 'text-indigo-300'"
+                :style="aiEngine === 'yolo'
+                  ? { background: 'rgba(16,185,129,0.14)', borderColor: 'rgba(16,185,129,0.35)' }
+                  : { background: 'rgba(99,102,241,0.15)', borderColor: 'rgba(99,102,241,0.35)' }"
               >
-                🤖 {{ aiResultText }}
+                <span class="leading-snug">{{ aiEngine === 'yolo' ? '⚡' : '🤖' }} {{ aiResultText }}</span>
+                <span
+                  v-if="aiEngine"
+                  class="px-1.5 py-0.5 rounded text-[9px] font-mono font-extrabold uppercase flex-shrink-0"
+                  :style="aiEngine === 'yolo'
+                    ? { background: '#10b981', color: '#052e16' }
+                    : { background: '#6366f1', color: '#ffffff' }"
+                >
+                  {{ aiEngine === 'yolo' ? 'YOLO' : 'GEMINI' }}
+                </span>
               </div>
-              <div
-                v-if="aiPhotoPreview"
-                class="mt-2 relative w-full rounded-lg overflow-hidden border"
-                style="border-color: rgba(255,255,255,0.12);"
-              >
-                <img
-                  :src="aiPhotoPreview"
-                  alt="Preview AI"
-                  class="w-full h-auto block"
-                />
+
+              <div v-if="aiPhotoPreview" class="mt-2 space-y-1.5">
+                <!-- Toolbar Koreksi Titik -->
                 <div
-                  v-for="(pt, pIdx) in aiPoints"
-                  :key="`pt-${pIdx}`"
-                  class="absolute -translate-x-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-amber-400 text-gray-950 font-mono text-[9px] font-extrabold flex items-center justify-center shadow border border-black/60 pointer-events-none"
-                  :style="{
-                    top: `${(Number(pt[0] || 0) / 10)}%`,
-                    left: `${(Number(pt[1] || 0) / 10)}%`
-                  }"
+                  class="flex items-center justify-between gap-1.5 px-2 py-1.5 rounded-lg border text-[10px]"
+                  style="background: rgba(15,23,42,0.8); border-color: rgba(255,255,255,0.1);"
                 >
-                  {{ pIdx + 1 }}
-                </div>
-                <div
-                  v-for="(box, bIdx) in aiBoxes"
-                  :key="`bx-${bIdx}`"
-                  class="absolute border-2 border-amber-400 bg-amber-400/15 pointer-events-none flex items-center justify-center"
-                  :style="{
-                    top: `${(Number(box[0] || 0) / 10)}%`,
-                    left: `${(Number(box[1] || 0) / 10)}%`,
-                    height: `${Math.max(2, (Number(box[2] || 0) - Number(box[0] || 0)) / 10)}%`,
-                    width: `${Math.max(2, (Number(box[3] || 0) - Number(box[1] || 0)) / 10)}%`
-                  }"
-                >
-                  <span class="px-1 rounded text-[9px] font-mono font-extrabold bg-amber-400 text-gray-950 leading-tight">
-                    {{ bIdx + 1 }}
+                  <span class="text-amber-300 font-semibold leading-tight">
+                    👆 Ketuk pipa kosong = <strong>+1</strong> · Ketuk angka = <strong>-1</strong>
                   </span>
+                  <div class="flex items-center gap-1 flex-shrink-0">
+                    <button
+                      type="button"
+                      :disabled="aiPointsHistory.length === 0"
+                      @click="undoAiPoint"
+                      class="px-2 py-1 rounded font-bold bg-slate-700 text-gray-200 disabled:opacity-35 cursor-pointer"
+                    >
+                      ↩️ Undo
+                    </button>
+                    <button
+                      type="button"
+                      :disabled="aiPoints.length === 0"
+                      @click="resetAiPoints"
+                      class="px-2 py-1 rounded font-bold bg-rose-900/70 text-rose-200 disabled:opacity-35 cursor-pointer"
+                    >
+                      🗑️ Reset
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Interactive Tap-to-Add / Tap-to-Remove Photo Canvas -->
+                <div
+                  @click="addAiPointFromEvent"
+                  class="relative w-full rounded-lg overflow-hidden border cursor-crosshair select-none touch-manipulation"
+                  style="border-color: rgba(245,158,11,0.35);"
+                >
+                  <img
+                    :src="aiPhotoPreview"
+                    alt="Preview AI"
+                    draggable="false"
+                    class="w-full h-auto block pointer-events-none select-none"
+                  />
+                  <button
+                    v-for="(pt, pIdx) in aiPoints"
+                    :key="`pt-${pIdx}`"
+                    type="button"
+                    title="Ketuk untuk hapus titik ini"
+                    @click.stop="removeAiPoint(pIdx)"
+                    class="absolute -translate-x-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-amber-400 hover:bg-rose-500 hover:text-white text-gray-950 font-mono text-[9px] font-extrabold flex items-center justify-center shadow border border-black/70 cursor-pointer transition-transform active:scale-90"
+                    :style="{
+                      top: `${(Number(pt[0] || 0) / 10)}%`,
+                      left: `${(Number(pt[1] || 0) / 10)}%`
+                    }"
+                  >
+                    {{ pIdx + 1 }}
+                  </button>
                 </div>
               </div>
             </div>
@@ -1040,7 +1073,9 @@ const isSaving = ref(false)
 const isCountingAi = ref(false)
 const aiPhotoPreview = ref<string | null>(null)
 const aiResultText = ref('')
+const aiEngine = ref<'yolo' | 'gemini' | ''>('')
 const aiPoints = ref<number[][]>([])
+const aiPointsHistory = ref<number[][][]>([])
 const aiBoxes = ref<number[][]>([])
 
 const onSizeChanged = () => {
@@ -1067,7 +1102,9 @@ const resetCalc = () => {
   loosePcs.value = null
   aiPhotoPreview.value = null
   aiResultText.value = ''
+  aiEngine.value = ''
   aiPoints.value = []
+  aiPointsHistory.value = []
   aiBoxes.value = []
   onSizeChanged()
 }
@@ -1293,34 +1330,90 @@ const compressImageForAi = (file: File): Promise<string> => {
   })
 }
 
+const pushAiHistory = () => {
+  aiPointsHistory.value.push(aiPoints.value.map(p => [p[0], p[1]]))
+  if (aiPointsHistory.value.length > 30) aiPointsHistory.value.shift()
+}
+
+const syncLooseFromPoints = () => {
+  loosePcs.value = aiPoints.value.length
+  aiResultText.value = `Total terhitung: ${aiPoints.value.length} pipa lepas (bisa ketuk foto untuk koreksi)`
+}
+
+const addAiPointFromEvent = (ev: MouseEvent) => {
+  if (isCountingAi.value) return
+  const el = ev.currentTarget as HTMLElement | null
+  if (!el) return
+  const rect = el.getBoundingClientRect()
+  if (rect.width <= 0 || rect.height <= 0) return
+  const px = Math.min(995, Math.max(5, Math.round(((ev.clientX - rect.left) / rect.width) * 1000)))
+  const py = Math.min(995, Math.max(5, Math.round(((ev.clientY - rect.top) / rect.height) * 1000)))
+  pushAiHistory()
+  aiPoints.value = [...aiPoints.value, [py, px]]
+  syncLooseFromPoints()
+}
+
+const removeAiPoint = (idx: number) => {
+  if (isCountingAi.value) return
+  pushAiHistory()
+  aiPoints.value = aiPoints.value.filter((_, i) => i !== idx)
+  syncLooseFromPoints()
+}
+
+const undoAiPoint = () => {
+  const prev = aiPointsHistory.value.pop()
+  if (!prev) return
+  aiPoints.value = prev
+  syncLooseFromPoints()
+}
+
+const resetAiPoints = () => {
+  if (aiPoints.value.length === 0) return
+  pushAiHistory()
+  aiPoints.value = []
+  syncLooseFromPoints()
+}
+
 const handleAiPhoto = async (e: Event) => {
   const input = e.target as HTMLInputElement
   const file = input.files?.[0]
   if (!file) return
   isCountingAi.value = true
+  aiEngine.value = ''
   aiPoints.value = []
+  aiPointsHistory.value = []
   aiBoxes.value = []
-  aiResultText.value = 'Menghitung ujung pipa dengan AI (~3 detik)...'
+  aiResultText.value = 'Menghitung ujung pipa dengan AI...'
   try {
     const dataUrl = await compressImageForAi(file)
     aiPhotoPreview.value = dataUrl
-    const res = await $fetch<{ ok: boolean; count?: number; notes?: string; points?: number[][]; boxes?: number[][]; error?: string }>('/api/opname/count-pipes', {
+    const res = await $fetch<{
+      ok: boolean
+      engine?: 'yolo' | 'gemini'
+      count?: number
+      notes?: string
+      points?: number[][]
+      boxes?: number[][]
+      error?: string
+    }>('/api/opname/count-pipes', {
       method: 'POST',
       body: { image: dataUrl }
     })
+    aiEngine.value = res.engine || ''
     if (res.ok && typeof res.count === 'number') {
-      loosePcs.value = res.count
-      aiPoints.value = Array.isArray(res.points) ? res.points : []
-      aiBoxes.value = Array.isArray(res.boxes) ? res.boxes : []
-      aiResultText.value = `Terdeteksi ${res.count} pipa lepas${res.notes ? ` — ${res.notes}` : ''}`
-      showSuccess(`AI mendeteksi ${res.count} pipa lepas!`)
+      const pts = Array.isArray(res.points) ? res.points : []
+      aiPoints.value = pts
+      aiBoxes.value = []
+      loosePcs.value = pts.length > 0 ? pts.length : res.count
+      aiResultText.value = `Terdeteksi ${loosePcs.value} pipa lepas${res.notes ? ` — ${res.notes}` : ''}`
+      showSuccess(`${res.engine === 'yolo' ? 'YOLO' : 'AI'} mendeteksi ${loosePcs.value} pipa lepas!`)
     } else {
-      aiResultText.value = res.error || 'AI belum dapat menghitung foto ini.'
-      showError(aiResultText.value)
+      aiResultText.value = `${res.error || 'AI belum dapat menghitung foto ini.'} (Tetap bisa ketuk foto untuk hitung manual)`
+      showError(res.error || 'AI belum dapat menghitung foto ini.')
     }
   } catch (err: any) {
-    aiResultText.value = err?.data?.statusMessage || 'Gagal menghubungi AI Counter.'
-    showError(aiResultText.value)
+    aiResultText.value = `${err?.data?.statusMessage || 'Gagal menghubungi AI Counter.'} (Tetap bisa ketuk foto untuk hitung manual)`
+    showError(err?.data?.statusMessage || 'Gagal menghubungi AI Counter.')
   } finally {
     isCountingAi.value = false
     input.value = ''
