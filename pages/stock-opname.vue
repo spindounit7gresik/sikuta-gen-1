@@ -907,7 +907,7 @@ import { useOperator } from '~/composables/useOperator'
 import { ALL_BLOKS, computeNewSloc, useMasterData } from '~/composables/useMasterData'
 import { useToast } from '~/composables/useToast'
 import { useSheetsQueue } from '~/composables/useSheetsQueue'
-import { parseSikutaTimestamp, matchesSmartSearch, formatDatetimeLocalToSikuta } from '~/utils/dateSort'
+import { parseSikutaTimestamp, matchesSmartSearch, sikutaDateToDatetimeLocal, formatDatetimeLocalToSikuta } from '~/utils/dateSort'
 import { downloadCsv, formatExportDateStamp } from '~/utils/exportCsv'
 
 interface OpnameRow {
@@ -1230,9 +1230,9 @@ const openEditDrawer = () => {
     diameter: r.diameter || matched?.ukuran || '',
     kelas: r.kelas || matched?.kelas || '',
     totalStok: Number(r.totalStok ?? 0),
-    tanggalUpdate: toLocalDatetimeInput(),
+    tanggalUpdate: sikutaDateToDatetimeLocal(r.tanggalUpdate),
     totalOpname: Number(r.totalOpname ?? formTotalOpname.value ?? r.totalStok ?? 0),
-    tanggalOpname: toLocalDatetimeInput(),
+    tanggalOpname: sikutaDateToDatetimeLocal(r.tanggalOpname),
     operator: r.operator || activeOperator.value || 'Dendi Setiawan'
   }
   showEditDrawer.value = true

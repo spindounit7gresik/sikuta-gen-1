@@ -895,7 +895,7 @@ import { useOperator } from '~/composables/useOperator'
 import { useWarehouse } from '~/composables/useWarehouse'
 import { useToast } from '~/composables/useToast'
 import { useSheetsQueue } from '~/composables/useSheetsQueue'
-import { parseSikutaTimestamp, formatSikutaDateTime, matchesSmartSearch, toLocalDatetimeInput, formatDatetimeLocalToSikuta } from '~/utils/dateSort'
+import { parseSikutaTimestamp, formatSikutaDateTime, matchesSmartSearch, sikutaDateToDatetimeLocal, formatDatetimeLocalToSikuta } from '~/utils/dateSort'
 
 const props = defineProps<{
   item: InventoryItem
@@ -1079,7 +1079,7 @@ const startEditFull = () => {
   editFullFileName.value = ''
   const t = selectedTrx.value
   fullForm.value = {
-    tanggal: toLocalDatetimeInput(),
+    tanggal: sikutaDateToDatetimeLocal(t.transaction_date || t.created_at),
     keterangan: t.notes || '',
     masuk: getMasukVal(t),
     keluar: getKeluarVal(t),

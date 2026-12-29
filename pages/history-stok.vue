@@ -971,7 +971,7 @@ import { useOperator } from '~/composables/useOperator'
 import { useToast } from '~/composables/useToast'
 import { useSheetsQueue } from '~/composables/useSheetsQueue'
 import type { StockTransaction } from '~/types/inventory'
-import { parseSikutaTimestamp, matchesSmartSearch, formatSikutaDateTime, toLocalDatetimeInput, formatDatetimeLocalToSikuta } from '~/utils/dateSort'
+import { parseSikutaTimestamp, matchesSmartSearch, formatSikutaDateTime, sikutaDateToDatetimeLocal, formatDatetimeLocalToSikuta } from '~/utils/dateSort'
 import { downloadCsv, formatExportDateStamp } from '~/utils/exportCsv'
 
 const { transactions, items, initStore, scheduleSilentSync } = useWarehouse()
@@ -1283,7 +1283,7 @@ const startEditFull = () => {
   }
   const t = selectedTrx.value
   fullForm.value = {
-    tanggal: toLocalDatetimeInput(),
+    tanggal: sikutaDateToDatetimeLocal(t.transaction_date || t.created_at),
     keterangan: t.notes || '',
     masuk: getMasukVal(t),
     keluar: getKeluarVal(t),

@@ -93,6 +93,19 @@ export function toLocalDatetimeInput(d = new Date()): string {
 }
 
 /**
+ * Convert an existing SIKUTA date string (e.g. "16/12/2026 19.09.05") into
+ * HTML <input type="datetime-local"> value ("2026-12-16T19:09").
+ * Falls back to current local time only if empty or unparseable.
+ */
+export function sikutaDateToDatetimeLocal(raw?: string | null): string {
+  const s = String(raw || '').trim()
+  if (!s) return toLocalDatetimeInput()
+  const ts = parseSikutaTimestamp(s)
+  if (!ts) return toLocalDatetimeInput()
+  return toLocalDatetimeInput(new Date(ts))
+}
+
+/**
  * Convert HTML datetime-local ("2026-12-28T13:25") into official SIKUTA format ("28/12/2026 13.25.00").
  */
 export function formatDatetimeLocalToSikuta(raw?: string | null): string {
