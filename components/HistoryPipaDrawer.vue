@@ -618,17 +618,71 @@
                 </select>
               </div>
 
-              <!-- Gambar (Link Google Drive) -->
-              <div class="space-y-1">
+              <!-- Gambar (Kamera / Galeri) -->
+              <div class="space-y-1.5">
                 <label class="block text-xs font-semibold" :style="{ color: 'var(--color-text-secondary)' }">
-                  Gambar (Link Google Drive)
+                  Gambar
                 </label>
+
                 <input
-                  v-model="fullForm.gambar"
-                  type="url"
-                  class="appsheet-input text-xs"
-                  placeholder="https://drive.google.com/file/d/... (opsional)"
+                  ref="editFullFileInput"
+                  type="file"
+                  accept="image/*"
+                  class="hidden"
+                  @change="onEditFullImagePicked"
                 />
+
+                <div
+                  v-if="editFullImagePreview"
+                  class="relative border rounded-xl overflow-hidden p-2 flex items-center justify-between gap-3"
+                  :style="{ borderColor: 'var(--color-border-primary)', backgroundColor: 'var(--color-surface-secondary)' }"
+                >
+                  <div class="flex items-center gap-3 min-w-0">
+                    <img :src="editFullImagePreview" alt="Preview Gambar" class="w-16 h-16 rounded-lg object-cover border flex-shrink-0" :style="{ borderColor: 'var(--color-border-primary)' }" />
+                    <div class="min-w-0">
+                      <div class="text-xs font-semibold truncate" :style="{ color: 'var(--color-text-primary)' }">
+                        {{ editFullFileName || 'Foto terpilih' }}
+                      </div>
+                      <div class="text-[11px]" :style="{ color: 'var(--color-text-tertiary)' }">
+                        Ketuk Ganti untuk ambil foto / pilih galeri
+                      </div>
+                    </div>
+                  </div>
+                  <div class="flex items-center gap-1.5 flex-shrink-0">
+                    <button
+                      type="button"
+                      @click="triggerEditFullCamera"
+                      class="px-2.5 py-1.5 rounded-lg border text-xs font-medium cursor-pointer"
+                      :style="{ borderColor: 'var(--color-border-primary)', backgroundColor: 'var(--color-surface-elevated)', color: 'var(--color-text-primary)' }"
+                    >
+                      Ganti
+                    </button>
+                    <button
+                      type="button"
+                      @click="clearEditFullImage"
+                      class="px-2 py-1.5 rounded-lg text-xs font-bold text-red-600 cursor-pointer hover:bg-red-500/10"
+                      title="Hapus foto"
+                    >
+                      ✕
+                    </button>
+                  </div>
+                </div>
+
+                <button
+                  v-else
+                  type="button"
+                  @click="triggerEditFullCamera"
+                  class="w-full h-24 rounded-xl border-2 border-dashed flex flex-col items-center justify-center gap-1.5 cursor-pointer transition-colors hover:border-red-400 active:scale-[0.99]"
+                  :style="{ borderColor: 'var(--color-border-primary)', backgroundColor: 'var(--color-surface-secondary)', color: 'var(--color-text-secondary)' }"
+                  title="Ambil foto atau pilih gambar dari galeri"
+                >
+                  <svg class="w-8 h-8 opacity-75" fill="currentColor" viewBox="0 0 24 24">
+                    <path d="M9 2L7.17 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2h-3.17L15 2H9zm3 15c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.65 0-3 1.35-3 3s1.35 3 3 3 3-1.35 3-3-1.35-3-3-3z" />
+                  </svg>
+                  <span class="text-[11px] font-medium px-3 truncate max-w-full">
+                    {{ fullForm.gambar ? 'Foto tersimpan • Ketuk untuk ganti' : 'Ambil Foto / Pilih dari Galeri' }}
+                  </span>
+                </button>
               </div>
 
               <!-- Kode Material -->
@@ -881,6 +935,35 @@ const fullForm = ref({
   blok: 'A1'
 })
 
+const editFullFileInput = ref<HTMLInputElement | null>(null)
+const editFullImagePreview = ref<string | null>(null)
+const editFullFileName = ref('')
+
+const triggerEditFullCamera = () => {
+  editFullFileInput.value?.click()
+}
+
+const onEditFullImagePicked = (e: Event) => {
+  const input = e.target as HTMLInputElement
+  const file = input.files?.[0]
+  if (!file) return
+  if (editFullImagePreview.value) {
+    URL.revokeObjectURL(editFullImagePreview.value)
+  }
+  editFullImagePreview.value = URL.createObjectURL(file)
+  editFullFileName.value = file.name
+}
+
+const clearEditFullImage = () => {
+  if (editFullImagePreview.value) {
+    URL.revokeObjectURL(editFullImagePreview.value)
+    editFullImagePreview.value = null
+  }
+  editFullFileName.value = ''
+  fullForm.value.gambar = ''
+  if (editFullFileInput.value) editFullFileInput.value.value = ''
+}
+
 const verifForm = ref({
   status: '',
   komentar: ''
@@ -989,6 +1072,11 @@ const selectTransaction = (trx: StockTransaction) => {
 
 const startEditFull = () => {
   if (!selectedTrx.value) return
+  if (editFullImagePreview.value) {
+    URL.revokeObjectURL(editFullImagePreview.value)
+    editFullImagePreview.value = null
+  }
+  editFullFileName.value = ''
   const t = selectedTrx.value
   fullForm.value = {
     tanggal: toLocalDatetimeInput(),
