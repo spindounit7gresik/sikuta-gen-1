@@ -1,36 +1,53 @@
 import { readBody } from 'h3'
 import { getNeonClient } from '~/server/utils/db'
 import { syncDeltaFromSikutaSheets } from '~/server/utils/sikutaSync'
+import { ensureSheetsOutboxSchema } from '~/server/utils/sheetsOutbox'
+import { getSessionUser } from '~/server/utils/auth'
 
 /**
- * Fast 2-way incremental sync: pulls any new, edited, or deleted rows
- * from Google Sheets (including inputs made from AppSheet lama) into Neon DB.
- * When `forceStok: true` (manual user click on Sync button), also refreshes
- * `rekap_status_stok` & `rekap_opname` so stock totals match Google Sheets 100%.
+ * 1-Way Single Source of Truth Mode:
+ * - Automatic reverse callbacks from Google Sheets (`apps-script-onChange`) are ignored
+ *   so stale Google Sheets state NEVER overwrites Neon or brings deleted rows back!
+ * - Only explicit Admin Cut-Off pulls (`manualCutoff: true` from authenticated session)
+ *   pull Google Sheets into Neon and reset stale pending outbox items.
  */
 export default defineEventHandler(async (event) => {
+  const body = await readBody(event).catch(() => ({}))
+  const manualCutoff = Boolean(body?.manualCutoff)
+
+  if (!manualCutoff) {
+    return {
+      ok: true,
+      skipped: true,
+      mode: 'one-way-neon-primary',
+      addedMuatan: 0,
+      updatedMuatan: 0,
+      deletedMuatan: 0
+    }
+  }
+
+  const user = await getSessionUser(event)
+  if (!user) {
+    throw createError({ statusCode: 401, statusMessage: 'Hanya Admin terautentikasi yang dapat menjalankan Cut-Off dari Google Sheets.' })
+  }
+
   const sql = getNeonClient(event)
   if (!sql) {
     return { ok: false, addedMuatan: 0, deletedMuatan: 0, message: 'DATABASE_URL belum dikonfigurasi' }
   }
 
-  let forceStok = false
   try {
-    const body = await readBody(event).catch(() => null)
-    forceStok = Boolean(body?.forceStok)
-  } catch {}
-
-  try {
-    const result = await syncDeltaFromSikutaSheets(sql, { forceStok })
+    await ensureSheetsOutboxSchema(sql)
+    const result = await syncDeltaFromSikutaSheets(sql, { forceStok: true })
     return {
       ok: true,
       ...result
     }
   } catch (err: any) {
-    console.error('[sync/sheets] failed:', err)
+    console.error('[sync/sheets] cutoff failed:', err)
     throw createError({
       statusCode: 500,
-      statusMessage: err?.message || 'Gagal menyinkronkan data dari Google Sheets'
+      statusMessage: err?.message || 'Gagal menyamakan data awal dari Google Sheets'
     })
   }
 })

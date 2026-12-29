@@ -1,5 +1,6 @@
 import { getNeonClient } from '~/server/utils/db'
 import { computeNewSlocServer } from '~/server/utils/sikutaSync'
+import { enqueueSheetsOutbox } from '~/server/utils/sheetsOutbox'
 
 export default defineEventHandler(async (event) => {
   const sql = getNeonClient(event)
@@ -135,7 +136,8 @@ export default defineEventHandler(async (event) => {
         `
       ])
 
-      return { transaction: outRows[0], pairedIn: inRows[0], sheetsPayloads: [outPayload, inPayload] }
+      await enqueueSheetsOutbox(sql, [outPayload, inPayload])
+      return { transaction: outRows[0], pairedIn: inRows[0] }
     } catch (err: any) {
       console.error('Neon transfer pair error:', err)
       throw createError({
@@ -263,7 +265,8 @@ export default defineEventHandler(async (event) => {
       `
     }
 
-    return { transaction: rows[0], sheetsPayload }
+    await enqueueSheetsOutbox(sql, sheetsPayload)
+    return { transaction: rows[0] }
   } catch (err: any) {
     throw createError({
       statusCode: 500,

@@ -1,5 +1,6 @@
 import { getRouterParam } from 'h3'
 import { getNeonClient } from '~/server/utils/db'
+import { enqueueSheetsOutbox } from '~/server/utils/sheetsOutbox'
 
 export default defineEventHandler(async (event) => {
   const sql = getNeonClient(event)
@@ -32,14 +33,15 @@ export default defineEventHandler(async (event) => {
       `
     }
 
-    // Return immediately (<250ms); client background queue (`useSheetsQueue`) relays to `/api/sheets/push`
+    // Queue deletion in server-side Neon outbox (`public.sheets_outbox`) — pulled automatically by Apps Script
+    await enqueueSheetsOutbox(sql, {
+      action: 'DELETE_TRANSACTION',
+      id
+    })
+
     return {
       ok: true,
-      id,
-      sheetsPayload: {
-        action: 'DELETE_TRANSACTION',
-        id
-      }
+      id
     }
   } catch (err: any) {
     if (err?.statusCode) throw err

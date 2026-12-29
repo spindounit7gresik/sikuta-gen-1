@@ -7,7 +7,9 @@ const OPERATOR_GUARD_ALLOWLIST = new Set([
   '/api/operator/login',
   '/api/operator/logout',
   '/api/auth/logout',
-  '/api/sync/sheets'
+  '/api/sync/sheets',
+  '/api/outbox/pull',
+  '/api/outbox/ack'
 ])
 
 export default defineEventHandler(async (event) => {

@@ -152,54 +152,34 @@ export const useWarehouse = () => {
   let lastSheetsSyncTs = 0
 
   // 2-Way Sync: pulls latest changes from Google Sheets (AppSheet lama / manual edits) -> Neon -> UI
+  /**
+   * 1-Way Neon Primary Refresh (`↻` button & mobile pull-to-refresh):
+   * Refreshes directly from Neon PostgreSQL (~200ms) across operators — NEVER overwrites
+   * Neon with stale Google Sheets rows so deleted/edited data can NEVER bounce back!
+   */
   const syncFromSheets = async (silent = false) => {
     if (!import.meta.client) return null
     const now = Date.now()
-    // Throttle background silent polls to at most once every 30s
     if (silent && now - lastSheetsSyncTs < 30000) return null
     if (activeSheetsSyncPromise) return activeSheetsSyncPromise
 
     const run = async () => {
       isSyncing.value = true
       try {
-        const res = await $fetch<{
-          ok: boolean
-          addedMuatan: number
-          updatedMuatan?: number
-          deletedMuatan: number
-          totalMuatan: number
-          updatedStok?: number
-        }>('/api/sync/sheets', {
-          method: 'POST',
-          body: { forceStok: !silent }
-        })
-
         lastSheetsSyncTs = Date.now()
         await initStore(true, true)
 
         if (import.meta.client) {
-          window.dispatchEvent(new CustomEvent('sikuta:sheets-synced', { detail: res }))
+          window.dispatchEvent(new CustomEvent('sikuta:sheets-synced', { detail: { neonOnly: true } }))
         }
 
         if (!silent) {
-          const added = Number(res?.addedMuatan || 0)
-          const updated = Number(res?.updatedMuatan || 0)
-          const deleted = Number(res?.deletedMuatan || 0)
-          if (added > 0 || updated > 0 || deleted > 0) {
-            const parts = []
-            if (added > 0) parts.push(`+${added} baru`)
-            if (updated > 0) parts.push(`${updated} diperbarui`)
-            if (deleted > 0) parts.push(`${deleted} dihapus`)
-            showSuccess(`Sinkronisasi Sheets selesai (${parts.join(', ')})!`)
-          } else {
-            showSuccess('Data sudah sinkron & paling baru dengan Google Sheets!')
-          }
+          showSuccess('Data terbaru dari server Neon sudah dimuat!')
         }
-        return res
+        return { ok: true }
       } catch (err: any) {
-        console.error('2-way Sheets sync error:', err)
         if (!silent) {
-          showError(err?.data?.statusMessage || 'Gagal menyinkronkan dari Google Sheets.')
+          showError(err?.data?.statusMessage || 'Gagal memuat data terbaru dari server Neon.')
         }
         return null
       } finally {
@@ -210,6 +190,34 @@ export const useWarehouse = () => {
 
     activeSheetsSyncPromise = run()
     return activeSheetsSyncPromise
+  }
+
+  /**
+   * Explicit 1x Admin Cut-Off Pull from Google Sheets -> Neon (inside `▾` menu only).
+   */
+  const runInitialCutoffFromSheets = async () => {
+    if (!import.meta.client || isSyncing.value) return null
+    isSyncing.value = true
+    try {
+      const res = await $fetch<{
+        ok: boolean
+        addedMuatan?: number
+        updatedMuatan?: number
+        deletedMuatan?: number
+      }>('/api/sync/sheets', {
+        method: 'POST',
+        body: { manualCutoff: true }
+      })
+      await initStore(true, true)
+      window.dispatchEvent(new CustomEvent('sikuta:sheets-synced', { detail: res }))
+      showSuccess('Data awal dari Google Sheets berhasil disamakan 100% ke Neon!')
+      return res
+    } catch (err: any) {
+      showError(err?.data?.statusMessage || 'Gagal menyamakan data awal dari Google Sheets.')
+      return null
+    } finally {
+      isSyncing.value = false
+    }
   }
 
   // Start hemat-kuota sync: 1x initial load + instant cross-tab sync + ultra-lightweight (~100 B)
@@ -449,6 +457,7 @@ export const useWarehouse = () => {
     lastSyncedAt,
     initStore,
     syncFromSheets,
+    runInitialCutoffFromSheets,
     startAutoSync,
     scheduleSilentSync,
     addItem,

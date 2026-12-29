@@ -1,6 +1,6 @@
 import { readBody } from 'h3'
 import { getNeonClient } from '~/server/utils/db'
-import { forwardToAppsScript } from '~/server/utils/gsheetWebhook'
+import { enqueueSheetsOutbox } from '~/server/utils/sheetsOutbox'
 
 export default defineEventHandler(async (event) => {
   const body = await readBody(event)
@@ -37,19 +37,18 @@ export default defineEventHandler(async (event) => {
         nama_mudah = EXCLUDED.nama_mudah,
         diameter = EXCLUDED.diameter
     `
+    await enqueueSheetsOutbox(sql, {
+      action: 'ADD_PRODUCT',
+      kode_produk: kodeProduk,
+      jenis,
+      deskripsi,
+      ukuran,
+      class: kelas,
+      pengerjaan,
+      nama_mudah: namaMudah,
+      diameter: ukuran
+    })
   }
-
-  forwardToAppsScript(event, {
-    action: 'ADD_PRODUCT',
-    kode_produk: kodeProduk,
-    jenis,
-    deskripsi,
-    ukuran,
-    class: kelas,
-    pengerjaan,
-    nama_mudah: namaMudah,
-    diameter: ukuran
-  })
 
   return {
     ok: true,

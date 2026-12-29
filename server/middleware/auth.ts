@@ -12,7 +12,9 @@ export default defineEventHandler(async (event) => {
   if (
     pathname.startsWith('/api/auth/') ||
     pathname === '/api/health' ||
-    pathname === '/api/sync/sheets'
+    pathname === '/api/sync/sheets' ||
+    pathname === '/api/outbox/pull' ||
+    pathname === '/api/outbox/ack'
   ) return
 
   const user = await getSessionUser(event)

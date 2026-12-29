@@ -230,72 +230,157 @@ function enqueueDeferredDownstream_(actionType, triggerRow, kodeMaterial, gudang
   }
 }
 
-function runDeferredDownstream() {
-  const props = PropertiesService.getScriptProperties();
+function pullAndExecuteNeonOutbox_() {
+  const pullUrl = CONFIG.SIKUTA_APP_URL + '/api/outbox/pull';
+  const ackUrl = CONFIG.SIKUTA_APP_URL + '/api/outbox/ack';
+  let resp;
+  try {
+    resp = UrlFetchApp.fetch(pullUrl, {
+      method: 'get',
+      headers: { 'x-api-key': CONFIG.BACKUP_API_KEY },
+      muteHttpExceptions: true
+    });
+  } catch (err) {
+    Logger.log('pullNeonOutbox network notice: ' + err);
+    return 0;
+  }
 
-  // 1. Proses dulu semua inbox dari doPost (TRANSACTION / EDIT / DELETE / OPNAME / ADD_PRODUCT)
-  const rawInbox = props.getProperty('SIKUTA_INBOX_QUEUE');
-  if (rawInbox) {
-    props.deleteProperty('SIKUTA_INBOX_QUEUE');
-    let inbox = [];
-    try { inbox = JSON.parse(rawInbox); } catch (_) { inbox = []; }
-    if (Array.isArray(inbox) && inbox.length > 0) {
-      Logger.log('▶ Memproses ' + inbox.length + ' antrean inbox dari SIKUTA GEN 1...');
-      for (let i = 0; i < inbox.length; i++) {
-        const item = inbox[i];
-        if (!item || !item.data) continue;
-        const action = String(item.action || 'TRANSACTION').toUpperCase();
-        try {
-          let res;
-          if (action === 'EDIT_TRANSACTION') {
-            res = handleEditTransaction_(item.data);
-          } else if (action === 'DELETE_TRANSACTION') {
-            res = handleDeleteTransaction_(item.data);
-          } else if (action === 'OPNAME') {
-            res = handleOpnameDirect_(item.data);
-          } else if (action === 'ADD_PRODUCT') {
-            res = handleAddProduct_(item.data);
-          } else {
-            res = handleTransaction_(item.data);
+  if (resp.getResponseCode() !== 200) {
+    Logger.log('pullNeonOutbox HTTP ' + resp.getResponseCode() + ': ' + resp.getContentText().slice(0, 200));
+    return 0;
+  }
+
+  let body = {};
+  try { body = JSON.parse(resp.getContentText() || '{}'); } catch (_) { return 0; }
+  const jobs = Array.isArray(body.jobs) ? body.jobs : [];
+  if (jobs.length === 0) return 0;
+
+  Logger.log('▶ Menarik ' + jobs.length + ' antrean baru dari Neon sheets_outbox...');
+  const doneIds = [];
+  const failed = [];
+
+  for (let i = 0; i < jobs.length; i++) {
+    const job = jobs[i];
+    if (!job || !job.id || !job.payload) continue;
+    const action = String(job.action || job.payload.action || 'TRANSACTION').toUpperCase();
+    try {
+      let res;
+      if (action === 'EDIT_TRANSACTION') {
+        res = handleEditTransaction_(job.payload);
+      } else if (action === 'DELETE_TRANSACTION') {
+        res = handleDeleteTransaction_(job.payload);
+      } else if (action === 'OPNAME') {
+        res = handleOpnameDirect_(job.payload);
+      } else if (action === 'ADD_PRODUCT') {
+        res = handleAddProduct_(job.payload);
+      } else {
+        res = handleTransaction_(job.payload);
+      }
+      // Note: DELETE_TRANSACTION returning ID_NOT_FOUND means row is already gone -> treat as done!
+      doneIds.push(job.id);
+      Logger.log('✅ Outbox #' + job.id + ' [' + action + ']: ' + JSON.stringify(res));
+    } catch (err) {
+      Logger.log('❌ Outbox #' + job.id + ' [' + action + '] gagal: ' + err);
+      failed.push({ id: job.id, error: String(err) });
+    }
+  }
+
+  try {
+    UrlFetchApp.fetch(ackUrl, {
+      method: 'post',
+      contentType: 'application/json',
+      headers: { 'x-api-key': CONFIG.BACKUP_API_KEY },
+      payload: JSON.stringify({ doneIds: doneIds, failed: failed }),
+      muteHttpExceptions: true
+    });
+  } catch (err) {
+    Logger.log('ackNeonOutbox notice: ' + err);
+  }
+
+  return doneIds.length;
+}
+
+function runDeferredDownstream() {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(5000)) {
+    Logger.log('⏭️ Sinkron sebelumnya masih berjalan — lewati putaran ini agar tidak bentrok.');
+    return;
+  }
+
+  try {
+    // 0. Tarik & eksekusi semua antrean baru dari tabel `sheets_outbox` di Neon (Mode 1 Arah Utama)
+    const pulledCount = pullAndExecuteNeonOutbox_();
+
+    const props = PropertiesService.getScriptProperties();
+
+    // 1. Proses juga sisa inbox lama dari doPost jika ada
+    const rawInbox = props.getProperty('SIKUTA_INBOX_QUEUE');
+    if (rawInbox) {
+      props.deleteProperty('SIKUTA_INBOX_QUEUE');
+      let inbox = [];
+      try { inbox = JSON.parse(rawInbox); } catch (_) { inbox = []; }
+      if (Array.isArray(inbox) && inbox.length > 0) {
+        Logger.log('▶ Memproses ' + inbox.length + ' antrean inbox legacy...');
+        for (let i = 0; i < inbox.length; i++) {
+          const item = inbox[i];
+          if (!item || !item.data) continue;
+          const action = String(item.action || 'TRANSACTION').toUpperCase();
+          try {
+            let res;
+            if (action === 'EDIT_TRANSACTION') {
+              res = handleEditTransaction_(item.data);
+            } else if (action === 'DELETE_TRANSACTION') {
+              res = handleDeleteTransaction_(item.data);
+            } else if (action === 'OPNAME') {
+              res = handleOpnameDirect_(item.data);
+            } else if (action === 'ADD_PRODUCT') {
+              res = handleAddProduct_(item.data);
+            } else {
+              res = handleTransaction_(item.data);
+            }
+            Logger.log('✅ Inbox [' + action + ']: ' + JSON.stringify(res));
+          } catch (err) {
+            Logger.log('❌ Inbox error [' + action + ']: ' + err);
           }
-          Logger.log('✅ Inbox [' + action + ']: ' + JSON.stringify(res));
-        } catch (err) {
-          Logger.log('❌ Inbox error [' + action + ']: ' + err);
         }
       }
     }
-  }
 
-  // 2. Lalu proses semua antrean Kartu Stok Drive, Rekap Opname, Rekap SJAG, & Customer Baru
-  const raw = props.getProperty('SIKUTA_DOWNSTREAM_QUEUE');
-  if (!raw) {
-    if (!rawInbox) Logger.log('ℹ️ Antrean kosong (tidak ada transaksi tertunda).');
-    return;
-  }
-  props.deleteProperty('SIKUTA_DOWNSTREAM_QUEUE');
-
-  let jobs = [];
-  try { jobs = JSON.parse(raw); } catch (_) { return; }
-  if (!Array.isArray(jobs) || jobs.length === 0) return;
-
-  Logger.log('▶ Memproses ' + jobs.length + ' antrean Kartu Stok / Opname...');
-  const txSs = SpreadsheetApp.openById(CONFIG.TX_SPREADSHEET_ID);
-  const seenKey = {};
-  for (let i = 0; i < jobs.length; i++) {
-    const j = jobs[i];
-    if (!j || !j.kodeMaterial) continue;
-    if (j.notes && !/^(Dari|Ke)\s+gudang\s+/i.test(j.notes)) {
-      backupCustomerBaruJikaBelumAda_(j.notes);
+    // 2. Proses semua antrean Kartu Stok Drive, Rekap Opname, Rekap SJAG, & Customer Baru
+    const raw = props.getProperty('SIKUTA_DOWNSTREAM_QUEUE');
+    if (!raw) {
+      if (!rawInbox && pulledCount === 0) {
+        Logger.log('ℹ️ Antrean kosong (tidak ada transaksi tertunda).');
+      }
+      return;
     }
-    const dedupKey = j.kodeMaterial + '|' + j.gudang + '|' + j.blok + '|' + (j.nomorDokumen || '');
-    if (seenKey[dedupKey]) continue;
-    seenKey[dedupKey] = true;
-    try {
-      const res = syncAllDownstream_(txSs, j.actionType, j.triggerRow, j.kodeMaterial, j.gudang, j.blok, j.nomorDokumen);
-      Logger.log('✅ Selesai [' + dedupKey + ']: ' + JSON.stringify(res));
-    } catch (err) {
-      Logger.log('❌ runDeferredDownstream item error [' + dedupKey + ']: ' + err);
+    props.deleteProperty('SIKUTA_DOWNSTREAM_QUEUE');
+
+    let jobs = [];
+    try { jobs = JSON.parse(raw); } catch (_) { return; }
+    if (!Array.isArray(jobs) || jobs.length === 0) return;
+
+    Logger.log('▶ Memproses ' + jobs.length + ' antrean Kartu Stok / Opname...');
+    const txSs = SpreadsheetApp.openById(CONFIG.TX_SPREADSHEET_ID);
+    const seenKey = {};
+    for (let i = 0; i < jobs.length; i++) {
+      const j = jobs[i];
+      if (!j || !j.kodeMaterial) continue;
+      if (j.notes && !/^(Dari|Ke)\s+gudang\s+/i.test(j.notes)) {
+        backupCustomerBaruJikaBelumAda_(j.notes);
+      }
+      const dedupKey = j.kodeMaterial + '|' + j.gudang + '|' + j.blok + '|' + (j.nomorDokumen || '');
+      if (seenKey[dedupKey]) continue;
+      seenKey[dedupKey] = true;
+      try {
+        const res = syncAllDownstream_(txSs, j.actionType, j.triggerRow, j.kodeMaterial, j.gudang, j.blok, j.nomorDokumen);
+        Logger.log('✅ Selesai [' + dedupKey + ']: ' + JSON.stringify(res));
+      } catch (err) {
+        Logger.log('❌ runDeferredDownstream item error [' + dedupKey + ']: ' + err);
+      }
     }
+  } finally {
+    try { lock.releaseLock(); } catch (_) {}
   }
 }
 
@@ -428,10 +513,24 @@ function formatSikutaId_(rawId) {
 
 function appendRekapMuatan_(txSs, rowObj) {
   const sheet = txSs.getSheetByName(CONFIG.SHEET_REKAP_MUATAN) || txSs.getSheets()[0];
+  const cleanId = formatSikutaId_(rowObj.id);
+
+  // Pengaman anti-dobel (idempotent): jika ID sudah pernah masuk ke Rekap Muatan, lewati!
+  const lastExisting = Math.max(1, sheet.getLastRow());
+  if (lastExisting >= 2 && rowObj.id) {
+    const dup = sheet
+      .getRange(2, 1, lastExisting - 1, 1)
+      .createTextFinder(cleanId)
+      .matchEntireCell(true)
+      .findNext();
+    if (dup) {
+      return dup.getRow();
+    }
+  }
+
   const nextRow = findNextEmptyRowByColA_(sheet);
   const tglDate = parseToDateObj_(rowObj.tanggal);
   const nowDate = new Date();
-  const cleanId = formatSikutaId_(rowObj.id);
 
   sheet.getRange(nextRow, 1, 1, 11).setValues([[
     cleanId,
@@ -962,42 +1061,36 @@ function testIzinDanKoneksi() {
 
 /**
  * ============================================================================
- * 8. AUTO-CALLBACK REALTIME KE SIKUTA GEN 1 SAAT SHEETS / APPSHEET BERUBAH
+ * 8. MODE 1 ARAH (NEON -> GOOGLE SHEETS & KARTU STOK TIAP 1 MENIT)
+ *    Jalankan `pasangTriggerCallback` (atau `pasangTriggerOutbox`) 1 kali saja.
+ *    Trigger balik `onSpreadsheetChangeCallback` otomatis dihapus agar Google Sheets
+ *    TIDAK PERNAH menimpa balik Neon!
  * ============================================================================
  */
-function onSpreadsheetChangeCallback(e) {
-  const cache = CacheService.getScriptCache();
-  if (cache.get('sikuta_cb_lock')) return;
-  cache.put('sikuta_cb_lock', '1', 15);
-
-  try {
-    UrlFetchApp.fetch(CONFIG.SIKUTA_APP_URL + '/api/sync/sheets', {
-      method: 'post',
-      contentType: 'application/json',
-      payload: JSON.stringify({ source: 'apps-script-onChange' }),
-      muteHttpExceptions: true
-    });
-  } catch (err) {
-    Logger.log('onSpreadsheetChangeCallback notice: ' + err);
-  }
+function onSpreadsheetChangeCallback(_e) {
+  // Dinonaktifkan pada Mode 1 Arah (Neon Primary) agar data tidak pernah balik lagi.
 }
 
-function pasangTriggerCallback() {
+function pasangTriggerOutbox() {
   const existing = ScriptApp.getProjectTriggers();
   for (let i = 0; i < existing.length; i++) {
     const fn = existing[i].getHandlerFunction();
-    if (fn === 'onSpreadsheetChangeCallback' || fn === 'runDeferredDownstream' || fn === 'runDeferredDownstream_') {
+    if (
+      fn === 'onSpreadsheetChangeCallback' ||
+      fn === 'runDeferredDownstream' ||
+      fn === 'runDeferredDownstream_' ||
+      fn === 'tarikAntreanDariNeon'
+    ) {
       ScriptApp.deleteTrigger(existing[i]);
     }
   }
-  const txSs = SpreadsheetApp.openById(CONFIG.TX_SPREADSHEET_ID);
-  ScriptApp.newTrigger('onSpreadsheetChangeCallback')
-    .forSpreadsheet(txSs)
-    .onChange()
-    .create();
   ScriptApp.newTrigger('runDeferredDownstream')
     .timeBased()
     .everyMinutes(1)
     .create();
-  Logger.log('✅ Trigger On Change & Trigger Kartu Stok (tiap 1 menit) berhasil dipasang!');
+  Logger.log('✅ Mode 1 Arah aktif! Trigger penarik Neon Outbox -> Google Sheets & Kartu Stok (tiap 1 menit) berhasil dipasang!');
+}
+
+function pasangTriggerCallback() {
+  pasangTriggerOutbox();
 }

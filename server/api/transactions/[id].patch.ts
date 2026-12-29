@@ -1,6 +1,7 @@
 import { getRouterParam, readBody } from 'h3'
 import { getNeonClient } from '~/server/utils/db'
 import { computeNewSlocServer } from '~/server/utils/sikutaSync'
+import { enqueueSheetsOutbox } from '~/server/utils/sheetsOutbox'
 import { formatNowWib } from '~/utils/dateSort'
 
 export default defineEventHandler(async (event) => {
@@ -52,20 +53,21 @@ export default defineEventHandler(async (event) => {
         WHERE computed_key = ${computedKey}
       `
 
+      await enqueueSheetsOutbox(sql, {
+        action: 'EDIT_TRANSACTION',
+        mode: 'KASIE',
+        id,
+        verifikasi_kasie: verifikasi,
+        komentar_kasie: komentar,
+        tanggal_verifikasi_kasie: nowFormatted
+      })
+
       return {
         ok: true,
         id,
         verifikasi_kasie: verifikasi,
         komentar_kasie: komentar,
-        tanggal_verifikasi_kasie: nowFormatted,
-        sheetsPayload: {
-          action: 'EDIT_TRANSACTION',
-          mode: 'KASIE',
-          id,
-          verifikasi_kasie: verifikasi,
-          komentar_kasie: komentar,
-          tanggal_verifikasi_kasie: nowFormatted
-        }
+        tanggal_verifikasi_kasie: nowFormatted
       }
     }
 
@@ -96,20 +98,21 @@ export default defineEventHandler(async (event) => {
         WHERE computed_key = ${computedKey}
       `
 
+      await enqueueSheetsOutbox(sql, {
+        action: 'EDIT_TRANSACTION',
+        mode: 'KADEP',
+        id,
+        verifikasi_kadep: verifikasi,
+        komentar_kadep: komentar,
+        tanggal_verifikasi_kadep: nowFormatted
+      })
+
       return {
         ok: true,
         id,
         verifikasi_kadep: verifikasi,
         komentar_kadep: komentar,
-        tanggal_verifikasi_kadep: nowFormatted,
-        sheetsPayload: {
-          action: 'EDIT_TRANSACTION',
-          mode: 'KADEP',
-          id,
-          verifikasi_kadep: verifikasi,
-          komentar_kadep: komentar,
-          tanggal_verifikasi_kadep: nowFormatted
-        }
+        tanggal_verifikasi_kadep: nowFormatted
       }
     }
 
@@ -186,6 +189,23 @@ export default defineEventHandler(async (event) => {
       }
     }
 
+    await enqueueSheetsOutbox(sql, {
+      action: 'EDIT_TRANSACTION',
+      mode: 'FULL',
+      id,
+      tanggal,
+      keterangan,
+      masuk,
+      keluar,
+      nomor_dokumen,
+      petugas,
+      gambar: gambar || '',
+      kode_material,
+      gudang,
+      blok,
+      sloc
+    })
+
     return {
       ok: true,
       id,
@@ -200,23 +220,7 @@ export default defineEventHandler(async (event) => {
       kode_material,
       gudang,
       blok,
-      sloc,
-      sheetsPayload: {
-        action: 'EDIT_TRANSACTION',
-        mode: 'FULL',
-        id,
-        tanggal,
-        keterangan,
-        masuk,
-        keluar,
-        nomor_dokumen,
-        petugas,
-        gambar: gambar || '',
-        kode_material,
-        gudang,
-        blok,
-        sloc
-      }
+      sloc
     }
   } catch (err: any) {
     if (err?.statusCode) throw err

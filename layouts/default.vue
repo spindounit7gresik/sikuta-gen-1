@@ -154,14 +154,48 @@
         <!-- MOBILE MORE POPUP -->
         <div
           v-if="showMobileMoreMenu"
-          class="absolute right-0 top-12 w-56 border rounded-lg shadow-xl py-1.5 text-xs z-50"
+          class="absolute right-0 top-12 w-72 border rounded-xl shadow-xl py-2 text-xs z-50"
           :style="{ backgroundColor: 'var(--color-surface-elevated)', borderColor: 'var(--color-border-primary)' }"
         >
-          <div class="px-3.5 py-2 border-b" :style="{ borderColor: 'var(--color-border-secondary)' }">
-            <p class="font-semibold" :style="{ color: 'var(--color-text-primary)' }">Status Sinkronisasi</p>
-            <p class="text-[11px] mt-0.5" :style="{ color: 'var(--color-text-tertiary)' }">
-              {{ isConnected ? 'Terhubung Neon (Cloud)' : 'Mode Lokal (Offline)' }}
-            </p>
+          <div class="px-3.5 py-2 border-b space-y-1.5" :style="{ borderColor: 'var(--color-border-secondary)' }">
+            <div class="flex items-center justify-between">
+              <p class="font-bold" :style="{ color: 'var(--color-text-primary)' }">Database Utama: Neon</p>
+              <span class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-500/15 text-emerald-600">1 Arah</span>
+            </div>
+            <div
+              class="p-2 rounded-lg border space-y-1"
+              :style="{ backgroundColor: 'var(--color-surface-secondary)', borderColor: 'var(--color-border-primary)' }"
+            >
+              <div class="flex items-center gap-1.5 font-semibold" :style="{ color: 'var(--color-text-primary)' }">
+                <span
+                  class="w-2 h-2 rounded-full flex-shrink-0"
+                  :class="outboxStatus.errorCount > 0 ? 'bg-rose-500' : outboxStatus.pendingCount > 0 ? 'bg-amber-500 animate-pulse' : 'bg-emerald-500'"
+                />
+                <span v-if="outboxStatus.pendingCount === 0 && outboxStatus.errorCount === 0">
+                  Google Sheets: Semua Terkirim
+                </span>
+                <span v-else-if="outboxStatus.pendingCount > 0">
+                  Menunggu ke Sheets: {{ outboxStatus.pendingCount }} data
+                </span>
+                <span v-else>
+                  Tertunda ke Sheets: {{ outboxStatus.errorCount }} data
+                </span>
+              </div>
+              <p class="text-[11px]" :style="{ color: 'var(--color-text-tertiary)' }">
+                <template v-if="outboxStatus.pendingCount > 0">Otomatis diproses server &le; 1 menit</template>
+                <template v-else-if="outboxStatus.lastProcessedWib">Update terakhir: {{ outboxStatus.lastProcessedWib }}</template>
+                <template v-else>Backup otomatis ke Sheets &amp; Kartu Stok aktif</template>
+              </p>
+              <button
+                v-if="outboxStatus.errorCount > 0 && !isGuest"
+                type="button"
+                @click="retryServerOutboxErrors"
+                class="mt-1 px-2.5 py-1 rounded-md text-[11px] font-semibold text-white cursor-pointer"
+                style="background-color: #E53935;"
+              >
+                Kirim Ulang yang Tertunda
+              </button>
+            </div>
           </div>
           <button
             @click="cycleTheme(); showMobileMoreMenu = false"
@@ -173,6 +207,15 @@
             <span class="text-[11px]" :style="{ color: 'var(--color-text-tertiary)' }">
               {{ themeMode === 'dark' ? 'Gelap' : 'Terang' }}
             </span>
+          </button>
+          <button
+            v-if="!isGuest"
+            @click="confirmInitialCutoff"
+            type="button"
+            class="w-full text-left px-3.5 py-2 border-t text-[11px] font-medium active:bg-black/5 cursor-pointer"
+            :style="{ borderColor: 'var(--color-border-secondary)', color: 'var(--color-text-secondary)' }"
+          >
+            Samakan Awal dari Google Sheets (1x)
           </button>
         </div>
       </div>
@@ -305,15 +348,109 @@
           </div>
         </div>
 
-        <!-- SYNC POPUP DROPDOWN -->
+        <!-- SYNC POPUP DROPDOWN (ADMIN MONITOR FOR SERVER-SIDE SHEETS OUTBOX) -->
         <div
           v-if="showSyncMenu"
-          class="absolute right-12 top-12 mt-1 w-56 border rounded-lg shadow-lg py-1.5 text-xs z-50"
+          class="absolute right-12 top-12 mt-1 w-80 border rounded-xl shadow-xl py-2 text-xs z-50"
           :style="{ backgroundColor: 'var(--color-surface-elevated)', borderColor: 'var(--color-border-primary)' }"
         >
-          <div class="px-3 py-2">
-            <p class="font-semibold" :style="{ color: 'var(--color-text-primary)' }">Status Sinkronisasi</p>
-            <p class="text-[11px] mt-0.5" :style="{ color: 'var(--color-text-tertiary)' }">{{ isConnected ? 'Terhubung Neon (Cloud)' : 'Mode Lokal (Offline)' }}</p>
+          <div class="px-3.5 py-2 border-b space-y-2" :style="{ borderColor: 'var(--color-border-secondary)' }">
+            <div class="flex items-center justify-between">
+              <p class="font-bold" :style="{ color: 'var(--color-text-primary)' }">Pusat Data: Neon Cloud</p>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-600">
+                1 Arah &bull; Anti-Bentrok
+              </span>
+            </div>
+
+            <div
+              class="p-2.5 rounded-lg border space-y-1"
+              :style="{ backgroundColor: 'var(--color-surface-secondary)', borderColor: 'var(--color-border-primary)' }"
+            >
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-1.5 font-semibold" :style="{ color: 'var(--color-text-primary)' }">
+                  <span
+                    class="w-2 h-2 rounded-full flex-shrink-0"
+                    :class="outboxStatus.errorCount > 0 ? 'bg-rose-500' : outboxStatus.pendingCount > 0 ? 'bg-amber-500 animate-pulse' : 'bg-emerald-500'"
+                  />
+                  <span v-if="outboxStatus.pendingCount === 0 && outboxStatus.errorCount === 0">
+                    Google Sheets: Semua Terkirim (0 antrean)
+                  </span>
+                  <span v-else-if="outboxStatus.pendingCount > 0">
+                    Menunggu dikirim: {{ outboxStatus.pendingCount }} data
+                  </span>
+                  <span v-else>
+                    Tertunda: {{ outboxStatus.errorCount }} data
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  @click="refreshOutboxStatus"
+                  class="text-[11px] font-medium hover:underline cursor-pointer"
+                  :style="{ color: 'var(--color-text-tertiary)' }"
+                  title="Cek status terbaru"
+                >
+                  Cek
+                </button>
+              </div>
+
+              <p class="text-[11px]" :style="{ color: 'var(--color-text-tertiary)' }">
+                <template v-if="outboxStatus.pendingCount > 0">
+                  Otomatis ditulis ke Sheets &amp; Kartu Stok &le; 1 menit
+                </template>
+                <template v-else-if="outboxStatus.lastProcessedWib">
+                  Terakhir masuk Sheets: {{ outboxStatus.lastProcessedWib }}
+                </template>
+                <template v-else>
+                  Semua transaksi otomatis di-backup ke Sheets &amp; Kartu Stok
+                </template>
+              </p>
+
+              <p v-if="outboxStatus.errorCount > 0 && outboxStatus.lastError" class="text-[10px] text-rose-500 truncate" :title="outboxStatus.lastError">
+                Info: {{ outboxStatus.lastError }}
+              </p>
+
+              <button
+                v-if="outboxStatus.errorCount > 0 && !isGuest"
+                type="button"
+                @click="retryServerOutboxErrors"
+                class="mt-1 px-2.5 py-1 rounded-md text-[11px] font-semibold text-white cursor-pointer hover:opacity-90"
+                style="background-color: #E53935;"
+              >
+                Kirim Ulang ke Sheets
+              </button>
+            </div>
+          </div>
+
+          <div class="py-1">
+            <a
+              href="https://docs.google.com/spreadsheets/d/1I3qUfC0nUgFfQ9Timv6Q4BR5YvR2HDCCINsL5oeddp8/edit"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="block px-3.5 py-1.5 hover:bg-black/5 transition-colors"
+              :style="{ color: 'var(--color-text-primary)' }"
+            >
+              Buka Google Sheets (Rekap Muatan) &rarr;
+            </a>
+            <a
+              href="https://drive.google.com/drive/folders/1pdheFoTU5cmhc9eOkcDcP4FgTguJCU3e"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="block px-3.5 py-1.5 hover:bg-black/5 transition-colors"
+              :style="{ color: 'var(--color-text-primary)' }"
+            >
+              Buka Folder Kartu Stok (Drive) &rarr;
+            </a>
+          </div>
+
+          <div v-if="!isGuest" class="pt-1 mt-1 border-t" :style="{ borderColor: 'var(--color-border-secondary)' }">
+            <button
+              type="button"
+              @click="confirmInitialCutoff"
+              class="w-full text-left px-3.5 py-1.5 text-[11px] hover:bg-black/5 transition-colors cursor-pointer"
+              :style="{ color: 'var(--color-text-tertiary)' }"
+            >
+              Samakan Awal dari Google Sheets (1x Cut-Off)
+            </button>
           </div>
         </div>
 
@@ -966,59 +1103,6 @@
       </div>
     </div>
 
-    <!-- BACKGROUND SHEETS SYNC QUEUE INDICATOR (NON-BLOCKING) -->
-    <transition
-      enter-active-class="transition ease-out duration-200"
-      enter-from-class="opacity-0 translate-y-2"
-      enter-to-class="opacity-100 translate-y-0"
-      leave-active-class="transition ease-in duration-150"
-      leave-from-class="opacity-100 translate-y-0"
-      leave-to-class="opacity-0 translate-y-2"
-    >
-      <div
-        v-if="pendingSheetsCount > 0"
-        class="fixed bottom-20 md:bottom-4 left-3 md:left-6 z-40 pointer-events-none flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium shadow-lg border backdrop-blur-md"
-        :style="{
-          backgroundColor: 'var(--color-surface-primary)',
-          borderColor: 'var(--color-border-primary)',
-          color: 'var(--color-text-secondary)'
-        }"
-      >
-        <svg class="w-3.5 h-3.5 animate-spin text-emerald-500 flex-shrink-0" fill="none" viewBox="0 0 24 24">
-          <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3" />
-          <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v3a5 5 0 00-5 5H4z" />
-        </svg>
-        <span>Sinkron Sheets ({{ pendingSheetsCount }} antrean)...</span>
-      </div>
-      <div
-        v-else-if="failedSheetsCount > 0"
-        class="fixed bottom-20 md:bottom-4 left-3 md:left-6 z-40 flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium shadow-lg border bg-rose-600 text-white border-rose-700 max-w-[92vw]"
-        :title="lastFailedSheetError || 'Gagal mengirim ke Google Sheets'"
-      >
-        <svg class="w-3.5 h-3.5 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
-        </svg>
-        <span class="truncate">
-          {{ failedSheetsCount }} gagal kirim ke Sheets<template v-if="lastFailedSheetError"> ({{ lastFailedSheetError }})</template>
-        </span>
-        <button
-          type="button"
-          @click="retryFailedJobs"
-          class="px-2 py-0.5 rounded-full bg-white text-rose-700 font-semibold text-[11px] hover:bg-rose-50 active:scale-95 transition cursor-pointer flex-shrink-0"
-        >
-          Coba Lagi
-        </button>
-        <button
-          type="button"
-          @click="dismissFailedJobs"
-          class="w-5 h-5 rounded-full flex items-center justify-center hover:bg-white/20 transition cursor-pointer flex-shrink-0"
-          title="Tutup"
-        >
-          ✕
-        </button>
-      </div>
-    </transition>
-
     <!-- GLOBAL QUICK SEARCH MODAL (CTRL+K) -->
     <QuickSearchModal :open="showQuickSearch" @close="showQuickSearch = false" />
   </div>
@@ -1039,21 +1123,18 @@ import { useSheetsQueue } from '~/composables/useSheetsQueue'
 const route = useRoute()
 const router = useRouter()
 const { activeOperator, isGuest } = useOperator()
-const { isSyncing, lastSyncedAt, initStore, syncFromSheets, startAutoSync } = useWarehouse()
+const { isSyncing, lastSyncedAt, initStore, syncFromSheets, runInitialCutoffFromSheets, startAutoSync } = useWarehouse()
 const { isConnected } = useDatabase()
 const { themeMode, toggleTheme } = useTheme()
 const { promptInstall } = usePwa()
 const { toasts, removeToast } = useToast()
 const { user: authUser, logout } = useAuth()
 const {
-  failedJobs: failedSheetJobs,
-  pendingCount: pendingSheetsCount,
-  failedCount: failedSheetsCount,
-  retryFailedJobs,
-  dismissFailedJobs,
+  outboxStatus,
+  refreshOutboxStatus,
+  retryServerOutboxErrors,
   resumeSheetsQueue
 } = useSheetsQueue()
-const lastFailedSheetError = computed(() => failedSheetJobs.value[0]?.lastError || '')
 
 // PULL-TO-REFRESH STATE (MOBILE & ANDROID APK)
 const PTR_THRESHOLD = 68
@@ -1184,6 +1265,26 @@ const cycleTheme = () => {
 
 const triggerSync = async () => {
   await syncFromSheets(false)
+}
+
+watch(showSyncMenu, (open) => {
+  if (open) void refreshOutboxStatus()
+})
+
+watch(showMobileMoreMenu, (open) => {
+  if (open) void refreshOutboxStatus()
+})
+
+const confirmInitialCutoff = async () => {
+  showSyncMenu.value = false
+  showMobileMoreMenu.value = false
+  if (typeof window !== 'undefined') {
+    const ok = window.confirm(
+      'Samakan data awal dari Google Sheets ke Neon sekarang?\n\nGunakan fitur ini hanya 1 kali untuk menyamakan data awal sebelum seluruh operator menggunakan SIKUTA GEN 1.'
+    )
+    if (!ok) return
+  }
+  await runInitialCutoffFromSheets()
 }
 
 const handleShareApp = async () => {

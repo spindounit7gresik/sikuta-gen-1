@@ -1,4 +1,5 @@
 import { getNeonClient } from '~/server/utils/db'
+import { enqueueSheetsOutbox } from '~/server/utils/sheetsOutbox'
 import { formatNowWib } from '~/utils/dateSort'
 
 export default defineEventHandler(async (event) => {
@@ -68,7 +69,7 @@ export default defineEventHandler(async (event) => {
   }
 
   const opnameRow = rows[0] || null
-  const sheetsPayload = {
+  await enqueueSheetsOutbox(sql, {
     action: 'OPNAME',
     id: body.id,
     sku: opnameRow?.kode_material || body.sku || '',
@@ -78,7 +79,7 @@ export default defineEventHandler(async (event) => {
     totalOpname,
     tanggalOpname: body.tanggalOpname || nowStr,
     operator: body.operator || ''
-  }
+  })
 
-  return { opname: opnameRow, sheetsPayload }
+  return { opname: opnameRow }
 })
