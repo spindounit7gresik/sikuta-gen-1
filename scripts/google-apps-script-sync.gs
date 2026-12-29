@@ -745,6 +745,7 @@ function handleEditTransaction_(data, releaseNow_) {
   const newDateObj = parseToDateObj_(data.tanggal || prevRow[1]);
   sheet.getRange(r, 2).setValue(newDateObj).setNumberFormat('dd/MM/yyyy HH.mm.ss').setHorizontalAlignment('left');
   // Single batch write for D..K (8x faster than 8 individual setValue calls)
+  // NOTE: JANGAN PERNAH menulis ke Kolom L (12) atau Kolom S (19) karena dikontrol ARRAYFORMULA di L1 & S1!
   sheet.getRange(r, 4, 1, 8).setValues([[
     data.keterangan || '',
     Number(data.masuk || 0),
@@ -755,15 +756,6 @@ function handleEditTransaction_(data, releaseNow_) {
     newBlok,
     data.gambar || ''
   ]]);
-  // Update Col L (Tanggal Potong) & Col S (Tanggal Formatted) jika bukan formula agar selalu cocok dengan Tanggal (Col B)
-  const colLRange = sheet.getRange(r, 12);
-  if (!colLRange.getFormula()) {
-    colLRange.setValue(newDateObj).setNumberFormat('dd/MM/yyyy').setHorizontalAlignment('left');
-  }
-  const colSRange = sheet.getRange(r, 19);
-  if (!colSRange.getFormula()) {
-    colSRange.setValue(newDateObj).setNumberFormat('dd/MM/yyyy HH.mm.ss').setHorizontalAlignment('left');
-  }
   sheet.getRange(r, 20).setNumberFormat('@').setValue(String(newDok)).setHorizontalAlignment('left');
 
   // Release ScriptLock & return immediately (~1.5s); Drive/Kartu Stok/Opname runs 1s later in background!
