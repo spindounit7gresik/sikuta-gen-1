@@ -18,7 +18,7 @@ export default defineEventHandler(async (event) => {
 
   const cfEnv = (event.context as { cloudflare?: { env?: Record<string, string> } })?.cloudflare?.env
   const roboflowKey = (cfEnv?.ROBOFLOW_API_KEY || process.env.ROBOFLOW_API_KEY || '').trim()
-  const roboflowModel = (cfEnv?.ROBOFLOW_MODEL_ID || process.env.ROBOFLOW_MODEL_ID || 'pipe-counting-eyj5e/1').trim()
+  const customRoboflowModel = (cfEnv?.ROBOFLOW_MODEL_ID || process.env.ROBOFLOW_MODEL_ID || '').trim()
   const geminiKey = (cfEnv?.GEMINI_API_KEY || process.env.GEMINI_API_KEY || '').trim()
 
   const mimeMatch = imageData.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,/)
@@ -29,75 +29,97 @@ export default defineEventHandler(async (event) => {
   // ENGINE 1: ROBOFLOW YOLO (PRIMARY — FAST & ACCURATE FOR DENSE PIPE STACKS)
   // =========================================================================
   if (roboflowKey) {
-    const cleanModel = roboflowModel.replace(/^\/+|\/+$/g, '')
+    const defaultPublicModels = [
+      'pipe-counter-kemlj/1',
+      'pipe-counter-kemlj/2',
+      'pipe-counter-lqhbm/1',
+      'pipe_counting-lsfwd/1'
+    ]
+    const modelsToTry = customRoboflowModel
+      ? [customRoboflowModel.replace(/^\/+|\/+$/g, ''), ...defaultPublicModels]
+      : defaultPublicModels
+
     const confidence = Math.min(85, Math.max(15, Math.round(Number(body?.confidence || 35))))
     const overlap = 45
-    const rfUrl = `https://detect.roboflow.com/${cleanModel}?api_key=${encodeURIComponent(roboflowKey)}&confidence=${confidence}&overlap=${overlap}`
+    let lastRfError = 'Gagal menghubungi server YOLO Roboflow.'
 
-    const controller = new AbortController()
-    const timer = setTimeout(() => controller.abort(), 15000)
+    for (const cleanModel of modelsToTry) {
+      const rfUrl = `https://detect.roboflow.com/${cleanModel}?api_key=${encodeURIComponent(roboflowKey)}&confidence=${confidence}&overlap=${overlap}`
 
-    try {
-      const resp = await fetch(rfUrl, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/x-www-form-urlencoded'
-        },
-        body: base64,
-        signal: controller.signal
-      })
-      clearTimeout(timer)
+      const controller = new AbortController()
+      const timer = setTimeout(() => controller.abort(), 12000)
 
-      const json: any = await resp.json().catch(() => ({}))
+      try {
+        const resp = await fetch(rfUrl, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/x-www-form-urlencoded'
+          },
+          body: base64,
+          signal: controller.signal
+        })
+        clearTimeout(timer)
 
-      if (!resp.ok) {
-        const detail = json?.message || json?.error || `Roboflow HTTP ${resp.status}`
-        return {
-          ok: false,
-          engine: 'yolo',
-          error: `YOLO Roboflow Error (${resp.status}): ${detail}. Cek ROBOFLOW_API_KEY & ROBOFLOW_MODEL_ID (${cleanModel}) di Cloudflare Pages.`
+        const json: any = await resp.json().catch(() => ({}))
+
+        if (!resp.ok) {
+          const detail = json?.message || json?.error || `Roboflow HTTP ${resp.status}`
+          lastRfError = `YOLO Roboflow Error (${resp.status}) [${cleanModel}]: ${detail}`
+          if (resp.status === 404 || resp.status >= 500) {
+            continue // otomatis coba model publik YOLO pipa berikutnya
+          }
+          return {
+            ok: false,
+            engine: 'yolo',
+            error: `${lastRfError}. Pastikan ROBOFLOW_API_KEY benar di Cloudflare Pages.`
+          }
         }
+
+        const imgW = Math.max(1, Number(json?.image?.width || 800))
+        const imgH = Math.max(1, Number(json?.image?.height || 600))
+        const preds: any[] = Array.isArray(json?.predictions) ? json.predictions : []
+
+        // Sort detections top-to-bottom, left-to-right so numbering is neat and easy to verify
+        const normalized = preds
+          .map((p) => {
+            const py = Math.min(995, Math.max(5, Math.round((Number(p.y || 0) / imgH) * 1000)))
+            const px = Math.min(995, Math.max(5, Math.round((Number(p.x || 0) / imgW) * 1000)))
+            const conf = Number(p.confidence || 0)
+            return { py, px, conf }
+          })
+          .sort((a, b) => {
+            const rowDiff = Math.round(a.py / 40) - Math.round(b.py / 40)
+            return rowDiff !== 0 ? rowDiff : a.px - b.px
+          })
+
+        const points = normalized.map((n) => [n.py, n.px])
+        const avgConf = normalized.length > 0
+          ? Math.round((normalized.reduce((s, n) => s + n.conf, 0) / normalized.length) * 100)
+          : 0
+
+        return {
+          ok: true,
+          engine: 'yolo',
+          model: cleanModel,
+          count: points.length,
+          notes: points.length > 0
+            ? `YOLO (${cleanModel}) · keyakinan rata-rata ${avgConf}%`
+            : `YOLO tidak melihat ujung pipa (coba foto lebih dekat atau ketuk manual di foto)`,
+          points,
+          boxes: []
+        }
+      } catch (err: any) {
+        clearTimeout(timer)
+        lastRfError = err?.name === 'AbortError'
+          ? `YOLO Roboflow timeout [${cleanModel}]`
+          : (err?.message || 'Gagal menghubungi server YOLO Roboflow.')
       }
+    }
 
-      const imgW = Math.max(1, Number(json?.image?.width || 800))
-      const imgH = Math.max(1, Number(json?.image?.height || 600))
-      const preds: any[] = Array.isArray(json?.predictions) ? json.predictions : []
-
-      // Sort detections top-to-bottom, left-to-right so numbering is neat and easy to verify
-      const normalized = preds
-        .map((p) => {
-          const py = Math.min(995, Math.max(5, Math.round((Number(p.y || 0) / imgH) * 1000)))
-          const px = Math.min(995, Math.max(5, Math.round((Number(p.x || 0) / imgW) * 1000)))
-          const conf = Number(p.confidence || 0)
-          return { py, px, conf }
-        })
-        .sort((a, b) => {
-          const rowDiff = Math.round(a.py / 40) - Math.round(b.py / 40)
-          return rowDiff !== 0 ? rowDiff : a.px - b.px
-        })
-
-      const points = normalized.map((n) => [n.py, n.px])
-      const avgConf = normalized.length > 0
-        ? Math.round((normalized.reduce((s, n) => s + n.conf, 0) / normalized.length) * 100)
-        : 0
-
-      return {
-        ok: true,
-        engine: 'yolo',
-        model: cleanModel,
-        count: points.length,
-        notes: points.length > 0
-          ? `YOLO (${cleanModel}) · keyakinan rata-rata ${avgConf}%`
-          : `YOLO tidak melihat ujung pipa (coba foto lebih dekat atau ketuk manual di foto)`,
-        points,
-        boxes: []
-      }
-    } catch (err: any) {
-      clearTimeout(timer)
-      const msg = err?.name === 'AbortError'
-        ? 'YOLO Roboflow timeout (15 detik). Coba ulangi.'
-        : (err?.message || 'Gagal menghubungi server YOLO Roboflow.')
-      return { ok: false, engine: 'yolo', error: msg }
+    return {
+      ok: false,
+      engine: 'yolo',
+      error: `${lastRfError}. Cek ROBOFLOW_API_KEY & ROBOFLOW_MODEL_ID di Cloudflare Pages.`
     }
   }
 
