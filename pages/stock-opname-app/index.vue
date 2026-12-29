@@ -1,5 +1,32 @@
 <template>
   <div class="so-outer">
+    <!-- WELCOME TRANSITION OVERLAY: SELAMAT DATANG DI STOCK OPNAME CERDAS -->
+    <transition
+      leave-active-class="transition duration-300 ease-out"
+      leave-from-class="opacity-100"
+      leave-to-class="opacity-0"
+    >
+      <div
+        v-if="showWelcome"
+        class="fixed inset-0 z-[150] flex items-center justify-center p-6"
+        style="background: radial-gradient(circle at top, #1e1b4b 0%, #0a0e17 100%);"
+      >
+        <div class="text-center space-y-4 max-w-sm">
+          <div class="w-16 h-16 mx-auto rounded-2xl flex items-center justify-center font-mono text-2xl font-black text-gray-950 shadow-2xl" style="background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);">
+            SO
+          </div>
+          <div>
+            <p class="font-mono text-[10px] tracking-[0.25em] uppercase text-amber-400 font-bold">PT SPINDO Tbk · Unit 7</p>
+            <h1 class="text-xl sm:text-2xl font-black text-white mt-1">Selamat Datang di Stock Opname Cerdas</h1>
+            <p class="text-xs text-gray-400 mt-1">Hitung Fisik Bundle, Pipa Lepas &amp; AI Photo Counter</p>
+          </div>
+          <div class="w-44 h-1 mx-auto rounded-full overflow-hidden bg-white/10">
+            <div class="h-full bg-amber-400 animate-pulse w-full" />
+          </div>
+        </div>
+      </div>
+    </transition>
+
     <div class="so-shell">
       <!-- HEADER (EXACT SPINDO STOCK OPNAME) -->
       <header class="so-header">
@@ -604,6 +631,7 @@ const { activeOperator, isGuest } = useOperator()
 const { showSuccess, showError } = useToast()
 
 const viewMode = ref<'home' | 'warehouse' | 'input' | 'master' | 'report'>('home')
+const showWelcome = ref(true)
 const selectedGudang = ref('A')
 const selectedBlok = ref('A1')
 const showHistoryModal = ref(false)
@@ -628,6 +656,7 @@ onMounted(() => {
   loadMasterData()
   updateClock()
   clockTimer = setInterval(updateClock, 1000)
+  setTimeout(() => { showWelcome.value = false }, 1100)
 })
 
 onUnmounted(() => {
