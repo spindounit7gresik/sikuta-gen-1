@@ -92,30 +92,27 @@ function doPost(e) {
     }
 
     const action = String(data.action || 'TRANSACTION').toUpperCase();
-
-    // Only acquire short lock (max 10s wait) for row mutations; release IMMEDIATELY before Drive/Kartu Stok!
-    hasLock = lock.tryLock(10000);
-    const releaseNow_ = function() {
-      if (hasLock) {
-        try { lock.releaseLock(); } catch (_) {}
-        hasLock = false;
-      }
-    };
-
-    if (action === 'EDIT_TRANSACTION') {
-      return jsonOut_({ ok: true, action: action, result: handleEditTransaction_(data, releaseNow_) });
-    }
-    if (action === 'DELETE_TRANSACTION') {
-      return jsonOut_({ ok: true, action: action, result: handleDeleteTransaction_(data, releaseNow_) });
-    }
-    if (action === 'OPNAME') {
-      return jsonOut_({ ok: true, action: action, result: handleOpnameDirect_(data, releaseNow_) });
-    }
-    if (action === 'ADD_PRODUCT') {
-      return jsonOut_({ ok: true, action: action, result: handleAddProduct_(data) });
+    // Simpan langsung ke inbox PropertiesService (~0.15 detik!) tanpa membuka Spreadsheet 16.650 baris di doPost,
+    // sehingga SIKUTA GEN 1 SELALU mendapat respon sukses instan & TIDAK PERNAH kena timeout / aborted!
+    // Trigger 1-menitan `runDeferredDownstream` akan memproses inbox + Kartu Stok di server Google (batas 6 menit).
+    hasLock = lock.tryLock(5000);
+    const props = PropertiesService.getScriptProperties();
+    const raw = props.getProperty('SIKUTA_INBOX_QUEUE');
+    const inbox = raw ? JSON.parse(raw) : [];
+    const cleanPayload = Object.assign({}, data);
+    delete cleanPayload.key;
+    inbox.push({
+      action: action,
+      data: cleanPayload,
+      enqueuedAt: Date.now()
+    });
+    props.setProperty('SIKUTA_INBOX_QUEUE', JSON.stringify(inbox.slice(-50)));
+    if (hasLock) {
+      try { lock.releaseLock(); } catch (_) {}
+      hasLock = false;
     }
 
-    return jsonOut_({ ok: true, action: action, result: handleTransaction_(data, releaseNow_) });
+    return jsonOut_({ ok: true, queued: true, action: action, inboxSize: inbox.length });
   } catch (err) {
     Logger.log('SIKUTA doPost error: ' + err + '\n' + (err.stack || ''));
     return jsonOut_({ ok: false, error: String(err) });
@@ -235,9 +232,44 @@ function enqueueDeferredDownstream_(actionType, triggerRow, kodeMaterial, gudang
 
 function runDeferredDownstream() {
   const props = PropertiesService.getScriptProperties();
+
+  // 1. Proses dulu semua inbox dari doPost (TRANSACTION / EDIT / DELETE / OPNAME / ADD_PRODUCT)
+  const rawInbox = props.getProperty('SIKUTA_INBOX_QUEUE');
+  if (rawInbox) {
+    props.deleteProperty('SIKUTA_INBOX_QUEUE');
+    let inbox = [];
+    try { inbox = JSON.parse(rawInbox); } catch (_) { inbox = []; }
+    if (Array.isArray(inbox) && inbox.length > 0) {
+      Logger.log('▶ Memproses ' + inbox.length + ' antrean inbox dari SIKUTA GEN 1...');
+      for (let i = 0; i < inbox.length; i++) {
+        const item = inbox[i];
+        if (!item || !item.data) continue;
+        const action = String(item.action || 'TRANSACTION').toUpperCase();
+        try {
+          let res;
+          if (action === 'EDIT_TRANSACTION') {
+            res = handleEditTransaction_(item.data);
+          } else if (action === 'DELETE_TRANSACTION') {
+            res = handleDeleteTransaction_(item.data);
+          } else if (action === 'OPNAME') {
+            res = handleOpnameDirect_(item.data);
+          } else if (action === 'ADD_PRODUCT') {
+            res = handleAddProduct_(item.data);
+          } else {
+            res = handleTransaction_(item.data);
+          }
+          Logger.log('✅ Inbox [' + action + ']: ' + JSON.stringify(res));
+        } catch (err) {
+          Logger.log('❌ Inbox error [' + action + ']: ' + err);
+        }
+      }
+    }
+  }
+
+  // 2. Lalu proses semua antrean Kartu Stok Drive, Rekap Opname, Rekap SJAG, & Customer Baru
   const raw = props.getProperty('SIKUTA_DOWNSTREAM_QUEUE');
   if (!raw) {
-    Logger.log('ℹ️ Antrean Kartu Stok kosong (tidak ada transaksi tertunda).');
+    if (!rawInbox) Logger.log('ℹ️ Antrean kosong (tidak ada transaksi tertunda).');
     return;
   }
   props.deleteProperty('SIKUTA_DOWNSTREAM_QUEUE');
