@@ -62,6 +62,30 @@ function formatNowWib_() {
   return Utilities.formatDate(new Date(), 'Asia/Jakarta', 'dd/MM/yyyy HH.mm.ss');
 }
 
+// Per-execution in-memory caches (menghindari buka spreadsheet 16.650 baris berulang kali)
+let _CACHED_TX_SS = null;
+let _CACHED_MASTER_PRODUK = null;
+let _CACHED_KEYS_HJ = null;
+let _CACHED_KARTU_FOLDER = null;
+
+function getTxSs_() {
+  if (!_CACHED_TX_SS) {
+    _CACHED_TX_SS = SpreadsheetApp.openById(CONFIG.TX_SPREADSHEET_ID);
+  }
+  return _CACHED_TX_SS;
+}
+
+function invalidateMuatanCache_() {
+  _CACHED_KEYS_HJ = null;
+}
+
+function getKartuStokFolder_() {
+  if (!_CACHED_KARTU_FOLDER) {
+    _CACHED_KARTU_FOLDER = DriveApp.getFolderById(CONFIG.KARTU_STOK_FOLDER_ID);
+  }
+  return _CACHED_KARTU_FOLDER;
+}
+
 function jsonOut_(obj) {
   return ContentService
     .createTextOutput(JSON.stringify(obj))
@@ -129,7 +153,7 @@ function doPost(e) {
  * ============================================================================
  */
 function handleTransaction_(data, releaseNow_) {
-  const txSs = SpreadsheetApp.openById(CONFIG.TX_SPREADSHEET_ID);
+  const txSs = getTxSs_();
   const type = String(data.transaction_type || 'IN').toUpperCase();
   const qty = Math.abs(Number(data.quantity || 0));
   const sku = String(data.kode_material || '').trim();
@@ -307,6 +331,9 @@ function runDeferredDownstream() {
     return;
   }
 
+  const startMs = Date.now();
+  const TIME_BUDGET_MS = 240000; // 4 menit (aman di bawah batas 6 menit Google Apps Script)
+
   try {
     // 0. Tarik & eksekusi semua antrean baru dari tabel `sheets_outbox` di Neon (Mode 1 Arah Utama)
     const pulledCount = pullAndExecuteNeonOutbox_();
@@ -346,7 +373,15 @@ function runDeferredDownstream() {
       }
     }
 
+    // Pastikan semua baris baru di Rekap Muatan sudah di-flush sebelum Kartu Stok membaca ulang!
+    if (pulledCount > 0 || rawInbox) {
+      SpreadsheetApp.flush();
+      invalidateMuatanCache_();
+    }
+
     // 2. Proses semua antrean Kartu Stok Drive, Rekap Opname, Rekap SJAG, & Customer Baru
+    // PENTING: JANGAN hapus antrean sebelum item selesai — simpan sisa antrean setiap selesai 1 item
+    // agar jika kena batas waktu 4 menit, antrean Kartu Stok TIDAK PERNAH hilang & langsung dilanjutkan 1 menit lagi!
     const raw = props.getProperty('SIKUTA_DOWNSTREAM_QUEUE');
     if (!raw) {
       if (!rawInbox && pulledCount === 0) {
@@ -354,30 +389,62 @@ function runDeferredDownstream() {
       }
       return;
     }
-    props.deleteProperty('SIKUTA_DOWNSTREAM_QUEUE');
 
     let jobs = [];
-    try { jobs = JSON.parse(raw); } catch (_) { return; }
-    if (!Array.isArray(jobs) || jobs.length === 0) return;
+    try { jobs = JSON.parse(raw); } catch (_) {
+      props.deleteProperty('SIKUTA_DOWNSTREAM_QUEUE');
+      return;
+    }
+    if (!Array.isArray(jobs) || jobs.length === 0) {
+      props.deleteProperty('SIKUTA_DOWNSTREAM_QUEUE');
+      return;
+    }
 
-    Logger.log('▶ Memproses ' + jobs.length + ' antrean Kartu Stok / Opname...');
-    const txSs = SpreadsheetApp.openById(CONFIG.TX_SPREADSHEET_ID);
+    // Deduplikasi antrean berdasarkan (kodeMaterial|gudang|blok|nomorDokumen)
+    const uniqueJobs = [];
     const seenKey = {};
     for (let i = 0; i < jobs.length; i++) {
       const j = jobs[i];
       if (!j || !j.kodeMaterial) continue;
-      if (j.notes && !/^(Dari|Ke)\s+gudang\s+/i.test(j.notes)) {
-        backupCustomerBaruJikaBelumAda_(j.notes);
-      }
       const dedupKey = j.kodeMaterial + '|' + j.gudang + '|' + j.blok + '|' + (j.nomorDokumen || '');
       if (seenKey[dedupKey]) continue;
       seenKey[dedupKey] = true;
+      uniqueJobs.push(j);
+    }
+
+    Logger.log('▶ Memproses ' + uniqueJobs.length + ' antrean Kartu Stok / Opname...');
+    const txSs = getTxSs_();
+    let idx = 0;
+    for (; idx < uniqueJobs.length; idx++) {
+      if (idx > 0 && (Date.now() - startMs) > TIME_BUDGET_MS) {
+        Logger.log('⏱️ Mendekati batas waktu 4 menit — menyimpan ' + (uniqueJobs.length - idx) + ' sisa antrean Kartu Stok untuk putaran 1 menit berikutnya.');
+        break;
+      }
+      const j = uniqueJobs[idx];
+      const dedupKey = j.kodeMaterial + '|' + j.gudang + '|' + j.blok + '|' + (j.nomorDokumen || '');
+      if (j.notes && !/^(Dari|Ke)\s+gudang\s+/i.test(j.notes)) {
+        backupCustomerBaruJikaBelumAda_(j.notes);
+      }
       try {
         const res = syncAllDownstream_(txSs, j.actionType, j.triggerRow, j.kodeMaterial, j.gudang, j.blok, j.nomorDokumen);
         Logger.log('✅ Selesai [' + dedupKey + ']: ' + JSON.stringify(res));
       } catch (err) {
         Logger.log('❌ runDeferredDownstream item error [' + dedupKey + ']: ' + err);
       }
+      // Simpan sisa antrean setelah tiap item selesai (anti-hilang jika eksekusi terhenti)
+      const remainingNow = uniqueJobs.slice(idx + 1);
+      if (remainingNow.length > 0) {
+        props.setProperty('SIKUTA_DOWNSTREAM_QUEUE', JSON.stringify(remainingNow));
+      } else {
+        props.deleteProperty('SIKUTA_DOWNSTREAM_QUEUE');
+      }
+    }
+
+    const leftover = uniqueJobs.slice(idx);
+    if (leftover.length > 0) {
+      props.setProperty('SIKUTA_DOWNSTREAM_QUEUE', JSON.stringify(leftover));
+    } else {
+      props.deleteProperty('SIKUTA_DOWNSTREAM_QUEUE');
     }
   } finally {
     try { lock.releaseLock(); } catch (_) {}
@@ -385,24 +452,32 @@ function runDeferredDownstream() {
 }
 
 /**
- * Helper manual 1-klik: langsung sinkronkan Kartu Stok & Opname untuk baris paling bawah di Rekap Muatan.
+ * Helper manual 1-klik: langsung sinkronkan Kartu Stok & Opname untuk 2 baris paling bawah di Rekap Muatan
+ * (otomatis mencakup pasangan Keluar + Masuk saat Transfer Antar Gudang/Blok).
  */
 function sinkronKartuStokTerakhir() {
-  const txSs = SpreadsheetApp.openById(CONFIG.TX_SPREADSHEET_ID);
+  const txSs = getTxSs_();
   const sheet = txSs.getSheetByName(CONFIG.SHEET_REKAP_MUATAN);
   const lastRow = findNextEmptyRowByColA_(sheet) - 1;
   if (lastRow < 2) {
     Logger.log('Rekap Muatan kosong.');
     return;
   }
-  const row = sheet.getRange(lastRow, 1, 1, 20).getValues()[0];
-  const sku = String(row[7] || '').trim();
-  const gd = String(row[8] || '').trim().toUpperCase();
-  const blok = String(row[9] || '').trim().toUpperCase();
-  const dok = String(row[19] || '').trim();
-  Logger.log('▶ Sinkron baris ' + lastRow + ': ' + sku + ' | GD ' + gd + ' Blok ' + blok);
-  const res = syncAllDownstream_(txSs, 'MANUAL', lastRow, sku, gd, blok, dok);
-  Logger.log('✅ Hasil: ' + JSON.stringify(res));
+  const startRow = Math.max(2, lastRow - 1);
+  const seen = {};
+  for (let r = startRow; r <= lastRow; r++) {
+    const row = sheet.getRange(r, 1, 1, 20).getValues()[0];
+    const sku = String(row[7] || '').trim();
+    const gd = String(row[8] || '').trim().toUpperCase();
+    const blok = String(row[9] || '').trim().toUpperCase();
+    const dok = String(row[19] || '').trim();
+    const k = sku + '|' + gd + '|' + blok;
+    if (!sku || seen[k]) continue;
+    seen[k] = true;
+    Logger.log('▶ Sinkron baris ' + r + ': ' + sku + ' | GD ' + gd + ' Blok ' + blok);
+    const res = syncAllDownstream_(txSs, 'MANUAL', r, sku, gd, blok, dok);
+    Logger.log('✅ Hasil: ' + JSON.stringify(res));
+  }
 }
 
 /**
@@ -414,8 +489,11 @@ function sinkronKartuStokTerakhir() {
 function getMatchingMuatanRows_(txSs, kodeMaterial, gudang, blok) {
   const sheetMuatan = txSs.getSheetByName(CONFIG.SHEET_REKAP_MUATAN);
   if (!sheetMuatan) return [];
-  const lastMuatRow = Math.max(2, sheetMuatan.getLastRow());
-  const keysHJ = sheetMuatan.getRange(2, 8, lastMuatRow - 1, 3).getValues();
+  if (!_CACHED_KEYS_HJ) {
+    const lastMuatRow = Math.max(2, sheetMuatan.getLastRow());
+    _CACHED_KEYS_HJ = sheetMuatan.getRange(2, 8, lastMuatRow - 1, 3).getValues();
+  }
+  const keysHJ = _CACHED_KEYS_HJ;
   const matchedRowNums = [];
   for (let i = 0; i < keysHJ.length; i++) {
     if (
@@ -460,7 +538,17 @@ function syncAllDownstream_(txSs, actionType, triggerRow, kodeMaterial, gudang, 
  */
 function findNextEmptyRowByColA_(sheet) {
   const maxRows = Math.max(1, sheet.getLastRow());
-  const colA = sheet.getRange(1, 1, maxRows, 1).getDisplayValues();
+  // Fast path (~0.05s): cek 100 baris terbawah dulu (99.9% langsung ketemu tanpa membaca 16.650 baris!)
+  const tailStart = Math.max(1, maxRows - 100);
+  const tailCount = maxRows - tailStart + 1;
+  const tailColA = sheet.getRange(tailStart, 1, tailCount, 1).getValues();
+  for (let i = tailColA.length - 1; i >= 0; i--) {
+    if (String(tailColA[i][0] || '').trim() !== '') {
+      return tailStart + i + 1;
+    }
+  }
+  // Fallback penuh jika 100 baris terbawah kosong semua
+  const colA = sheet.getRange(1, 1, maxRows, 1).getValues();
   for (let i = colA.length - 1; i >= 0; i--) {
     if (String(colA[i][0] || '').trim() !== '') {
       return i + 2;
@@ -515,16 +603,16 @@ function appendRekapMuatan_(txSs, rowObj) {
   const sheet = txSs.getSheetByName(CONFIG.SHEET_REKAP_MUATAN) || txSs.getSheets()[0];
   const cleanId = formatSikutaId_(rowObj.id);
 
-  // Pengaman anti-dobel (idempotent): jika ID sudah pernah masuk ke Rekap Muatan, lewati!
+  // Pengaman anti-dobel (idempotent): cek 250 baris terbawah dulu (~0.05s), jauh lebih cepat dari scan 16.650 baris
   const lastExisting = Math.max(1, sheet.getLastRow());
   if (lastExisting >= 2 && rowObj.id) {
-    const dup = sheet
-      .getRange(2, 1, lastExisting - 1, 1)
-      .createTextFinder(cleanId)
-      .matchEntireCell(true)
-      .findNext();
-    if (dup) {
-      return dup.getRow();
+    const checkStart = Math.max(2, lastExisting - 250);
+    const checkCount = lastExisting - checkStart + 1;
+    const recentIds = sheet.getRange(checkStart, 1, checkCount, 1).getValues();
+    for (let i = recentIds.length - 1; i >= 0; i--) {
+      if (String(recentIds[i][0] || '').trim() === cleanId) {
+        return checkStart + i;
+      }
     }
   }
 
@@ -547,6 +635,7 @@ function appendRekapMuatan_(txSs, rowObj) {
   ]]);
   sheet.getRange(nextRow, 2, 1, 2).setNumberFormat('dd/MM/yyyy HH.mm.ss').setHorizontalAlignment('left');
   sheet.getRange(nextRow, 20).setNumberFormat('@').setValue(String(rowObj.nomor_dokumen || '')).setHorizontalAlignment('left');
+  invalidateMuatanCache_();
 
   return nextRow;
 }
@@ -560,7 +649,8 @@ function appendRekapMuatan_(txSs, rowObj) {
 function updateKartuStokSpindo_(txSs, gudang, blok, area, jenis, kodeMaterial, deskripsi, ukuran, kelas, preloadedRows) {
   const namaSLOC = 'A' + gudang + area;
   const namaFile = namaSLOC + ' (BLOK ' + blok + ')';
-  const namaSheet = (ukuran || '') + (kelas || '') + ' ' + kodeMaterial;
+  const rawSheetName = (ukuran || '') + (kelas || '') + ' ' + kodeMaterial;
+  const namaSheet = rawSheetName.replace(/[:\\/?*\[\]]/g, '-').slice(0, 95).trim();
 
   try {
     const filteredRows = (Array.isArray(preloadedRows) ? preloadedRows.slice() : getMatchingMuatanRows_(txSs, kodeMaterial, gudang, blok));
@@ -594,7 +684,7 @@ function updateKartuStokSpindo_(txSs, gudang, blok, area, jenis, kodeMaterial, d
     });
     const numRows = filteredRows.length;
 
-    const folderKartuStok = DriveApp.getFolderById(CONFIG.KARTU_STOK_FOLDER_ID);
+    const folderKartuStok = getKartuStokFolder_();
     const cariFile = folderKartuStok.getFilesByName(namaFile);
     let targetSpreadsheet = null;
 
@@ -823,7 +913,7 @@ function updateTransferSJAG_(txSs, actionType, triggerRow, noSJAG, kodeMaterial)
  * ============================================================================
  */
 function handleEditTransaction_(data, releaseNow_) {
-  const txSs = SpreadsheetApp.openById(CONFIG.TX_SPREADSHEET_ID);
+  const txSs = getTxSs_();
   const sheet = txSs.getSheetByName(CONFIG.SHEET_REKAP_MUATAN);
   if (!sheet) return 'SHEET_NOT_FOUND';
 
@@ -900,7 +990,7 @@ function handleEditTransaction_(data, releaseNow_) {
 }
 
 function handleDeleteTransaction_(data, releaseNow_) {
-  const txSs = SpreadsheetApp.openById(CONFIG.TX_SPREADSHEET_ID);
+  const txSs = getTxSs_();
   const sheet = txSs.getSheetByName(CONFIG.SHEET_REKAP_MUATAN);
   if (!sheet) return 'SHEET_NOT_FOUND';
 
@@ -931,7 +1021,7 @@ function handleDeleteTransaction_(data, releaseNow_) {
 }
 
 function handleOpnameDirect_(data, releaseNow_) {
-  const txSs = SpreadsheetApp.openById(CONFIG.TX_SPREADSHEET_ID);
+  const txSs = getTxSs_();
   const sheet = txSs.getSheetByName(CONFIG.SHEET_REKAP_OPNAME);
   if (!sheet) return 'SHEET_NOT_FOUND';
 
@@ -973,21 +1063,27 @@ function handleOpnameDirect_(data, releaseNow_) {
  */
 function lookupMasterProduk_(kodeMaterial) {
   try {
-    const masterSs = SpreadsheetApp.openById(CONFIG.MASTER_SPREADSHEET_ID);
-    const sheet = masterSs.getSheetByName(CONFIG.SHEET_DATA_PRODUK);
-    if (!sheet) return {};
-    const target = String(kodeMaterial || '').trim().toUpperCase();
-    const vals = sheet.getDataRange().getValues();
-    for (let i = 1; i < vals.length; i++) {
-      if (String(vals[i][0] || '').trim().toUpperCase() === target) {
-        return {
-          jenis: String(vals[i][1] || '').trim(),
-          deskripsi: String(vals[i][2] || '').trim(),
-          ukuran: String(vals[i][3] || '').trim(),
-          kelas: String(vals[i][4] || '').trim()
-        };
+    if (!_CACHED_MASTER_PRODUK) {
+      _CACHED_MASTER_PRODUK = {};
+      const masterSs = SpreadsheetApp.openById(CONFIG.MASTER_SPREADSHEET_ID);
+      const sheet = masterSs.getSheetByName(CONFIG.SHEET_DATA_PRODUK);
+      if (sheet) {
+        const vals = sheet.getDataRange().getValues();
+        for (let i = 1; i < vals.length; i++) {
+          const code = String(vals[i][0] || '').trim().toUpperCase();
+          if (code) {
+            _CACHED_MASTER_PRODUK[code] = {
+              jenis: String(vals[i][1] || '').trim(),
+              deskripsi: String(vals[i][2] || '').trim(),
+              ukuran: String(vals[i][3] || '').trim(),
+              kelas: String(vals[i][4] || '').trim()
+            };
+          }
+        }
       }
     }
+    const target = String(kodeMaterial || '').trim().toUpperCase();
+    return _CACHED_MASTER_PRODUK[target] || {};
   } catch (err) {
     Logger.log('lookupMasterProduk_ notice: ' + err);
   }
