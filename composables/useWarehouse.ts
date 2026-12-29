@@ -9,6 +9,8 @@ import type {
 } from '~/types/inventory'
 import { useDatabase } from './useDatabase'
 import { useToast } from './useToast'
+import { useMasterData } from './useMasterData'
+import { useSheetsQueue } from './useSheetsQueue'
 
 // STATE STORAGE (Kosong secara default — diisi dari Neon PostgreSQL)
 const warehouses = ref<Warehouse[]>([])
@@ -167,19 +169,51 @@ export const useWarehouse = () => {
       isSyncing.value = true
       try {
         lastSheetsSyncTs = Date.now()
-        await initStore(true, true)
+
+        // 1. Sinkronkan & rapikan database Neon (rekalkulasi stok vs history + retry antrean Sheets jika ada)
+        let dbSync: {
+          ok?: boolean
+          reconciledRows?: number
+          retriedOutbox?: number
+          pendingOutbox?: number
+        } | null = null
+        if (!silent) {
+          try {
+            dbSync = await $fetch('/api/warehouse/sync', { method: 'POST' })
+          } catch {}
+        }
+
+        // 2. Sinkronkan seluruh tampilan Website (Inventaris, Dashboard, Master Data, Koneksi DB, & Status Sheets)
+        const { checkConnection } = useDatabase()
+        const { loadMasterData } = useMasterData()
+        const { refreshOutboxStatus } = useSheetsQueue()
+
+        await Promise.all([
+          initStore(true, true),
+          loadMasterData(true).catch(() => {}),
+          checkConnection(true).catch(() => {}),
+          refreshOutboxStatus().catch(() => {})
+        ])
 
         if (import.meta.client) {
-          window.dispatchEvent(new CustomEvent('sikuta:sheets-synced', { detail: { neonOnly: true } }))
+          window.dispatchEvent(new CustomEvent('sikuta:sheets-synced', { detail: { neonOnly: true, dbSync } }))
         }
 
         if (!silent) {
-          showSuccess('Data terbaru dari server Neon sudah dimuat!')
+          const notes: string[] = []
+          if (dbSync?.reconciledRows && dbSync.reconciledRows > 0) {
+            notes.push(`${dbSync.reconciledRows} stok dirapikan`)
+          }
+          if (dbSync?.pendingOutbox && dbSync.pendingOutbox > 0) {
+            notes.push(`${dbSync.pendingOutbox} antrean siap ke Sheets`)
+          }
+          const suffix = notes.length > 0 ? ` (${notes.join(', ')})` : ''
+          showSuccess(`Website & Database berhasil disinkronkan!${suffix}`)
         }
-        return { ok: true }
+        return { ok: true, dbSync }
       } catch (err: any) {
         if (!silent) {
-          showError(err?.data?.statusMessage || 'Gagal memuat data terbaru dari server Neon.')
+          showError(err?.data?.statusMessage || 'Gagal menyinkronkan website & database.')
         }
         return null
       } finally {

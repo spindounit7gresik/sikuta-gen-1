@@ -8,6 +8,7 @@ const OPERATOR_GUARD_ALLOWLIST = new Set([
   '/api/operator/logout',
   '/api/auth/logout',
   '/api/sync/sheets',
+  '/api/warehouse/sync',
   '/api/outbox/pull',
   '/api/outbox/ack'
 ])

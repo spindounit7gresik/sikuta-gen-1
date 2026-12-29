@@ -321,7 +321,7 @@
               @click="triggerSync"
               class="px-2 py-1.5 transition-colors flex items-center cursor-pointer hover:bg-black/5"
               :style="{ color: 'var(--color-text-secondary)' }"
-              :title="isSyncing ? 'Sedang sinkronisasi...' : 'Sinkronisasi Data'"
+              :title="isSyncing ? 'Sedang menyinkronkan website & database...' : 'Sinkron Website & Database'"
             >
               <svg
                 class="w-3.5 h-3.5 transition-transform duration-700"
