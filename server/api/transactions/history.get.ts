@@ -9,7 +9,7 @@ export default defineEventHandler(async (event) => {
 
   const query = getQuery(event)
   const page = Math.max(1, Number(query.page || 1) || 1)
-  const limit = Math.min(1000, Math.max(50, Number(query.limit || 200) || 200))
+  const limit = Math.min(500, Math.max(30, Number(query.limit || 100) || 100))
   const offset = (page - 1) * limit
   const type = String(query.type || 'ALL').trim().toUpperCase()
   const gudang = String(query.gudang || 'ALL').trim().toUpperCase()
@@ -89,7 +89,12 @@ export default defineEventHandler(async (event) => {
           )
       `,
       sql`
-        SELECT *
+        SELECT
+          id, tanggal, keterangan, masuk, keluar, petugas,
+          kode_material, gudang, blok, nomor_dokumen, status, sloc,
+          gambar, verifikasi_kasie, tanggal_verifikasi_kasie, komentar_kasie,
+          verifikasi_kadep, tanggal_verifikasi_kadep, komentar_kadep,
+          timestamp_auto, created_at
         FROM public.rekap_muatan
         WHERE (${pGudang} = '' OR UPPER(TRIM(gudang)) = ${pGudang})
           AND (

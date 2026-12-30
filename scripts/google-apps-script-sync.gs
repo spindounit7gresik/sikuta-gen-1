@@ -255,6 +255,13 @@ function enqueueDeferredDownstream_(actionType, triggerRow, kodeMaterial, gudang
 }
 
 function pullAndExecuteNeonOutbox_() {
+  // MODE HEMAT NEON: Jam 22:00 - 05:59 WIB tidak menarik Neon agar Neon auto-suspend penuh 8 jam setiap malam!
+  const jamWib = Number(Utilities.formatDate(new Date(), 'Asia/Jakarta', 'H'));
+  if (jamWib >= 22 || jamWib < 6) {
+    Logger.log('🌙 Mode Hemat Neon aktif (jam ' + jamWib + ' WIB). Skip cek Neon sampai jam 06:00 WIB.');
+    return 0;
+  }
+
   const pullUrl = CONFIG.SIKUTA_APP_URL + '/api/outbox/pull';
   const ackUrl = CONFIG.SIKUTA_APP_URL + '/api/outbox/ack';
   let resp;
@@ -1180,11 +1187,14 @@ function pasangTriggerOutbox() {
       ScriptApp.deleteTrigger(existing[i]);
     }
   }
+  // MODE HEMAT KUOTA NEON:
+  // Trigger tiap 15 menit (bukan 1 menit) agar Neon bisa tidur (auto-suspend) 10 menit di setiap siklus
+  // + tidur penuh jam 22:00 - 06:00 WIB -> hemat ~80-85% Compute CU-hrs Neon!
   ScriptApp.newTrigger('runDeferredDownstream')
     .timeBased()
-    .everyMinutes(1)
+    .everyMinutes(15)
     .create();
-  Logger.log('✅ Mode 1 Arah aktif! Trigger penarik Neon Outbox -> Google Sheets & Kartu Stok (tiap 1 menit) berhasil dipasang!');
+  Logger.log('✅ Mode Hemat Neon 1 Arah aktif! Trigger penarik Neon Outbox -> Google Sheets & Kartu Stok (tiap 15 menit, istirahat malam 22:00-06:00 WIB) berhasil dipasang!');
 }
 
 function pasangTriggerCallback() {

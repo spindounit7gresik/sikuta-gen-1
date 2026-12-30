@@ -1454,7 +1454,7 @@ const submitOpname = async (action: 'add_more' | 'save' | 'next') => {
       }
     })
     await loadOwnOpnameDb()
-    void initStore(true)
+    try { localStorage.removeItem('sikuta_last_version') } catch {}
     showSuccess(`Opname ${selectedSizeId.value} ${selectedGrade.value} (${grandTotalBundles.value} Bdl / ${grandTotalPcs.value} PC) tersimpan ke Neon & SIKUTA GEN 1!`)
 
     if (action === 'add_more') {

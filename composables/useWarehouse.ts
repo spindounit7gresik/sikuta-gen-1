@@ -28,8 +28,9 @@ let syncDebounceTimer: ReturnType<typeof setTimeout> | null = null
 let activeSyncPromise: Promise<void> | null = null
 
 const SCHEMA_STORAGE_KEY = 'sikuta_schema_version'
+const VERSION_STORAGE_KEY = 'sikuta_last_version'
 const CURRENT_SCHEMA_VERSION = 'v2-sikuta-real'
-const AUTO_SYNC_INTERVAL_MS = 25000 // 25 detik saat tab/aplikasi aktif (hemat kuota Neon saat ditutup)
+const VERSION_CHECK_COOLDOWN_MS = 5 * 60 * 1000 // 5 menit agar Neon sempat auto-suspend (hemat CU-hrs!)
 
 function extractErrorMessage(err: any, fallback: string): string {
   return (
@@ -45,10 +46,17 @@ export const useWarehouse = () => {
   const { isConnected, checkConnection } = useDatabase()
   const { showSuccess, showError, showInfo } = useToast()
 
-  const persistLocal = () => {
+  const persistLocal = (versionTag?: string) => {
     if (import.meta.client) {
-      localStorage.setItem('sikuta_items', JSON.stringify(items.value))
-      localStorage.setItem('sikuta_transactions', JSON.stringify(transactions.value))
+      try {
+        localStorage.setItem('sikuta_items', JSON.stringify(items.value))
+        localStorage.setItem('sikuta_transactions', JSON.stringify(transactions.value))
+        localStorage.setItem('sikuta_opnames', JSON.stringify(opnames.value))
+        localStorage.setItem('sikuta_warehouses', JSON.stringify(warehouses.value))
+        if (versionTag) {
+          localStorage.setItem(VERSION_STORAGE_KEY, versionTag)
+        }
+      } catch {}
     }
   }
 
@@ -65,6 +73,9 @@ export const useWarehouse = () => {
           localStorage.removeItem('sikuta_items')
           localStorage.removeItem('sikuta_transactions')
           localStorage.removeItem('sikuta_opname_rows')
+          localStorage.removeItem('sikuta_opnames')
+          localStorage.removeItem('sikuta_warehouses')
+          localStorage.removeItem(VERSION_STORAGE_KEY)
           localStorage.setItem(SCHEMA_STORAGE_KEY, CURRENT_SCHEMA_VERSION)
           items.value = []
           transactions.value = []
@@ -72,55 +83,83 @@ export const useWarehouse = () => {
         }
       }
 
-      // Load localStorage fallback on initial boot
+      // Load localStorage cache on initial boot
+      let hasWarmCache = false
+      let cachedVersion = ''
       if (import.meta.client && !isLoaded.value) {
-        const localItems = localStorage.getItem('sikuta_items')
-        if (localItems) {
-          try {
-            items.value = JSON.parse(localItems)
-          } catch (e) {
-            console.error(e)
-          }
-        }
-        const localTransactions = localStorage.getItem('sikuta_transactions')
-        if (localTransactions) {
-          try {
-            transactions.value = JSON.parse(localTransactions)
-          } catch (e) {
-            console.error(e)
-          }
+        try {
+          const localItems = localStorage.getItem('sikuta_items')
+          const localTransactions = localStorage.getItem('sikuta_transactions')
+          const localOpnames = localStorage.getItem('sikuta_opnames')
+          const localWarehouses = localStorage.getItem('sikuta_warehouses')
+          cachedVersion = localStorage.getItem(VERSION_STORAGE_KEY) || ''
+          if (localItems) items.value = JSON.parse(localItems)
+          if (localTransactions) transactions.value = JSON.parse(localTransactions)
+          if (localOpnames) opnames.value = JSON.parse(localOpnames)
+          if (localWarehouses) warehouses.value = JSON.parse(localWarehouses)
+          hasWarmCache = items.value.length > 0 && Boolean(cachedVersion)
+        } catch (e) {
+          console.error(e)
         }
       }
 
-      // Check Neon PostgreSQL connection & fetch live data via Nuxt Server API
+      // HEMAT KUOTA NETWORK NEON:
+      // Jika cache lokal masih hangat & bukan force-sync, cek versi (~100 byte) dulu.
+      // Jika tidak ada perubahan di Neon -> SKIP download 1.1 MB (/api/warehouse/init)!
       try {
         isSyncing.value = true
-        const health = await checkConnection()
-        if (health.connected) {
-          const res = await $fetch<{
-            configured: boolean
-            warehouses: Warehouse[]
-            categories: Category[]
-            suppliers: Supplier[]
-            items: InventoryItem[]
-            transactions: StockTransaction[]
-            opnames?: any[]
-          }>('/api/warehouse/init')
+        let latestVersion = ''
+        if (!force && hasWarmCache) {
+          try {
+            const vRes = await $fetch<{ v?: string }>('/api/warehouse/version')
+            latestVersion = String(vRes?.v || '')
+            if (latestVersion && latestVersion === cachedVersion) {
+              lastKnownVersion = latestVersion
+              lastVersionCheckTs = Date.now()
+              lastSyncedAt.value = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+              return
+            }
+          } catch {
+            // Fall through to full init if version check fails
+          }
+        }
 
+        const res = await $fetch<{
+          configured: boolean
+          warehouses: Warehouse[]
+          categories: Category[]
+          suppliers: Supplier[]
+          items: InventoryItem[]
+          transactions: StockTransaction[]
+          opnames?: any[]
+        }>('/api/warehouse/init')
+
+        if (res?.configured !== false) {
           if (res?.items) items.value = res.items
           if (res?.warehouses) warehouses.value = res.warehouses
           if (res?.categories) categories.value = res.categories
           if (res?.suppliers) suppliers.value = res.suppliers
           if (res?.transactions) transactions.value = res.transactions
           if (res?.opnames) opnames.value = res.opnames as any
-          persistLocal()
+
+          if (!latestVersion) {
+            try {
+              const vRes = await $fetch<{ v?: string }>('/api/warehouse/version')
+              latestVersion = String(vRes?.v || '')
+            } catch {}
+          }
+          if (latestVersion) {
+            lastKnownVersion = latestVersion
+            lastVersionCheckTs = Date.now()
+          }
+          persistLocal(latestVersion || undefined)
           lastSyncedAt.value = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
 
           if (force && !silent) {
             showSuccess('Data berhasil diperbarui dari database Neon!')
           }
         } else if (force && !silent) {
-          showError(`Database Neon belum terhubung: ${health.message || 'Cek DATABASE_URL'}`)
+          showError('Database Neon belum terhubung. Cek DATABASE_URL.')
         }
       } catch (err: any) {
         const msg = extractErrorMessage(err, 'Gagal mengambil data dari server')
@@ -262,7 +301,7 @@ export const useWarehouse = () => {
   const checkServerVersionAndRefresh = async () => {
     if (!import.meta.client) return
     const now = Date.now()
-    if (now - lastVersionCheckTs < 12000) return
+    if (now - lastVersionCheckTs < VERSION_CHECK_COOLDOWN_MS) return
     lastVersionCheckTs = now
     try {
       const res = await $fetch<{ v?: string }>('/api/warehouse/version')
@@ -282,20 +321,14 @@ export const useWarehouse = () => {
     if (!import.meta.client || autoSyncStarted) return
     autoSyncStarted = true
 
-    // Initial load once on app open + capture baseline version
-    initStore(false, true).then(() => {
-      void checkServerVersionAndRefresh()
-    })
+    // Initial load once on app open (uses version-first cache -> 0 KB Neon transfer if unchanged!)
+    void initStore(false, true)
 
-    // When returning to this tab (e.g. after editing in Google Sheets / SIKUTA lama),
-    // check the 100-byte version endpoint and auto-refresh ONLY if Neon actually changed!
+    // Hanya cek versi saat kembali ke tab setelah jeda minimal 5 menit (agar Neon bisa auto-suspend!)
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible') {
         void checkServerVersionAndRefresh()
       }
-    })
-    window.addEventListener('focus', () => {
-      void checkServerVersionAndRefresh()
     })
 
     // Sync across open browser tabs instantly via localStorage (0 bytes Neon transfer!)

@@ -1,26 +1,29 @@
+import { setResponseHeader } from 'h3'
 import { getNeonClient } from '~/server/utils/db'
 
 /**
  * Ultra-lightweight (~100 bytes) change-detection endpoint.
- * Lets open browser tabs detect when Neon was updated by Google Sheets callback
- * or another operator, and ONLY re-fetch full data when something actually changed.
+ * Uses fast index-friendly queries + 15s cache header to minimize Neon Compute & Network Transfer.
  */
 export default defineEventHandler(async (event) => {
+  setResponseHeader(event, 'Cache-Control', 'public, max-age=15, s-maxage=15')
   const sql = getNeonClient(event)
   if (!sql) {
     return { v: '' }
   }
 
   try {
-    const [stokRow, muatRow] = await Promise.all([
+    const [stokRow, muatRow, opnameRow] = await Promise.all([
       sql`SELECT MAX(updated_at) AS max_upd FROM public.rekap_status_stok`,
-      sql`SELECT COUNT(*)::int AS cnt, MAX(id) AS max_id FROM public.rekap_muatan`
+      sql`SELECT id, created_at FROM public.rekap_muatan ORDER BY created_at DESC LIMIT 1`,
+      sql`SELECT MAX(tanggal_opname) AS max_opn FROM public.rekap_opname`
     ])
     const maxUpd = stokRow[0]?.max_upd ? new Date(stokRow[0].max_upd).getTime() : 0
-    const cnt = Number(muatRow[0]?.cnt || 0)
-    const maxId = String(muatRow[0]?.max_id || '')
+    const lastId = String(muatRow[0]?.id || '')
+    const lastCreated = muatRow[0]?.created_at ? new Date(muatRow[0].created_at).getTime() : 0
+    const maxOpn = String(opnameRow[0]?.max_opn || '')
     return {
-      v: `${maxUpd}:${cnt}:${maxId}`
+      v: `${maxUpd}:${lastId}:${lastCreated}:${maxOpn}`
     }
   } catch {
     return { v: '' }
