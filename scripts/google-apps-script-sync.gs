@@ -686,11 +686,13 @@ function appendRekapMuatan_(txSs, rowObj) {
   const tglDate = parseToDateObj_(rowObj.tanggal);
   const nowDate = new Date();
 
+  // Format Keterangan (Col D) & Nomor Dokumen (Col T) sebagai teks '@' agar angka seperti '334' tidak jadi rata kanan
+  sheet.getRange(nextRow, 4).setNumberFormat('@');
   sheet.getRange(nextRow, 1, 1, 11).setValues([[
     cleanId,
     tglDate,
     nowDate,
-    rowObj.keterangan || '',
+    String(rowObj.keterangan || ''),
     Number(rowObj.masuk || 0),
     Number(rowObj.keluar || 0),
     rowObj.petugas || '',
@@ -699,8 +701,10 @@ function appendRekapMuatan_(txSs, rowObj) {
     rowObj.blok || '',
     rowObj.gambar || ''
   ]]);
-  sheet.getRange(nextRow, 2, 1, 2).setNumberFormat('dd/MM/yyyy HH.mm.ss').setHorizontalAlignment('left');
-  sheet.getRange(nextRow, 20).setNumberFormat('@').setValue(String(rowObj.nomor_dokumen || '')).setHorizontalAlignment('left');
+  sheet.getRange(nextRow, 2, 1, 2).setNumberFormat('dd/MM/yyyy HH.mm.ss');
+  sheet.getRange(nextRow, 20).setNumberFormat('@').setValue(String(rowObj.nomor_dokumen || ''));
+  // Rata kiri keseluruhan baris (Kolom A..T)
+  sheet.getRange(nextRow, 1, 1, 20).setHorizontalAlignment('left');
   invalidateMuatanCache_();
 
   return nextRow;
@@ -1002,7 +1006,7 @@ function handleEditTransaction_(data, releaseNow_) {
       data.verifikasi_kasie || '',
       data.tanggal_verifikasi_kasie || formatNowWib_(),
       data.komentar_kasie || ''
-    ]]);
+    ]]).setHorizontalAlignment('left');
     if (releaseNow_) releaseNow_();
     return 'UPDATED_KASIE_ROW_' + r;
   }
@@ -1011,7 +1015,7 @@ function handleEditTransaction_(data, releaseNow_) {
       data.verifikasi_kadep || '',
       data.tanggal_verifikasi_kadep || formatNowWib_(),
       data.komentar_kadep || ''
-    ]]);
+    ]]).setHorizontalAlignment('left');
     if (releaseNow_) releaseNow_();
     return 'UPDATED_KADEP_ROW_' + r;
   }
@@ -1030,11 +1034,13 @@ function handleEditTransaction_(data, releaseNow_) {
   const newDok = String(data.nomor_dokumen !== undefined ? data.nomor_dokumen : prevDok).trim();
 
   const newDateObj = parseToDateObj_(data.tanggal || prevRow[1]);
-  sheet.getRange(r, 2).setValue(newDateObj).setNumberFormat('dd/MM/yyyy HH.mm.ss').setHorizontalAlignment('left');
+  sheet.getRange(r, 2).setValue(newDateObj).setNumberFormat('dd/MM/yyyy HH.mm.ss');
+  // Format Keterangan (Col D) sebagai teks '@' agar angka seperti '334' tidak jadi rata kanan
+  sheet.getRange(r, 4).setNumberFormat('@');
   // Single batch write for D..K (8x faster than 8 individual setValue calls)
   // NOTE: JANGAN PERNAH menulis ke Kolom L (12) atau Kolom S (19) karena dikontrol ARRAYFORMULA di L1 & S1!
   sheet.getRange(r, 4, 1, 8).setValues([[
-    data.keterangan || '',
+    String(data.keterangan || ''),
     Number(data.masuk || 0),
     Number(data.keluar || 0),
     data.petugas || '',
@@ -1043,7 +1049,9 @@ function handleEditTransaction_(data, releaseNow_) {
     newBlok,
     data.gambar || ''
   ]]);
-  sheet.getRange(r, 20).setNumberFormat('@').setValue(String(newDok)).setHorizontalAlignment('left');
+  sheet.getRange(r, 20).setNumberFormat('@').setValue(String(newDok));
+  // Rata kiri keseluruhan baris (Kolom A..T)
+  sheet.getRange(r, 1, 1, 20).setHorizontalAlignment('left');
 
   // Release ScriptLock & return immediately (~1.5s); Drive/Kartu Stok/Opname runs 1s later in background!
   if (releaseNow_) releaseNow_();
