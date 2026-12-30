@@ -170,7 +170,7 @@
             </div>
           </div>
 
-          <!-- LIST ITEMS (GROUPED BY MONTH WITH MONTHLY TOTAL FOOTER) -->
+          <!-- LIST ITEMS (GROUPED BY MONTH WITH MONTHLY TOTAL HEADER AT TOP) -->
           <div class="flex-1 overflow-y-auto p-3.5 space-y-4 text-xs">
             <div
               v-if="isLoadingFull && displayedHistory.length === 0"
@@ -194,6 +194,34 @@
               :key="group.key"
               class="space-y-2.5"
             >
+              <!-- MONTHLY TOTAL STOCK SUMMARY HEADER (AT TOP OF EACH MONTH) -->
+              <div
+                class="px-3.5 py-2.5 rounded-xl border flex items-center justify-between gap-3"
+                style="background: linear-gradient(135deg, rgba(229,57,53,0.08) 0%, rgba(15,23,42,0.04) 100%); border-color: rgba(229,57,53,0.32);"
+              >
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5 font-bold text-xs" :style="{ color: 'var(--color-text-primary)' }">
+                    <span>📅</span>
+                    <span>Total Bulan {{ group.label }}</span>
+                  </div>
+                  <div class="text-[11px] mt-0.5 flex items-center gap-1.5 flex-wrap" :style="{ color: 'var(--color-text-tertiary)' }">
+                    <span>{{ group.totalTrxCount }} trx</span>
+                    <span>•</span>
+                    <span class="text-emerald-600 dark:text-emerald-400 font-semibold">Masuk +{{ group.masuk.toLocaleString('id-ID') }}</span>
+                    <span>•</span>
+                    <span class="text-rose-600 dark:text-rose-400 font-semibold">Keluar -{{ group.keluar.toLocaleString('id-ID') }}</span>
+                  </div>
+                </div>
+                <div class="text-right flex-shrink-0">
+                  <div class="text-sm font-extrabold font-mono tabular-nums" style="color: #E53935;">
+                    {{ group.endingStock.toLocaleString('id-ID') }} {{ item.unit || 'PC' }}
+                  </div>
+                  <div class="text-[10px] font-medium" :style="{ color: 'var(--color-text-tertiary)' }">
+                    Stok Akhir {{ group.shortLabel }}
+                  </div>
+                </div>
+              </div>
+
               <!-- TRANSACTION CARDS IN THIS MONTH -->
               <div
                 v-for="trx in group.items"
@@ -260,34 +288,6 @@
                       <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
                     </svg>
                   </button>
-                </div>
-              </div>
-
-              <!-- MONTHLY TOTAL STOCK SUMMARY FOOTER -->
-              <div
-                class="px-3.5 py-2.5 rounded-xl border flex items-center justify-between gap-3"
-                style="background: linear-gradient(135deg, rgba(229,57,53,0.08) 0%, rgba(15,23,42,0.04) 100%); border-color: rgba(229,57,53,0.32);"
-              >
-                <div class="min-w-0">
-                  <div class="flex items-center gap-1.5 font-bold text-xs" :style="{ color: 'var(--color-text-primary)' }">
-                    <span>📅</span>
-                    <span>Total Bulan {{ group.label }}</span>
-                  </div>
-                  <div class="text-[11px] mt-0.5 flex items-center gap-1.5 flex-wrap" :style="{ color: 'var(--color-text-tertiary)' }">
-                    <span>{{ group.totalTrxCount }} trx</span>
-                    <span>•</span>
-                    <span class="text-emerald-600 dark:text-emerald-400 font-semibold">Masuk +{{ group.masuk.toLocaleString('id-ID') }}</span>
-                    <span>•</span>
-                    <span class="text-rose-600 dark:text-rose-400 font-semibold">Keluar -{{ group.keluar.toLocaleString('id-ID') }}</span>
-                  </div>
-                </div>
-                <div class="text-right flex-shrink-0">
-                  <div class="text-sm font-extrabold font-mono tabular-nums" style="color: #E53935;">
-                    {{ group.endingStock.toLocaleString('id-ID') }} {{ item.unit || 'PC' }}
-                  </div>
-                  <div class="text-[10px] font-medium" :style="{ color: 'var(--color-text-tertiary)' }">
-                    Stok Akhir {{ group.shortLabel }}
-                  </div>
                 </div>
               </div>
             </div>
