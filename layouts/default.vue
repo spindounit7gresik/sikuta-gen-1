@@ -884,7 +884,7 @@
               </svg>
               <span>{{ themeMode === 'dark' ? 'Mode Gelap' : 'Mode Terang' }}</span>
             </span>
-            <span class="text-[10px] font-mono" :style="{ color: 'var(--color-text-tertiary)' }">v1.3.0</span>
+            <span class="text-[10px] font-mono" :style="{ color: 'var(--color-text-tertiary)' }">v2.0.0</span>
           </button>
         </div>
       </aside>
