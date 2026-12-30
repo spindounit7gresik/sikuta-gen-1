@@ -136,7 +136,7 @@ export default defineEventHandler(async (event) => {
         `
       ])
 
-      await enqueueSheetsOutbox(sql, [outPayload, inPayload])
+      await enqueueSheetsOutbox(sql, [outPayload, inPayload], event)
       return { transaction: outRows[0], pairedIn: inRows[0] }
     } catch (err: any) {
       console.error('Neon transfer pair error:', err)
@@ -265,7 +265,7 @@ export default defineEventHandler(async (event) => {
       `
     }
 
-    await enqueueSheetsOutbox(sql, sheetsPayload)
+    await enqueueSheetsOutbox(sql, sheetsPayload, event)
     return { transaction: rows[0] }
   } catch (err: any) {
     throw createError({

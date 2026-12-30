@@ -1,5 +1,5 @@
 import { getNeonClient } from '~/server/utils/db'
-import { ensureSheetsOutboxSchema } from '~/server/utils/sheetsOutbox'
+import { ensureSheetsOutboxSchema, triggerAppsScriptWakeup } from '~/server/utils/sheetsOutbox'
 
 /**
  * Admin action inside topbar `▾` menu: resets any 'error' jobs back to 'pending'
@@ -16,6 +16,9 @@ export default defineEventHandler(async (event) => {
     WHERE status = 'error'
     RETURNING id
   `
+  if (res.length > 0) {
+    triggerAppsScriptWakeup(event)
+  }
   return {
     ok: true,
     resetCount: res.length

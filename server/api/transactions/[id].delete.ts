@@ -37,7 +37,7 @@ export default defineEventHandler(async (event) => {
     await enqueueSheetsOutbox(sql, {
       action: 'DELETE_TRANSACTION',
       id
-    })
+    }, event)
 
     return {
       ok: true,

@@ -165,7 +165,7 @@ export default defineEventHandler(async (event) => {
           totalOpname,
           tanggalOpname: nowStr,
           operator: petugasName
-        })
+        }, event)
       }
     } else if (savedEntry?.id) {
       // Input manual tanpa memilih SKU SIKUTA → tetap masuk ke public.rekap_opname
@@ -204,7 +204,7 @@ export default defineEventHandler(async (event) => {
           totalOpname: totalPcs,
           tanggalOpname: nowStr,
           operator: petugasName
-        })
+        }, event)
       }
     }
   } catch (syncErr) {

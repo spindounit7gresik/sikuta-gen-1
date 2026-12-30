@@ -116,6 +116,39 @@ function doPost(e) {
     }
 
     const action = String(data.action || 'TRANSACTION').toUpperCase();
+
+    // EVENT-DRIVEN WAKEUP ("Colek Saat Ada Transaksi Saja"):
+    // Jadwalkan 1x eksekusi cepat (1 detik lagi) tanpa menunggu trigger 30 menitan,
+    // sehingga Google Sheets & Kartu Stok update dalam ~5-15 detik TAPI Neon tetap tidur saat idle!
+    if (action === 'WAKEUP_OUTBOX') {
+      hasLock = lock.tryLock(5000);
+      const props = PropertiesService.getScriptProperties();
+      props.setProperty('SIKUTA_FORCE_WAKEUP', '1');
+      const existingWakeId = props.getProperty('SIKUTA_WAKEUP_TRIGGER_ID');
+      let alreadyScheduled = false;
+      if (existingWakeId) {
+        const allTrigs = ScriptApp.getProjectTriggers();
+        for (let i = 0; i < allTrigs.length; i++) {
+          if (allTrigs[i].getUniqueId() === existingWakeId) {
+            alreadyScheduled = true;
+            break;
+          }
+        }
+      }
+      if (!alreadyScheduled) {
+        const trig = ScriptApp.newTrigger('runWakeupOutbox')
+          .timeBased()
+          .after(1000)
+          .create();
+        props.setProperty('SIKUTA_WAKEUP_TRIGGER_ID', trig.getUniqueId());
+      }
+      if (hasLock) {
+        try { lock.releaseLock(); } catch (_) {}
+        hasLock = false;
+      }
+      return jsonOut_({ ok: true, mode: 'WAKEUP_SCHEDULED', alreadyScheduled: alreadyScheduled });
+    }
+
     // Simpan langsung ke inbox PropertiesService (~0.15 detik!) tanpa membuka Spreadsheet 16.650 baris di doPost,
     // sehingga SIKUTA GEN 1 SELALU mendapat respon sukses instan & TIDAK PERNAH kena timeout / aborted!
     // Trigger 1-menitan `runDeferredDownstream` akan memproses inbox + Kartu Stok di server Google (batas 6 menit).
@@ -255,11 +288,18 @@ function enqueueDeferredDownstream_(actionType, triggerRow, kodeMaterial, gudang
 }
 
 function pullAndExecuteNeonOutbox_() {
-  // MODE HEMAT NEON: Jam 22:00 - 05:59 WIB tidak menarik Neon agar Neon auto-suspend penuh 8 jam setiap malam!
-  const jamWib = Number(Utilities.formatDate(new Date(), 'Asia/Jakarta', 'H'));
-  if (jamWib >= 22 || jamWib < 6) {
-    Logger.log('🌙 Mode Hemat Neon aktif (jam ' + jamWib + ' WIB). Skip cek Neon sampai jam 06:00 WIB.');
-    return 0;
+  const props = PropertiesService.getScriptProperties();
+  const forceWakeup = props.getProperty('SIKUTA_FORCE_WAKEUP') === '1';
+  if (forceWakeup) {
+    props.deleteProperty('SIKUTA_FORCE_WAKEUP');
+  } else {
+    // MODE HEMAT NEON: Pada jadwal berkala, jam 22:00 - 05:59 WIB tidak menarik Neon agar Neon auto-suspend penuh 8 jam!
+    // (Jika ada transaksi asli malam hari, WAKEUP_OUTBOX akan menyetel SIKUTA_FORCE_WAKEUP=1 sehingga tetap langsung diproses)
+    const jamWib = Number(Utilities.formatDate(new Date(), 'Asia/Jakarta', 'H'));
+    if (jamWib >= 22 || jamWib < 6) {
+      Logger.log('🌙 Mode Hemat Neon aktif (jam ' + jamWib + ' WIB). Skip cek Neon sampai jam 06:00 WIB.');
+      return 0;
+    }
   }
 
   const pullUrl = CONFIG.SIKUTA_APP_URL + '/api/outbox/pull';
@@ -329,6 +369,25 @@ function pullAndExecuteNeonOutbox_() {
   }
 
   return doneIds.length;
+}
+
+/**
+ * Dipicu otomatis 1 detik setelah ada transaksi baru di SIKUTA GEN 1 (Event-Driven Wakeup).
+ * Menghapus trigger one-shot dirinya sendiri lalu langsung memproses antrean ke Google Sheets & Kartu Stok.
+ */
+function runWakeupOutbox() {
+  try {
+    const props = PropertiesService.getScriptProperties();
+    const wakeId = props.getProperty('SIKUTA_WAKEUP_TRIGGER_ID');
+    props.deleteProperty('SIKUTA_WAKEUP_TRIGGER_ID');
+    const allTrigs = ScriptApp.getProjectTriggers();
+    for (let i = 0; i < allTrigs.length; i++) {
+      if (allTrigs[i].getHandlerFunction() === 'runWakeupOutbox' || (wakeId && allTrigs[i].getUniqueId() === wakeId)) {
+        ScriptApp.deleteTrigger(allTrigs[i]);
+      }
+    }
+  } catch (_) {}
+  runDeferredDownstream();
 }
 
 function runDeferredDownstream() {
@@ -1182,19 +1241,20 @@ function pasangTriggerOutbox() {
       fn === 'onSpreadsheetChangeCallback' ||
       fn === 'runDeferredDownstream' ||
       fn === 'runDeferredDownstream_' ||
+      fn === 'runWakeupOutbox' ||
       fn === 'tarikAntreanDariNeon'
     ) {
       ScriptApp.deleteTrigger(existing[i]);
     }
   }
-  // MODE HEMAT KUOTA NEON:
-  // Trigger tiap 15 menit (bukan 1 menit) agar Neon bisa tidur (auto-suspend) 10 menit di setiap siklus
-  // + tidur penuh jam 22:00 - 06:00 WIB -> hemat ~80-85% Compute CU-hrs Neon!
+  // MODE SUPER HEMAT + CEPAT (EVENT-DRIVEN):
+  // - Transaksi baru langsung memicu `runWakeupOutbox` dalam ~1 detik -> masuk Sheets ~5-15 detik!
+  // - Trigger berkala 30 menitan hanya sebagai cadangan pengaman + istirahat total jam 22:00 - 06:00 WIB.
   ScriptApp.newTrigger('runDeferredDownstream')
     .timeBased()
-    .everyMinutes(15)
+    .everyMinutes(30)
     .create();
-  Logger.log('✅ Mode Hemat Neon 1 Arah aktif! Trigger penarik Neon Outbox -> Google Sheets & Kartu Stok (tiap 15 menit, istirahat malam 22:00-06:00 WIB) berhasil dipasang!');
+  Logger.log('✅ Mode Super Hemat + Cepat aktif! Transaksi masuk Sheets ~10 detik (via Wakeup) + cadangan tiap 30 menit (tidur malam 22:00-06:00 WIB).');
 }
 
 function pasangTriggerCallback() {

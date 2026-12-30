@@ -28,12 +28,65 @@ export async function ensureSheetsOutboxSchema(sql: any) {
 }
 
 /**
- * Enqueue one or more Google Sheets / Kartu Stok sync payloads directly inside Neon (`public.sheets_outbox`).
- * Completely decouples user actions (<250ms) from Google Sheets latency — zero browser queue needed!
+ * Event-Driven Wakeup ("Colek Saat Ada Transaksi Saja"):
+ * Sends a tiny, non-blocking ping to Google Apps Script (`WAKEUP_OUTBOX`) via
+ * Cloudflare `waitUntil` so Google Sheets & Kartu Stok update within ~5-15 seconds
+ * WITHOUT requiring a 1-minute 24/7 polling trigger that keeps Neon awake!
+ */
+export function triggerAppsScriptWakeup(event?: H3Event) {
+  try {
+    const cfEnv = (event?.context?.cloudflare as any)?.env || {}
+    const config = event ? useRuntimeConfig(event) : null
+    const webhookUrl = String(
+      cfEnv.GSHEET_WEBHOOK_URL || config?.gsheetWebhookUrl || process.env.GSHEET_WEBHOOK_URL || ''
+    ).trim()
+    if (!webhookUrl) return
+
+    const backupKey = String(
+      cfEnv.BACKUP_API_KEY || config?.backupApiKey || process.env.BACKUP_API_KEY || 'sikuta-backup-secret-2026'
+    ).trim()
+
+    const pingPromise = (async () => {
+      const controller = new AbortController()
+      const timer = setTimeout(() => controller.abort(), 8000)
+      try {
+        await fetch(webhookUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          redirect: 'follow',
+          body: JSON.stringify({
+            action: 'WAKEUP_OUTBOX',
+            key: backupKey,
+            ts: Date.now()
+          }),
+          signal: controller.signal
+        })
+      } catch {
+        // Silent fallback: 30-minute safety-net trigger will still pick up the row in Neon
+      } finally {
+        clearTimeout(timer)
+      }
+    })()
+
+    const waitUntil = (event?.context?.cloudflare as any)?.context?.waitUntil
+    if (typeof waitUntil === 'function') {
+      waitUntil.call((event?.context?.cloudflare as any).context, pingPromise)
+    } else {
+      void pingPromise
+    }
+  } catch {
+    // Non-fatal
+  }
+}
+
+/**
+ * Enqueue one or more Google Sheets / Kartu Stok sync payloads directly inside Neon (`public.sheets_outbox`),
+ * then trigger an instant non-blocking Apps Script wakeup so Sheets updates in ~5-15s while Neon stays idle when unused.
  */
 export async function enqueueSheetsOutbox(
   sql: any,
-  payloadOrList: Record<string, any> | Record<string, any>[]
+  payloadOrList: Record<string, any> | Record<string, any>[],
+  event?: H3Event
 ) {
   if (!sql) return
   const list = Array.isArray(payloadOrList) ? payloadOrList : [payloadOrList]
@@ -49,6 +102,8 @@ export async function enqueueSheetsOutbox(
       VALUES (${action}, ${JSON.stringify(item)}::jsonb, 'pending')
     `
   }
+
+  triggerAppsScriptWakeup(event)
 }
 
 /**

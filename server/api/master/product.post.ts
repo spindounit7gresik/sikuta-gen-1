@@ -47,7 +47,7 @@ export default defineEventHandler(async (event) => {
       pengerjaan,
       nama_mudah: namaMudah,
       diameter: ukuran
-    })
+    }, event)
   }
 
   return {

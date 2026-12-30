@@ -79,7 +79,7 @@ export default defineEventHandler(async (event) => {
     totalOpname,
     tanggalOpname: body.tanggalOpname || nowStr,
     operator: body.operator || ''
-  })
+  }, event)
 
   return { opname: opnameRow }
 })

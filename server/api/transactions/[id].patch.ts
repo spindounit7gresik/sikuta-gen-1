@@ -60,7 +60,7 @@ export default defineEventHandler(async (event) => {
         verifikasi_kasie: verifikasi,
         komentar_kasie: komentar,
         tanggal_verifikasi_kasie: nowFormatted
-      })
+      }, event)
 
       return {
         ok: true,
@@ -105,7 +105,7 @@ export default defineEventHandler(async (event) => {
         verifikasi_kadep: verifikasi,
         komentar_kadep: komentar,
         tanggal_verifikasi_kadep: nowFormatted
-      })
+      }, event)
 
       return {
         ok: true,
@@ -204,7 +204,7 @@ export default defineEventHandler(async (event) => {
       gudang,
       blok,
       sloc
-    })
+    }, event)
 
     return {
       ok: true,
